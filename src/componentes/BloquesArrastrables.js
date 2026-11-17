@@ -1,0 +1,304 @@
+// Bloques arrastrables de las vistas semanal y anual.
+import React, { useRef, useState } from 'react';
+import { PanResponder, Platform, Pressable, Text, View } from 'react-native';
+import { GripVertical } from 'lucide-react-native';
+import { fechaKey, horaTexto, parseFecha } from '../datos/constantes';
+
+export function EventoSemanalArrastrable({
+  evento,
+  T,
+  top,
+  height,
+  onSelect,
+  onMove,
+  onResize
+}) {
+  const acciones = useRef({});
+  acciones.current = {
+    evento,
+    onSelect,
+    onMove,
+    onResize
+  };
+  const [arrastre, setArrastre] = useState({
+    dx: 0,
+    dy: 0,
+    activo: false
+  });
+  const [duracionVista, setDuracionVista] = useState(null);
+  const mover = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => setArrastre({
+      dx: 0,
+      dy: 0,
+      activo: true
+    }),
+    onPanResponderMove: (_, g) => setArrastre({
+      dx: g.dx,
+      dy: g.dy,
+      activo: true
+    }),
+    onPanResponderRelease: (_, g) => {
+      const a = acciones.current;
+      if (Math.abs(g.dx) > 8 || Math.abs(g.dy) > 8) a.onMove(g.dx, g.dy);else a.onSelect();
+      setArrastre({
+        dx: 0,
+        dy: 0,
+        activo: false
+      });
+    }
+  })).current;
+  const redimensionar = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 3,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      const e = acciones.current.evento;
+      const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
+      const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
+      setDuracionVista(Math.max(30, eh * 60 + em - (sh * 60 + sm)));
+    },
+    onPanResponderMove: (_, g) => {
+      const e = acciones.current.evento;
+      const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
+      const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
+      const actual = Math.max(30, eh * 60 + em - (sh * 60 + sm));
+      setDuracionVista(Math.max(30, Math.round((actual + g.dy / 52 * 60) / 30) * 30));
+    },
+    onPanResponderRelease: (_, g) => {
+      const a = acciones.current,
+        e = a.evento;
+      const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
+      const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
+      const actual = Math.max(30, eh * 60 + em - (sh * 60 + sm));
+      a.onResize(Math.max(30, Math.round((actual + g.dy / 52 * 60) / 30) * 30));
+      setDuracionVista(null);
+    },
+    onPanResponderTerminate: () => setDuracionVista(null)
+  })).current;
+  const [sh, sm] = String(evento.horaInicio || '09:00').split(':').map(Number);
+  const [eh, em] = String(evento.horaFin || '10:00').split(':').map(Number);
+  const originalMin = sh * 60 + sm;
+  const dayShift = Math.round(arrastre.dx / 116);
+  const dPreview = parseFecha(evento.fecha);
+  dPreview.setDate(dPreview.getDate() + dayShift);
+  const startPreview = Math.max(360, Math.min(1320, Math.round((originalMin + arrastre.dy / 52 * 60) / 30) * 30));
+  const endPreview = duracionVista !== null ? Math.min(1440, startPreview + duracionVista) : Math.min(1440, startPreview + Math.max(30, eh * 60 + em - originalMin));
+  const visibleHeight = duracionVista !== null ? Math.max(24, duracionVista / 60 * 52) : height;
+  return <View {...mover.panHandlers} style={{
+    position: 'absolute',
+    top,
+    left: 3,
+    right: 3,
+    height: visibleHeight,
+    borderRadius: 7,
+    backgroundColor: T.accent + (arrastre.activo ? '55' : '35'),
+    borderLeftWidth: 3,
+    borderLeftColor: T.accent,
+    overflow: 'hidden',
+    transform: [{
+      translateX: arrastre.dx
+    }, {
+      translateY: arrastre.dy
+    }],
+    zIndex: arrastre.activo || duracionVista !== null ? 20 : 1,
+    elevation: arrastre.activo || duracionVista !== null ? 8 : 0
+  }}><View pointerEvents="none" style={{
+      paddingHorizontal: 5,
+      paddingTop: 5,
+      flex: 1
+    }}><Text numberOfLines={2} style={{
+        fontSize: 9,
+        color: T.text,
+        fontWeight: '700'
+      }}>{evento.titulo}</Text><Text style={{
+        fontSize: 8,
+        color: T.muted
+      }}>{arrastre.activo ? `${new Intl.DateTimeFormat('es', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short'
+        }).format(dPreview)} · ` : ''}{horaTexto(startPreview)}–{horaTexto(endPreview)}</Text></View><View {...redimensionar.panHandlers} style={{
+      height: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: T.accent + '35',
+      cursor: 'ns-resize'
+    }}><View style={{
+        width: 18,
+        height: 2,
+        borderRadius: 2,
+        backgroundColor: T.accent
+      }} /></View></View>;
+}
+
+export function BloqueTimelineArrastrable({
+  block,
+  project,
+  T,
+  enabled,
+  left,
+  width,
+  onPress,
+  onMove,
+  onResize
+}) {
+  const acciones = useRef({});
+  acciones.current = {
+    block,
+    project,
+    enabled,
+    onPress,
+    onMove,
+    onResize
+  };
+  const [desplazamiento, setDesplazamiento] = useState(0);
+  const [diasVista, setDiasVista] = useState(null);
+  const [arrastrando, setArrastrando] = useState(false);
+  const pointer = useRef(null);
+  const terminarPuntero = (commit = true) => {
+    const p = pointer.current;
+    if (!p) return;
+    const a = acciones.current;
+    const delta = p.lastX - p.startX;
+    pointer.current = null;
+    if (commit) {
+      if (p.mode === 'move') {
+        if (Math.abs(delta) > 8) a.onMove(Math.round(delta / 24));else a.onPress();
+      } else if (Math.abs(delta) > 6) a.onResize(Math.round(delta / 24));
+    }
+    setDesplazamiento(0);
+    setDiasVista(null);
+    setArrastrando(false);
+  };
+  const eventosPuntero = mode => Platform.OS === 'web' ? {
+    onPointerDown: e => {
+      const a = acciones.current;
+      if (!a.enabled) return;
+      const n = e.nativeEvent || e;
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      pointer.current = {
+        mode,
+        startX: n.clientX,
+        lastX: n.clientX,
+        pointerId: n.pointerId,
+        startDays: Math.max(1, Number(a.block.dias) || 1)
+      };
+      e.currentTarget?.setPointerCapture?.(n.pointerId);
+      if (mode === 'move') setArrastrando(true);else setDiasVista(pointer.current.startDays);
+    },
+    onPointerMove: e => {
+      const p = pointer.current;
+      if (!p || p.mode !== mode) return;
+      const n = e.nativeEvent || e;
+      p.lastX = n.clientX;
+      const dx = p.lastX - p.startX;
+      if (mode === 'move') setDesplazamiento(dx);else setDiasVista(Math.max(1, p.startDays + Math.round(dx / 24)));
+    },
+    onPointerUp: e => {
+      const p = pointer.current;
+      if (p && p.mode === mode) {
+        const n = e.nativeEvent || e;
+        p.lastX = n.clientX;
+        terminarPuntero(true);
+      }
+    },
+    onPointerCancel: () => {
+      if (pointer.current?.mode === mode) terminarPuntero(false);
+    }
+  } : null;
+  const mover = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => acciones.current.enabled,
+    onMoveShouldSetPanResponder: (_, g) => acciones.current.enabled && Math.abs(g.dx) > 4,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      setDesplazamiento(0);
+      setArrastrando(true);
+    },
+    onPanResponderMove: (_, g) => {
+      if (acciones.current.enabled) setDesplazamiento(g.dx);
+    },
+    onPanResponderRelease: (_, g) => {
+      const a = acciones.current;
+      setDesplazamiento(0);
+      setArrastrando(false);
+      if (a.enabled && Math.abs(g.dx) > 8) a.onMove(Math.round(g.dx / 24));else a.onPress();
+    }
+  })).current;
+  const redimensionar = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => acciones.current.enabled,
+    onMoveShouldSetPanResponder: (_, g) => acciones.current.enabled && Math.abs(g.dx) > 3,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => setDiasVista(Math.max(1, Number(acciones.current.block.dias) || 1)),
+    onPanResponderMove: (_, g) => {
+      if (acciones.current.enabled) setDiasVista(Math.max(1, (Number(acciones.current.block.dias) || 1) + Math.round(g.dx / 24)));
+    },
+    onPanResponderRelease: (_, g) => {
+      const a = acciones.current;
+      if (a.enabled && Math.abs(g.dx) > 6) a.onResize(Math.round(g.dx / 24));
+      setDiasVista(null);
+    },
+    onPanResponderTerminate: () => setDiasVista(null)
+  })).current;
+  const col = project.color === 'accent2' ? T.accent2 : project.color === 'orange' ? T.orange : project.color === 'pink' ? T.pink : T.accent;
+  const previewDate = parseFecha(block.fecha);
+  previewDate.setDate(previewDate.getDate() + Math.round(desplazamiento / 24));
+  const moving = arrastrando && Math.abs(desplazamiento) > 4;
+  const previewDays = (diasVista ?? Number(block.dias)) || 1;
+  const common = Platform.OS === 'web' ? {
+    touchAction: enabled ? 'none' : 'auto',
+    userSelect: 'none',
+    WebkitUserSelect: 'none'
+  } : {};
+  const bodyEvents = Platform.OS === 'web' ? eventosPuntero('move') : mover.panHandlers;
+  const resizeEvents = Platform.OS === 'web' ? eventosPuntero('resize') : redimensionar.panHandlers;
+  return <View style={{
+    position: 'absolute',
+    left,
+    top: 7,
+    width: diasVista !== null ? Math.max(24, previewDays * 24 - 2) : Math.max(24, width - 2),
+    height: 39,
+    borderRadius: 8,
+    backgroundColor: col + (moving || diasVista !== null ? '55' : '38'),
+    borderLeftWidth: 3,
+    borderLeftColor: col,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    transform: [{
+      translateX: desplazamiento
+    }],
+    zIndex: moving || diasVista !== null ? 20 : 1,
+    elevation: moving || diasVista !== null ? 8 : 0,
+    ...common
+  }}><Pressable {...bodyEvents} onPress={enabled ? undefined : onPress} style={{
+      flex: 1,
+      paddingHorizontal: 5,
+      justifyContent: 'center',
+      cursor: enabled ? 'grab' : 'pointer',
+      ...common
+    }}><Text numberOfLines={1} style={{
+        fontSize: 8,
+        fontWeight: '800',
+        color: col
+      }}>{block.titulo || project.nombre}</Text>{(moving || diasVista !== null) && <Text numberOfLines={1} style={{
+        fontSize: 7,
+        color: T.text
+      }}>{moving ? `${new Intl.DateTimeFormat('es', {
+          day: 'numeric',
+          month: 'short'
+        }).format(previewDate)} · ` : ''}{previewDays} día(s)</Text>}</Pressable><View {...resizeEvents} style={{
+      width: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      cursor: enabled ? 'ew-resize' : 'default',
+      ...common
+    }}><View style={{
+        width: 2,
+        height: 18,
+        borderRadius: 2,
+        backgroundColor: enabled ? col : col + '66'
+      }} /></View></View>;
+}

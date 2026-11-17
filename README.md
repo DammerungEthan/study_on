@@ -1,6 +1,6 @@
 # Study On
 
-Aplicación para organizar proyectos, bloques de estudio y tareas. Está hecha con React Native y Expo; los textos y la estructura de código están en español para facilitar su edición.
+Aplicación móvil de estudio hecha con React Native y Expo. El inicio concentra las funciones principales en una sola pantalla desplazable, con navegación y textos en español.
 
 ## Iniciar
 
@@ -9,22 +9,25 @@ npm install
 npx expo start
 ```
 
-Usa Expo Go para abrirla en un móvil. Para abrir la versión web, ejecuta `npx expo start --web`.
+Usa Expo Go para abrirla en un móvil. Para la versión web, ejecuta `npx expo start --web`.
 
 ## Funciones
 
-- Inicio con estadísticas compactas y el timeline anual en la columna principal.
-- Timeline con los días del año en horizontal y proyectos en filas. Los bloques abarcan uno o varios días.
-- Casilla para habilitar el movimiento de bloques con mouse o dedo, disponible en Ajustes y en las opciones de cada bloque.
-- Calendario mensual, tareas con tiempos estimados y subtareas en los bloques.
-- Cronómetro ascendente y temporizador regresivo, con pausa, reanudación y parada.
-- Temporizador individual para cada subtarea; el tiempo se asigna al proyecto y bloque correspondiente.
-- Estadísticas y mapa de calor basados en los segundos realmente registrados al terminar un temporizador.
-- Doce temas de color y guardado automático local con AsyncStorage.
-- Se migran los datos locales de la versión anterior al abrir esta versión.
+- Una pantalla principal con estadísticas, timeline anual, calendario, tareas, proyectos, temporizadores, temas y mapa de calor.
+- El timeline se abre en el día anterior al actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
+- Bloques de uno o varios días, con opción para habilitar su arrastre.
+- Cronómetro y temporizador regresivo con pausa, reanudación y parada.
+- Temporizadores individuales en tareas y subtareas.
+- Estadísticas y mapa de calor basados en el tiempo realmente registrado.
+- Doce paletas de color, barras de desplazamiento adaptadas al tema activo y guardado local automático con AsyncStorage.
+- Migración de los datos locales de la versión anterior.
 
-## Estructura
+## Estructura del código
 
-- `App.js`: pantallas, navegación, almacenamiento local, timeline y temporizadores.
-- `app.json`: identidad de la app Study On.
-- `package.json`: dependencias y comandos de Expo.
+- `App.js`: punto de entrada que carga la pantalla principal.
+- `src/pantallas/Inicio.js`: estado, acciones y distribución de la pantalla.
+- `src/componentes/`: controles, editores, calendario, temporizadores y bloques arrastrables.
+- `src/datos/constantes.js`: temas, valores iniciales y funciones de fecha y tiempo.
+- `src/datos/estadisticas.js`: cálculos de racha y estadísticas.
+- `app.json`: identidad y configuración de Expo.
+- `package.json`: dependencias y comandos de desarrollo.
