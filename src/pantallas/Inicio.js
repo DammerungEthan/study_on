@@ -4,29 +4,74 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Activity, BarChart3, Check, ChevronLeft, ChevronRight, Clock3, Flame, ListTodo, Pencil, Play, Plus, RotateCcw, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diasEntre, diaInicial, fechaKey, formatearSegundos, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
 import { calcularRacha } from '../datos/estadisticas';
-import { CasillaVerificacion, BotonIcono } from '../componentes/ElementosBase';
+import { CasillaVerificacion, BotonIcono, BotonNavegacion, ContenidoDeslizable } from '../componentes/ElementosBase';
 import { CuadriculaCalendario } from '../componentes/Calendario';
 import { BloqueTimelineArrastrable, EventoSemanalArrastrable } from '../componentes/BloquesArrastrables';
 import { DetalleBloque, EditorBloque, EditorEventoSemana, EditorProyecto, EditorTarea } from '../componentes/Editores';
 import { PanelTemporizador, ConfigurarTemporizador } from '../componentes/Temporizador';
 
+const milisegundosTranscurridos = (temporizador, ahora = Date.now()) => {
+  if (!temporizador) return 0;
+  const tramoActivo = temporizador.running && temporizador.inicioTramo
+    ? Math.max(0, ahora - temporizador.inicioTramo)
+    : 0;
+  return Math.max(0, (temporizador.tiempoAcumuladoMs || 0) + tramoActivo);
+};
+
+const lunesDeSemana = fecha => {
+  const lunes = new Date(fecha);
+  lunes.setHours(0, 0, 0, 0);
+  lunes.setDate(lunes.getDate() - (lunes.getDay() + 6) % 7);
+  return lunes;
+};
+
+const crearDiasDelAnio = (anio, registros) => {
+  const porFecha = {};
+  registros.forEach(r => porFecha[r.fecha] = (porFecha[r.fecha] || 0) + (r.segundos ?? (r.minutos || 0) * 60));
+  const dias = [];
+  for (let d = new Date(anio, 0, 1); d <= new Date(anio, 11, 31); d.setDate(d.getDate() + 1)) {
+    const key = fechaKey(d);
+    dias.push({ key, seconds: porFecha[key] || 0 });
+  }
+  return dias;
+};
+
 export default function Inicio() {
-  // Estado general, selección del día y referencia del timeline.
+  // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const [datos, setDatos] = useState(inicial),
     [cargando, setCargando] = useState(true),
     [dia, setDia] = useState(diaInicial),
-    [anio, setAnio] = useState(() => diaInicial().getFullYear());
+    [anioTimeline, setAnioTimeline] = useState(() => diaInicial().getFullYear()),
+    [anioMapa, setAnioMapa] = useState(() => diaInicial().getFullYear()),
+    [mesCalendario, setMesCalendario] = useState(diaInicial),
+    [semanaVisible, setSemanaVisible] = useState(() => lunesDeSemana(diaInicial()));
   const [modal, setModal] = useState(''),
     [edicion, setEdicion] = useState(null),
     [seleccion, setSeleccion] = useState(null),
     [busqueda, setBusqueda] = useState(''),
     [ancho, setAncho] = useState(Dimensions.get('window').width);
   const [temporizador, setTemporizador] = useState(null);
+  const [ahora, setAhora] = useState(Date.now);
   const referenciaTimeline = useRef(null);
+  const direccionAnioTimeline = useRef(1);
+  const direccionAnioMapa = useRef(1);
+  const direccionMes = useRef(1);
+  const direccionSemana = useRef(1);
   const colaGuardado = useRef(Promise.resolve());
   const compacto = ancho < 820;
   const T = PALETAS[datos.tema] || PALETAS['Violeta nocturno'];
   const fecha = fechaKey(dia);
+  const tiempoMedidoMs = milisegundosTranscurridos(temporizador, ahora);
+  const tiempoActualMs = temporizador?.mode === 'countdown'
+    ? Math.min(tiempoMedidoMs, temporizador.durationSec * 1000)
+    : tiempoMedidoMs;
+  const temporizadorVisible = temporizador ? {
+    ...temporizador,
+    elapsedSec: Math.floor(tiempoActualMs / 1000),
+    remainingSec: temporizador.mode === 'countdown'
+      ? Math.max(0, Math.ceil((temporizador.durationSec * 1000 - tiempoActualMs) / 1000))
+      : 0
+  } : null;
   const C = StyleSheet.create({
     root: {
       flex: 1,
@@ -105,29 +150,24 @@ export default function Inicio() {
     style.textContent = `*{scrollbar-color:${T.accent} ${T.panel2};scrollbar-width:thin;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}*::-webkit-scrollbar{width:9px;height:9px}*::-webkit-scrollbar-track{background:${T.panel2};border-radius:999px}*::-webkit-scrollbar-thumb{background:${T.accent};border:2px solid ${T.panel2};border-radius:999px}*::-webkit-scrollbar-thumb:hover{background:${T.accent2}}`;
   }, [T]);
   useEffect(() => {
-    const offset = 44 + Math.max(0, Math.min(diasAnio.length - 1, diaDelAnio(fecha))) * 24;
+    const fechaEnAnioVisible = new Date(anioTimeline, dia.getMonth(), dia.getDate());
+    const indiceDia = Math.floor((fechaEnAnioVisible - new Date(anioTimeline, 0, 1)) / 86400000);
+    const cantidadDias = (new Date(anioTimeline, 11, 31) - new Date(anioTimeline, 0, 1)) / 86400000 + 1;
+    const offset = 44 + Math.max(0, Math.min(cantidadDias - 1, indiceDia)) * 24;
     const t = setTimeout(() => referenciaTimeline.current?.scrollTo({
       x: Math.max(0, offset - 96),
       animated: false
     }), 180);
     return () => clearTimeout(t);
-  }, [anio, fecha]);
+  }, [anioTimeline]);
   useEffect(() => {
     if (!temporizador?.running) return;
-    const tick = setInterval(() => setTemporizador(t => {
-      if (!t?.running) return t;
-      const next = {
-        ...t,
-        elapsedSec: t.elapsedSec + 1
-      };
-      if (t.mode === 'countdown') next.remainingSec = Math.max(0, t.remainingSec - 1);
-      return next;
-    }), 1000);
+    const tick = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(tick);
   }, [temporizador?.running]);
   useEffect(() => {
-    if (temporizador?.running && temporizador.mode === 'countdown' && temporizador.remainingSec === 0) guardarTiempoEstudio();
-  }, [temporizador?.remainingSec, temporizador?.running]);
+    if (temporizadorVisible?.running && temporizadorVisible.mode === 'countdown' && temporizadorVisible.remainingSec === 0) guardarTiempoEstudio();
+  }, [temporizadorVisible?.remainingSec, temporizadorVisible?.running]);
   const actualizarDato = (key, val) => setDatos(d => ({
     ...d,
     [key]: val
@@ -140,8 +180,9 @@ export default function Inicio() {
   const tareasDia = datos.tareas.filter(t => t.fecha === fecha);
   const registros = datos.registros || [];
   const segundosRegistrados = registros.reduce((s, r) => s + (r.segundos ?? (r.minutos || 0) * 60), 0);
-  const totalSegundos = segundosRegistrados + (temporizador?.elapsedSec || 0);
-  const minsDia = registros.filter(r => r.fecha === fecha).reduce((s, r) => s + (r.segundos ?? (r.minutos || 0) * 60), 0) / 60 + (temporizador?.target?.fecha === fecha ? (temporizador.elapsedSec || 0) / 60 : 0);
+  const segundosEnCurso = Math.floor(tiempoActualMs / 1000);
+  const totalSegundos = segundosRegistrados + segundosEnCurso;
+  const minsDia = registros.filter(r => r.fecha === fecha).reduce((s, r) => s + (r.segundos ?? (r.minutos || 0) * 60), 0) / 60 + (temporizador?.target?.fecha === fecha ? segundosEnCurso / 60 : 0);
   const actualizarBloque = (blockId, fn) => setDatos(prev => ({
     ...prev,
     proyectos: (prev.proyectos || []).map(p => ({
@@ -155,7 +196,8 @@ export default function Inicio() {
       running: true,
       mode,
       elapsedSec: 0,
-      remainingSec: minutes * 60,
+      tiempoAcumuladoMs: 0,
+      inicioTramo: Date.now(),
       durationSec: minutes * 60,
       target: {
         ...target,
@@ -165,7 +207,11 @@ export default function Inicio() {
   };
   function guardarTiempoEstudio() {
     if (!temporizador) return;
-    const secs = temporizador.elapsedSec;
+    const tiempoMs = milisegundosTranscurridos(temporizador);
+    const tiempoRegistrableMs = temporizador.mode === 'countdown'
+      ? Math.min(tiempoMs, temporizador.durationSec * 1000)
+      : tiempoMs;
+    const secs = Math.floor(tiempoRegistrableMs / 1000);
     if (secs > 0) {
       const rec = {
         id: id(),
@@ -186,11 +232,14 @@ export default function Inicio() {
   }
   const pausarTemporizador = () => setTemporizador(t => t ? {
     ...t,
-    running: false
+    running: false,
+    tiempoAcumuladoMs: milisegundosTranscurridos(t),
+    inicioTramo: null
   } : t);
   const reanudarTemporizador = () => setTemporizador(t => t ? {
     ...t,
-    running: true
+    running: true,
+    inicioTramo: Date.now()
   } : t);
   const agregarProyecto = () => {
     setEdicion({
@@ -320,30 +369,19 @@ export default function Inicio() {
     ...x,
     hecha: !x.hecha
   } : x));
-  const moverDia = n => {
-    const d = new Date(dia);
-    d.setDate(d.getDate() + n);
-    setDia(d);
-    if (d.getFullYear() !== anio) setAnio(d.getFullYear());
+  const moverSemana = n => {
+    direccionSemana.current = Math.sign(n) || 1;
+    setSemanaVisible(inicio => {
+      const nueva = new Date(inicio);
+      nueva.setDate(nueva.getDate() + n);
+      return nueva;
+    });
   };
-  // Datos calculados para estadísticas, mapa de calor y calendario.
-  const diasAnio = useMemo(() => {
-    const start = new Date(anio, 0, 1),
-      end = new Date(anio, 11, 31),
-      arr = [];
-    const by = {};
-    registros.forEach(r => by[r.fecha] = (by[r.fecha] || 0) + (r.segundos ?? (r.minutos || 0) * 60));
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const k = fechaKey(d);
-      arr.push({
-        key: k,
-        seconds: by[k] || 0
-      });
-    }
-    return arr;
-  }, [registros, anio]);
+  // Cada resumen anual conserva su propio año visible.
+  const diasMapa = useMemo(() => crearDiasDelAnio(anioMapa, registros), [registros, anioMapa]);
+  const diasTimeline = useMemo(() => crearDiasDelAnio(anioTimeline, registros), [registros, anioTimeline]);
   const c = colorProyecto;
-  const diaDelAnio = d => Math.floor((parseFecha(d) - new Date(anio, 0, 1)) / 86400000);
+  const diaDelAnio = (d, anio) => Math.floor((parseFecha(d) - new Date(anio, 0, 1)) / 86400000);
   // Paneles visibles de la pantalla principal.
   const tarjetaEstadistica = (title, value, sub, Icon, color) => <View style={[C.panel, {
     flex: 1,
@@ -370,7 +408,7 @@ export default function Inicio() {
     flexDirection: 'row',
     flexWrap: compacto ? 'wrap' : 'nowrap',
     gap: 10
-  }}>{tarjetaEstadistica('Estudio total', `${Math.floor(totalSegundos / 3600)}h ${pad(Math.floor(totalSegundos % 3600 / 60))}m`, 'Tiempo cronometrado', Clock3, T.accent)}{tarjetaEstadistica('Día elegido', `${Math.floor(minsDia / 60)}h ${pad(Math.floor(minsDia % 60))}m`, 'Enfoque registrado', Activity, T.accent2)}{tarjetaEstadistica('Sesiones', String(registros.length), 'Completadas', BarChart3, T.orange)}{tarjetaEstadistica('Racha', String(calcularRacha(registros)) + ' días', 'Días con enfoque', Flame, T.pink)}</View>;
+  }}>{tarjetaEstadistica('Estudio total', formatearSegundos(totalSegundos), 'Tiempo cronometrado', Clock3, T.accent)}{tarjetaEstadistica('Día elegido', `${Math.floor(minsDia / 60)}h ${pad(Math.floor(minsDia % 60))}m`, 'Enfoque registrado', Activity, T.accent2)}{tarjetaEstadistica('Sesiones', String(registros.length), 'Completadas', BarChart3, T.orange)}{tarjetaEstadistica('Racha', String(calcularRacha(registros)) + ' días', 'Días con enfoque', Flame, T.pink)}</View>;
   const graficaSemanal = <View style={[C.panel, {
     padding: 16
   }]}><Text style={{
@@ -421,7 +459,7 @@ export default function Inicio() {
           fontSize: 14,
           fontWeight: '700',
           color: T.text
-        }}>Mapa de calor · {anio}</Text><Text style={{
+        }}>Mapa de calor · {anioMapa}</Text><Text style={{
           fontSize: 10,
           color: T.muted,
           marginTop: 3
@@ -429,17 +467,23 @@ export default function Inicio() {
         flexDirection: 'row',
         gap: 5,
         alignItems: 'center'
-      }}><Pressable onPress={() => setAnio(a => a - 1)}><ChevronLeft size={16} color={T.muted} /></Pressable><Text style={{
+      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Año anterior" onPress={() => {
+        direccionAnioMapa.current = -1;
+        setAnioMapa(a => a - 1);
+      }}><ChevronLeft size={16} color={T.text} /></BotonNavegacion><Text style={{
           color: T.text,
           fontSize: 11
-        }}>{anio}</Text><Pressable onPress={() => setAnio(a => a + 1)}><ChevronRight size={16} color={T.muted} /></Pressable></View></View><ScrollView horizontal showsHorizontalScrollIndicator style={{
+        }}>{anioMapa}</Text><BotonNavegacion sentido={1} T={T} accessibilityLabel="Año siguiente" onPress={() => {
+        direccionAnioMapa.current = 1;
+        setAnioMapa(a => a + 1);
+      }}><ChevronRight size={16} color={T.text} /></BotonNavegacion></View></View><ScrollView horizontal showsHorizontalScrollIndicator style={{
       marginTop: 13
-    }}><View style={{
+    }}><ContenidoDeslizable clave={anioMapa} sentido={direccionAnioMapa.current}><View style={{
         height: 90,
         flexDirection: 'column',
         flexWrap: 'wrap',
         gap: 3
-      }}>{diasAnio.map(cell => {
+      }}>{diasMapa.map(cell => {
           const mins = cell.seconds / 60;
           const color = mins === 0 ? T.panel2 : mins < 25 ? T.accent + '55' : mins < 60 ? T.accent + '99' : mins < 120 ? T.accent : T.accent2;
           return <View key={cell.key} style={{
@@ -448,7 +492,7 @@ export default function Inicio() {
             borderRadius: 3,
             backgroundColor: color
           }} />;
-        })}</View></ScrollView></View>;
+        })}</View></ContenidoDeslizable></ScrollView></View>;
   const timelineAnual = <View style={[C.panel, {
     padding: compacto ? 12 : 16
   }]}><View style={{
@@ -462,7 +506,7 @@ export default function Inicio() {
           fontSize: 15,
           fontWeight: '800',
           color: T.text
-        }}>Timeline · {anio}</Text><Text style={{
+        }}>Timeline · {anioTimeline}</Text><Text style={{
           fontSize: 10,
           color: T.muted,
           marginTop: 3
@@ -470,7 +514,13 @@ export default function Inicio() {
         flexDirection: 'row',
         gap: 6,
         alignItems: 'center'
-      }}><BotonIcono onPress={() => setAnio(a => a - 1)} style={C.subtle}><ChevronLeft size={16} color={T.text} /></BotonIcono><BotonIcono onPress={() => setAnio(a => a + 1)} style={C.subtle}><ChevronRight size={16} color={T.text} /></BotonIcono><Pressable onPress={() => agregarBloque()} style={[C.button, {
+      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Año anterior" onPress={() => {
+        direccionAnioTimeline.current = -1;
+        setAnioTimeline(a => a - 1);
+      }}><ChevronLeft size={16} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Año siguiente" onPress={() => {
+        direccionAnioTimeline.current = 1;
+        setAnioTimeline(a => a + 1);
+      }}><ChevronRight size={16} color={T.text} /></BotonNavegacion><Pressable onPress={() => agregarBloque()} style={[C.button, {
           paddingVertical: 9,
           paddingHorizontal: 10
         }]}><Plus size={14} color="white" /><Text style={{
@@ -480,13 +530,13 @@ export default function Inicio() {
           }}>Bloque</Text></Pressable></View></View>
  <ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
-    }}><View style={{
-        width: 44 + diasAnio.length * 24
+    }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View style={{
+        width: 44 + diasTimeline.length * 24
       }}><View style={{
           height: 37,
           flexDirection: 'row',
           marginLeft: 44
-        }}>{diasAnio.map(d => {
+        }}>{diasTimeline.map(d => {
             const day = parseFecha(d.key);
             const actual = fechaKey(dia) === d.key;
             return <View key={d.key} style={{
@@ -524,21 +574,21 @@ export default function Inicio() {
               fontSize: 9,
               color: T.muted
             }}>{p.nombre}</Text></View><View style={{
-            width: diasAnio.length * 24,
+            width: diasTimeline.length * 24,
             position: 'relative',
             backgroundColor: pi % 2 ? T.panel : T.bg + '33'
-          }}>{diasAnio.map(d => {
+          }}>{diasTimeline.map(d => {
               const day = parseFecha(d.key);
               return <Pressable key={d.key} onPress={() => agregarBloque(p, d.key)} style={{
                 position: 'absolute',
-                left: diaDelAnio(d.key) * 24,
+                left: diaDelAnio(d.key, anioTimeline) * 24,
                 width: 24,
                 height: '100%',
                 borderLeftWidth: day.getDate() === 1 ? 1 : 0,
                 borderColor: T.line + '99',
                 backgroundColor: fecha === d.key ? T.accent + '12' : 'transparent'
               }} />;
-            })}{p.bloques.filter(b => String(b.fecha).startsWith(String(anio))).map(b => <BloqueTimelineArrastrable key={b.id} block={b} project={p} T={T} enabled={datos.arrastrarHabilitado} left={diaDelAnio(b.fecha) * 24} width={Math.max(1, Number(b.dias) || 1) * 24} onPress={() => abrirDetalleBloque(b, p)} onMove={delta => actualizarBloque(b.id, x => {
+            })}{p.bloques.filter(b => String(b.fecha).startsWith(String(anioTimeline))).map(b => <BloqueTimelineArrastrable key={b.id} block={b} project={p} T={T} enabled={datos.arrastrarHabilitado} left={diaDelAnio(b.fecha, anioTimeline) * 24} width={Math.max(1, Number(b.dias) || 1) * 24} onPress={() => abrirDetalleBloque(b, p)} onMove={delta => actualizarBloque(b.id, x => {
               const d = parseFecha(x.fecha);
               d.setDate(d.getDate() + delta);
               return {
@@ -548,7 +598,7 @@ export default function Inicio() {
             })} onResize={delta => actualizarBloque(b.id, x => ({
               ...x,
               dias: Math.max(1, (Number(x.dias) || 1) + delta)
-            }))} />)}</View></View>)}</View></ScrollView><View style={{
+            }))} />)}</View></View>)}</View></ContenidoDeslizable></ScrollView><View style={{
       flexDirection: 'row',
       justifyContent: 'space-between',
       marginTop: 8
@@ -653,7 +703,7 @@ export default function Inicio() {
       fontSize: 11,
       paddingVertical: 8
     }}>Sin tareas para este día.</Text>}</View>;
-  const panelTemporizador = <PanelTemporizador T={T} C={C} timer={temporizador} onStart={iniciarTemporizador} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} />;
+  const panelTemporizador = <PanelTemporizador T={T} C={C} timer={temporizadorVisible} onStart={iniciarTemporizador} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} />;
   const panelProyectos = <View style={[C.panel, {
     padding: 16
   }]}><View style={{
@@ -718,20 +768,20 @@ export default function Inicio() {
       }}>{new Intl.DateTimeFormat('es', {
           month: 'long',
           year: 'numeric'
-        }).format(dia)}</Text><View style={{
+        }).format(mesCalendario)}</Text><View style={{
         flexDirection: 'row',
         gap: 10
-      }}><Pressable onPress={() => {
-          const d = new Date(dia);
+      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Mes anterior" onPress={() => {
+          direccionMes.current = -1;
+          const d = new Date(mesCalendario);
           d.setMonth(d.getMonth() - 1);
-          setDia(d);
-          setAnio(d.getFullYear());
-        }}><ChevronLeft size={17} color={T.text} /></Pressable><Pressable onPress={() => {
-          const d = new Date(dia);
+          setMesCalendario(d);
+        }}><ChevronLeft size={17} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Mes siguiente" onPress={() => {
+          direccionMes.current = 1;
+          const d = new Date(mesCalendario);
           d.setMonth(d.getMonth() + 1);
-          setDia(d);
-          setAnio(d.getFullYear());
-        }}><ChevronRight size={17} color={T.text} /></Pressable></View></View><View style={{
+          setMesCalendario(d);
+        }}><ChevronRight size={17} color={T.text} /></BotonNavegacion></View></View><View style={{
       flexDirection: 'row',
       justifyContent: 'space-around',
       marginBottom: 5
@@ -741,13 +791,11 @@ export default function Inicio() {
         color: T.muted,
         fontSize: 9,
         fontWeight: '700'
-      }}>{d}</Text>)}</View><CuadriculaCalendario dia={dia} T={T} datos={datos} onSelect={d => {
+      }}>{d}</Text>)}</View><ContenidoDeslizable clave={`${mesCalendario.getFullYear()}-${mesCalendario.getMonth()}`} sentido={direccionMes.current}><CuadriculaCalendario dia={mesCalendario} selectedDate={dia} T={T} datos={datos} onSelect={d => {
       setDia(d);
-      setAnio(d.getFullYear());
-    }} /></View>;
+    }} /></ContenidoDeslizable></View>;
   // Preparación de la semana, de lunes a domingo.
-  const semanaInicio = new Date(dia);
-  semanaInicio.setDate(semanaInicio.getDate() - (semanaInicio.getDay() + 6) % 7);
+  const semanaInicio = new Date(semanaVisible);
   const diasSemana = Array.from({
     length: 7
   }, (_, i) => {
@@ -784,7 +832,7 @@ export default function Inicio() {
           }).format(diasSemana[6])}</Text></View><View style={{
         flexDirection: 'row',
         gap: 12
-      }}><Pressable onPress={() => moverDia(-7)}><ChevronLeft size={18} color={T.text} /></Pressable><Pressable onPress={() => moverDia(7)}><ChevronRight size={18} color={T.text} /></Pressable></View></View><ScrollView horizontal showsHorizontalScrollIndicator><View><View style={{
+      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={18} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={18} color={T.text} /></BotonNavegacion></View></View><ScrollView horizontal showsHorizontalScrollIndicator><ContenidoDeslizable clave={fechaKey(semanaInicio)} sentido={direccionSemana.current}><View><View style={{
           flexDirection: 'row',
           paddingLeft: 46
         }}>{diasSemana.map((d, i) => {
@@ -873,7 +921,7 @@ export default function Inicio() {
                   setModal('eventoSemana');
                 }} onMove={(dx, dy) => moverEventoSemanal(e, dx, dy)} onResize={minutes => ajustarDuracionEventoSemanal(e, minutes)} />;
               })}</View>;
-          })}</View></View></ScrollView><Text style={{
+              })}</View></View></ContenidoDeslizable></ScrollView><Text style={{
       fontSize: 9,
       color: T.muted,
       marginTop: 8

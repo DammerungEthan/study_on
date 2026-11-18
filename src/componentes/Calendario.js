@@ -4,6 +4,7 @@ import { fechaKey } from '../datos/constantes';
 
 export function CuadriculaCalendario({
   dia,
+  selectedDate = dia,
   T,
   datos,
   onSelect
@@ -23,7 +24,7 @@ export function CuadriculaCalendario({
       const valid = n > 0 && n <= days,
         d = valid ? new Date(y, m, n) : null,
         key = d && fechaKey(d),
-        selected = key === fechaKey(dia);
+        selected = key === fechaKey(selectedDate);
       return <Pressable key={i} onPress={() => valid && onSelect(d)} style={{
         width: '14.285%',
         height: 44,

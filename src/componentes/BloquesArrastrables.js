@@ -1,5 +1,5 @@
 // Bloques arrastrables de las vistas semanal y anual.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import { GripVertical } from 'lucide-react-native';
 import { fechaKey, horaTexto, parseFecha } from '../datos/constantes';
@@ -158,6 +158,28 @@ export function BloqueTimelineArrastrable({
   const [diasVista, setDiasVista] = useState(null);
   const [arrastrando, setArrastrando] = useState(false);
   const pointer = useRef(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    const moverMouse = e => {
+      const p = pointer.current;
+      if (!p) return;
+      p.lastX = e.clientX;
+      const dx = p.lastX - p.startX;
+      if (p.mode === 'move') setDesplazamiento(dx);
+      else setDiasVista(Math.max(1, p.startDays + Math.round(dx / 24)));
+    };
+    const soltarMouse = e => {
+      if (!pointer.current) return;
+      pointer.current.lastX = e.clientX;
+      terminarPuntero(true);
+    };
+    window.addEventListener('mousemove', moverMouse);
+    window.addEventListener('mouseup', soltarMouse);
+    return () => {
+      window.removeEventListener('mousemove', moverMouse);
+      window.removeEventListener('mouseup', soltarMouse);
+    };
+  }, []);
   const terminarPuntero = (commit = true) => {
     const p = pointer.current;
     if (!p) return;
@@ -173,41 +195,19 @@ export function BloqueTimelineArrastrable({
     setDiasVista(null);
     setArrastrando(false);
   };
-  const eventosPuntero = mode => Platform.OS === 'web' ? {
-    onPointerDown: e => {
+  const eventosRaton = mode => Platform.OS === 'web' ? {
+    onMouseDown: e => {
       const a = acciones.current;
       if (!a.enabled) return;
-      const n = e.nativeEvent || e;
       e.preventDefault?.();
       e.stopPropagation?.();
       pointer.current = {
         mode,
-        startX: n.clientX,
-        lastX: n.clientX,
-        pointerId: n.pointerId,
+        startX: e.clientX,
+        lastX: e.clientX,
         startDays: Math.max(1, Number(a.block.dias) || 1)
       };
-      e.currentTarget?.setPointerCapture?.(n.pointerId);
       if (mode === 'move') setArrastrando(true);else setDiasVista(pointer.current.startDays);
-    },
-    onPointerMove: e => {
-      const p = pointer.current;
-      if (!p || p.mode !== mode) return;
-      const n = e.nativeEvent || e;
-      p.lastX = n.clientX;
-      const dx = p.lastX - p.startX;
-      if (mode === 'move') setDesplazamiento(dx);else setDiasVista(Math.max(1, p.startDays + Math.round(dx / 24)));
-    },
-    onPointerUp: e => {
-      const p = pointer.current;
-      if (p && p.mode === mode) {
-        const n = e.nativeEvent || e;
-        p.lastX = n.clientX;
-        terminarPuntero(true);
-      }
-    },
-    onPointerCancel: () => {
-      if (pointer.current?.mode === mode) terminarPuntero(false);
     }
   } : null;
   const mover = useRef(PanResponder.create({
@@ -253,8 +253,8 @@ export function BloqueTimelineArrastrable({
     userSelect: 'none',
     WebkitUserSelect: 'none'
   } : {};
-  const bodyEvents = Platform.OS === 'web' ? eventosPuntero('move') : mover.panHandlers;
-  const resizeEvents = Platform.OS === 'web' ? eventosPuntero('resize') : redimensionar.panHandlers;
+  const bodyEvents = Platform.OS === 'web' ? eventosRaton('move') : mover.panHandlers;
+  const resizeEvents = Platform.OS === 'web' ? eventosRaton('resize') : redimensionar.panHandlers;
   return <View style={{
     position: 'absolute',
     left,

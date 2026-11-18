@@ -1,6 +1,85 @@
 // Piezas visuales pequeñas y reutilizables.
-import { Pressable, Text, View } from 'react-native';
+import React, { useLayoutEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
+
+export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
+  const desplazamiento = useRef(new Animated.Value(0)).current;
+  const opacidad = useRef(new Animated.Value(1)).current;
+  const claveAnterior = useRef(clave);
+
+  useLayoutEffect(() => {
+    if (claveAnterior.current === clave) return undefined;
+    claveAnterior.current = clave;
+    desplazamiento.stopAnimation();
+    opacidad.stopAnimation();
+    desplazamiento.setValue(sentido * 12);
+    opacidad.setValue(0.94);
+    const transicion = Animated.parallel([
+      Animated.timing(desplazamiento, {
+        toValue: 0,
+        duration: 620,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      }),
+      Animated.timing(opacidad, {
+        toValue: 1,
+        duration: 560,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true
+      })
+    ]);
+    transicion.start();
+    return () => transicion.stop();
+  }, [clave, desplazamiento, opacidad, sentido]);
+
+  return <Animated.View style={[style, {
+    opacity: opacidad,
+    transform: [{ translateX: desplazamiento }]
+  }]}>{children}</Animated.View>;
+}
+
+export function BotonNavegacion({
+  children,
+  onPress,
+  sentido,
+  T,
+  accessibilityLabel,
+  style
+}) {
+  const escala = useRef(new Animated.Value(1)).current;
+  const desplazamiento = useRef(new Animated.Value(0)).current;
+  const animar = pulsado => Animated.parallel([
+    Animated.spring(escala, {
+      toValue: pulsado ? 0.95 : 1,
+      speed: 16,
+      bounciness: 2,
+      useNativeDriver: true
+    }),
+    Animated.spring(desplazamiento, {
+      toValue: pulsado ? sentido * 2 : 0,
+      speed: 16,
+      bounciness: 2,
+      useNativeDriver: true
+    })
+  ]).start();
+
+  return <Animated.View style={{ transform: [{ scale: escala }] }}><Pressable
+    accessibilityRole="button"
+    accessibilityLabel={accessibilityLabel}
+    onPress={onPress}
+    onPressIn={() => animar(true)}
+    onPressOut={() => animar(false)}
+    style={[{
+      width: 36,
+      height: 36,
+      borderRadius: 12,
+      backgroundColor: T.panel2,
+      alignItems: 'center',
+      justifyContent: 'center'
+    }, style]}
+  ><Animated.View style={{ transform: [{ translateX: desplazamiento }] }}>{children}</Animated.View></Pressable></Animated.View>;
+}
 
 export function BotonIcono({
   children,
