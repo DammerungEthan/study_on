@@ -5,8 +5,30 @@ import { Check, GripVertical, Play, Plus, Timer, Trash2, X } from 'lucide-react-
 import { COLORES_PROYECTO } from '../datos/constantes';
 import { CasillaVerificacion, estiloEtiqueta, Etiqueta } from './ElementosBase';
 
+function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
+  if (!asignaturas.length) return null;
+  const opciones = [{ id: '', nombre: 'Sin asignatura' }, ...asignaturas];
+  return <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Asignatura</Text><View style={{
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6
+  }}>{opciones.map(a => <Pressable key={a.id || 'ninguna'} onPress={() => onChange(a.id || null)} style={{
+      paddingHorizontal: 9,
+      paddingVertical: 7,
+      borderRadius: 9,
+      borderWidth: 1,
+      borderColor: (valor || '') === a.id ? T.accent : T.line,
+      backgroundColor: (valor || '') === a.id ? T.accent + '18' : T.panel2
+    }}><Text style={{
+        fontSize: 10,
+        color: (valor || '') === a.id ? T.accent : T.text,
+        fontWeight: '700'
+      }}>{a.nombre}</Text></Pressable>)}</View></>;
+}
+
 export function EditorProyecto({
   value,
+  asignaturas,
   T,
   C,
   onSave,
@@ -26,7 +48,7 @@ export function EditorProyecto({
     })} placeholder="¿Qué quieres conseguir?" placeholderTextColor={T.muted} style={[C.input, {
       height: 85,
       textAlignVertical: 'top'
-    }]} multiline /><Text style={[estiloEtiqueta(T), {
+    }]} multiline /><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Text style={[estiloEtiqueta(T), {
       marginTop: 15
     }]}>Color</Text><View style={{
       flexDirection: 'row',
@@ -183,6 +205,7 @@ export function EditorBloque({
 
 export function EditorTarea({
   value,
+  asignaturas,
   T,
   C,
   onSave,
@@ -219,7 +242,7 @@ export function EditorTarea({
         }}>{n}m</Text></Pressable>)}</View><TextInput value={String(v.minutos || 25)} onChangeText={minutos => setV({
       ...v,
       minutos
-    })} keyboardType="numeric" style={C.input} /><Pressable onPress={() => onSave(v)} style={[C.button, {
+    })} keyboardType="numeric" style={C.input} /><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Pressable onPress={() => onSave(v)} style={[C.button, {
       marginTop: 20
     }]}><Text style={{
         color: 'white',

@@ -13,7 +13,8 @@ Usa Expo Go para abrirla en un móvil. Para la versión web, ejecuta `npx expo s
 
 ## Funciones
 
-- Una pantalla principal con estadísticas, timeline anual, calendario, tareas, proyectos, temporizadores, temas y mapa de calor.
+- Una pantalla principal con estadísticas por año, mes, semana y día; proyectos y tareas siguientes; calendario, timeline y mapa de calor.
+- Semestres con asignaturas editables, navegación tipo diapositiva y registro de tiempo por materia.
 - El timeline se abre en el día anterior al actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
 - Bloques de uno o varios días, con opción para habilitar su arrastre.
 - Cronómetro y temporizador regresivo con pausa, reanudación y parada.
@@ -26,7 +27,7 @@ Usa Expo Go para abrirla en un móvil. Para la versión web, ejecuta `npx expo s
 
 - `App.js`: punto de entrada que carga la pantalla principal.
 - `src/pantallas/Inicio.js`: estado, acciones y distribución de la pantalla.
-- `src/componentes/`: controles, editores, calendario, temporizadores y bloques arrastrables.
+- `src/componentes/`: controles, editores, calendario, temporizadores, bloques arrastrables y panel de semestres y asignaturas.
 - `src/datos/constantes.js`: temas, valores iniciales y funciones de fecha y tiempo.
 - `src/datos/estadisticas.js`: cálculos de racha y estadísticas.
 - `app.json`: identidad y configuración de Expo.

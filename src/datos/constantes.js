@@ -201,6 +201,8 @@ export const inicial = {
   proyectos: [],
   tareas: [],
   registros: [],
+  semestres: [],
+  semestreActivoId: null,
   eventosSemana: [],
   tema: 'Violeta nocturno',
   pantalla: 'Inicio',

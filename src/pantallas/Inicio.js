@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Dimensions, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Activity, BarChart3, Check, ChevronLeft, ChevronRight, Clock3, Flame, ListTodo, Pencil, Play, Plus, RotateCcw, Timer, Trash2, X } from 'lucide-react-native';
-import { colorProyecto, diasEntre, diaInicial, fechaKey, formatearSegundos, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
+import { Activity, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, Folder, FolderPlus, ListTodo, Pencil, Play, Plus, RotateCcw, Timer, Trash2, X } from 'lucide-react-native';
+import { colorProyecto, diaInicial, fechaKey, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
 import { calcularRacha } from '../datos/estadisticas';
 import { CasillaVerificacion, BotonIcono, BotonNavegacion, ContenidoDeslizable } from '../componentes/ElementosBase';
 import { CuadriculaCalendario } from '../componentes/Calendario';
 import { BloqueTimelineArrastrable, EventoSemanalArrastrable } from '../componentes/BloquesArrastrables';
 import { DetalleBloque, EditorBloque, EditorEventoSemana, EditorProyecto, EditorTarea } from '../componentes/Editores';
 import { PanelTemporizador, ConfigurarTemporizador } from '../componentes/Temporizador';
+import { PanelSemestres } from '../componentes/Semestres';
 
 const milisegundosTranscurridos = (temporizador, ahora = Date.now()) => {
   if (!temporizador) return 0;
@@ -36,6 +37,13 @@ const crearDiasDelAnio = (anio, registros) => {
   return dias;
 };
 
+const formatearAcumulado = segundos => {
+  if (segundos < 60) return `${segundos}s`;
+  const horas = Math.floor(segundos / 3600);
+  const minutos = Math.floor(segundos % 3600 / 60);
+  return horas ? `${horas}h ${pad(minutos)}m` : `${minutos}m`;
+};
+
 export default function Inicio() {
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const [datos, setDatos] = useState(inicial),
@@ -51,6 +59,7 @@ export default function Inicio() {
     [busqueda, setBusqueda] = useState(''),
     [ancho, setAncho] = useState(Dimensions.get('window').width);
   const [temporizador, setTemporizador] = useState(null);
+  const [asignaturaAbierta, setAsignaturaAbierta] = useState(null);
   const [ahora, setAhora] = useState(Date.now);
   const referenciaTimeline = useRef(null);
   const direccionAnioTimeline = useRef(1);
@@ -114,6 +123,15 @@ export default function Inicio() {
         const raw = (await AsyncStorage.getItem(CLAVE_ALMACENAMIENTO)) || (await AsyncStorage.getItem('study-on-local-v1'));
         if (raw) {
           const saved = JSON.parse(raw);
+          const semestresGuardados = (saved.semestres || []).map(s => ({
+            ...s,
+            id: s.id || id(),
+            nombre: s.nombre || 'Semestre',
+            asignaturas: (s.asignaturas || []).map(a => typeof a === 'string' ? {
+              id: id(),
+              nombre: a
+            } : { ...a, id: a.id || id(), nombre: a.nombre || 'Asignatura' })
+          }));
           setDatos({
             ...inicial,
             ...saved,
@@ -126,7 +144,9 @@ export default function Inicio() {
                 subtareas: b.subtareas || []
               }))
             })),
-            registros: saved.registros || []
+            registros: saved.registros || [],
+            semestres: semestresGuardados,
+            semestreActivoId: semestresGuardados.length ? semestresGuardados[semestresGuardados.length - 1].id : null
           });
         }
       } catch {} finally {
@@ -172,6 +192,38 @@ export default function Inicio() {
     ...d,
     [key]: val
   }));
+  const crearSemestre = () => {
+    const semestre = {
+      id: id(),
+      nombre: `Semestre ${(datos.semestres || []).length + 1}`,
+      asignaturas: []
+    };
+    setDatos(prev => ({
+      ...prev,
+      semestres: [...(prev.semestres || []), semestre],
+      semestreActivoId: semestre.id
+    }));
+  };
+  const seleccionarSemestre = semestreActivoId => actualizarDato('semestreActivoId', semestreActivoId);
+  const renombrarSemestre = (semestreId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? { ...s, nombre } : s));
+  const agregarAsignatura = (semestreId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? {
+    ...s,
+    asignaturas: [...(s.asignaturas || []), { id: id(), nombre }]
+  } : s));
+  const renombrarAsignatura = (semestreId, asignaturaId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? {
+    ...s,
+    asignaturas: s.asignaturas.map(a => a.id === asignaturaId ? { ...a, nombre } : a)
+  } : s));
+  const eliminarAsignatura = (semestreId, asignaturaId) => setDatos(prev => ({
+    ...prev,
+    semestres: (prev.semestres || []).map(s => s.id === semestreId ? {
+      ...s,
+      asignaturas: s.asignaturas.filter(a => a.id !== asignaturaId)
+    } : s),
+    proyectos: (prev.proyectos || []).map(p => p.asignaturaId === asignaturaId ? { ...p, asignaturaId: null } : p),
+    tareas: (prev.tareas || []).map(t => t.asignaturaId === asignaturaId ? { ...t, asignaturaId: null } : t),
+    registros: (prev.registros || []).map(r => r.asignaturaId === asignaturaId ? { ...r, asignaturaId: null } : r)
+  }));
   // Datos derivados y operaciones que mantienen sincronizadas las sesiones.
   const proyectos = (datos.proyectos || []).map(p => ({
     ...p,
@@ -179,10 +231,51 @@ export default function Inicio() {
   }));
   const tareasDia = datos.tareas.filter(t => t.fecha === fecha);
   const registros = datos.registros || [];
-  const segundosRegistrados = registros.reduce((s, r) => s + (r.segundos ?? (r.minutos || 0) * 60), 0);
+  const semestres = datos.semestres || [];
+  const semestreActual = semestres.find(s => s.id === datos.semestreActivoId) || semestres[semestres.length - 1] || null;
+  const asignaturas = semestreActual?.asignaturas || [];
   const segundosEnCurso = Math.floor(tiempoActualMs / 1000);
-  const totalSegundos = segundosRegistrados + segundosEnCurso;
-  const minsDia = registros.filter(r => r.fecha === fecha).reduce((s, r) => s + (r.segundos ?? (r.minutos || 0) * 60), 0) / 60 + (temporizador?.target?.fecha === fecha ? segundosEnCurso / 60 : 0);
+  const hoy = fechaKey(new Date());
+  const hoyDate = parseFecha(hoy);
+  const inicioSemanaActual = lunesDeSemana(hoyDate);
+  const finSemanaActual = new Date(inicioSemanaActual);
+  finSemanaActual.setDate(finSemanaActual.getDate() + 6);
+  const rangosEstudio = {
+    anio: [fechaKey(new Date(hoyDate.getFullYear(), 0, 1)), fechaKey(new Date(hoyDate.getFullYear(), 11, 31))],
+    mes: [fechaKey(new Date(hoyDate.getFullYear(), hoyDate.getMonth(), 1)), fechaKey(new Date(hoyDate.getFullYear(), hoyDate.getMonth() + 1, 0))],
+    semana: [fechaKey(inicioSemanaActual), fechaKey(finSemanaActual)],
+    dia: [hoy, hoy]
+  };
+  const segundosEnRango = ([desde, hasta]) => registros.filter(r => r.fecha >= desde && r.fecha <= hasta).reduce((s, r) => s + (r.segundos ?? (r.minutos || 0) * 60), 0) + (temporizador?.target?.fecha >= desde && temporizador?.target?.fecha <= hasta ? segundosEnCurso : 0);
+  const tiemposAcumulados = {
+    anio: segundosEnRango(rangosEstudio.anio),
+    mes: segundosEnRango(rangosEstudio.mes),
+    semana: segundosEnRango(rangosEstudio.semana),
+    dia: segundosEnRango(rangosEstudio.dia)
+  };
+  const proyectoDelTemporizador = proyectos.find(p => p.id === temporizador?.target?.proyectoId);
+  const bloqueActivo = proyectos.flatMap(p => p.bloques.map(b => ({ proyecto: p, bloque: b }))).find(({ bloque }) => {
+    if (!bloque.fecha) return false;
+    const fin = parseFecha(bloque.fecha);
+    fin.setDate(fin.getDate() + Math.max(1, Number(bloque.dias) || 1) - 1);
+    return bloque.fecha <= hoy && fechaKey(fin) >= hoy;
+  });
+  const proyectoActual = proyectoDelTemporizador || bloqueActivo?.proyecto || null;
+  const proyectosSiguientes = proyectos.flatMap(p => p.bloques.map(b => ({ proyecto: p, bloque: b }))).filter(x => x.bloque.fecha > hoy).sort((a, b) => a.bloque.fecha.localeCompare(b.bloque.fecha));
+  const proyectoSiguiente = proyectosSiguientes[0]?.proyecto || null;
+  const tareasSiguientes = (datos.tareas || []).filter(t => !t.hecha).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
+  const tareaSiguiente = tareasSiguientes.find(t => (t.fecha || '') >= hoy) || tareasSiguientes[0] || null;
+  const tiempoPorAsignatura = Object.fromEntries(asignaturas.map(a => [a.id, 0]));
+  const asignaturaDeRegistro = r => r.asignaturaId || proyectos.find(p => p.id === r.proyectoId)?.asignaturaId || datos.tareas.find(t => t.id === r.tareaId)?.asignaturaId;
+  registros.forEach(r => {
+    const asignaturaId = asignaturaDeRegistro(r);
+    if (asignaturaId && asignaturaId in tiempoPorAsignatura) tiempoPorAsignatura[asignaturaId] += r.segundos ?? (r.minutos || 0) * 60;
+  });
+  const asignaturaEnCurso = temporizador?.target?.asignaturaId || proyectoDelTemporizador?.asignaturaId || datos.tareas.find(t => t.id === temporizador?.target?.tareaId)?.asignaturaId;
+  if (asignaturaEnCurso && asignaturaEnCurso in tiempoPorAsignatura) tiempoPorAsignatura[asignaturaEnCurso] += segundosEnCurso;
+  const asignaturasOrdenadas = asignaturas.map(a => ({ ...a, segundos: tiempoPorAsignatura[a.id] || 0 })).sort((a, b) => b.segundos - a.segundos);
+  const asignaturaMasAtencion = [...asignaturasOrdenadas].sort((a, b) => a.segundos - b.segundos)[0] || null;
+  const asignaturaMenosAtencion = asignaturasOrdenadas[0] || null;
   const actualizarBloque = (blockId, fn) => setDatos(prev => ({
     ...prev,
     proyectos: (prev.proyectos || []).map(p => ({
@@ -221,7 +314,8 @@ export default function Inicio() {
         proyectoId: temporizador.target?.proyectoId || null,
         bloqueId: temporizador.target?.bloqueId || null,
         subtareaId: temporizador.target?.subtareaId || null,
-        tareaId: temporizador.target?.tareaId || null
+        tareaId: temporizador.target?.tareaId || null,
+        asignaturaId: temporizador.target?.asignaturaId || null
       };
       setDatos(prev => ({
         ...prev,
@@ -383,32 +477,61 @@ export default function Inicio() {
   const c = colorProyecto;
   const diaDelAnio = (d, anio) => Math.floor((parseFecha(d) - new Date(anio, 0, 1)) / 86400000);
   // Paneles visibles de la pantalla principal.
-  const tarjetaEstadistica = (title, value, sub, Icon, color) => <View style={[C.panel, {
+  const tarjetaEstadistica = (title, value, Icon, color) => <View style={[C.panel, {
     flex: 1,
-    padding: compacto ? 12 : 14,
-    minWidth: compacto ? 90 : 100
+    minWidth: compacto ? 96 : 110,
+    padding: compacto ? 8 : 10,
+    borderRadius: 14
   }]}><View style={{
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between'
-    }}><Text style={{
-        fontSize: 11,
-        color: T.muted
-      }}>{title}</Text><Icon size={15} color={color} /></View><Text style={{
-      fontSize: compacto ? 19 : 22,
+      gap: 5
+    }}><Icon size={12} color={color} /><Text numberOfLines={2} style={{
+        flexShrink: 1,
+        fontSize: 9,
+        lineHeight: 10,
+        color: T.muted,
+        fontWeight: '600'
+      }}>{title}</Text></View><Text numberOfLines={1} style={{
+      fontSize: compacto ? 14 : 15,
       fontWeight: '800',
       color: T.text,
-      marginTop: 8
-    }}>{value}</Text><Text style={{
-      fontSize: 10,
-      color: T.muted,
-      marginTop: 3
-    }}>{sub}</Text></View>;
+      marginTop: 5
+    }}>{value}</Text></View>;
   const stats = <View style={{
     flexDirection: 'row',
-    flexWrap: compacto ? 'wrap' : 'nowrap',
-    gap: 10
-  }}>{tarjetaEstadistica('Estudio total', formatearSegundos(totalSegundos), 'Tiempo cronometrado', Clock3, T.accent)}{tarjetaEstadistica('Día elegido', `${Math.floor(minsDia / 60)}h ${pad(Math.floor(minsDia % 60))}m`, 'Enfoque registrado', Activity, T.accent2)}{tarjetaEstadistica('Sesiones', String(registros.length), 'Completadas', BarChart3, T.orange)}{tarjetaEstadistica('Racha', String(calcularRacha(registros)) + ' días', 'Días con enfoque', Flame, T.pink)}</View>;
+    flexWrap: 'wrap',
+    gap: 7
+  }}>{tarjetaEstadistica('Tiempo acumulado año', formatearAcumulado(tiemposAcumulados.anio), CalendarDays, T.accent)}{tarjetaEstadistica('Tiempo acumulado mes', formatearAcumulado(tiemposAcumulados.mes), CalendarDays, T.accent2)}{tarjetaEstadistica('Tiempo acumulado semana', formatearAcumulado(tiemposAcumulados.semana), Clock3, T.orange)}{tarjetaEstadistica('Tiempo acumulado día', formatearAcumulado(tiemposAcumulados.dia), Clock3, T.pink)}{tarjetaEstadistica('Racha', `${calcularRacha(registros)} días`, Flame, T.accent2)}</View>;
+  const tarjetaResumen = (titulo, valor, detalle, color, Icon) => <View style={[C.panel, {
+    flex: 1,
+    minWidth: compacto ? 132 : 170,
+    padding: 10,
+    borderRadius: 14
+  }]}><View style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6
+    }}><Icon size={13} color={color} /><Text numberOfLines={2} style={{
+        flex: 1,
+        color: T.muted,
+        fontSize: 9,
+        fontWeight: '700'
+      }}>{titulo}</Text></View><Text numberOfLines={1} style={{
+      color: T.text,
+      fontSize: 11,
+      fontWeight: '800',
+      marginTop: 6
+    }}>{valor}</Text><Text numberOfLines={1} style={{
+      color: T.muted,
+      fontSize: 9,
+      marginTop: 2
+    }}>{detalle}</Text></View>;
+  const resumenEstudio = <View style={{
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7
+  }}>{tarjetaResumen('Proyecto actual', proyectoActual?.nombre || 'Sin proyecto activo', proyectoActual && temporizador?.running ? 'En sesión' : bloqueActivo ? 'En curso' : 'Ahora', T.accent, BookOpen)}{tarjetaResumen('Proyecto siguiente', proyectoSiguiente?.nombre || 'Sin proyecto', proyectoSiguiente ? 'Próximo en timeline' : 'Agrega un bloque al timeline', T.accent2, BookOpen)}{tarjetaResumen('Tarea siguiente', tareaSiguiente?.texto || 'Sin tareas pendientes', tareaSiguiente ? `Para ${tareaSiguiente.fecha}` : 'Agrega una tarea', T.orange, ListTodo)}{tarjetaResumen('Asignatura que requiere más atención', asignaturaMasAtencion?.nombre || 'Sin datos', asignaturaMasAtencion?.segundos ? `${formatearAcumulado(asignaturaMasAtencion.segundos)} estudiados` : 'Sin tiempo registrado', T.pink, Activity)}{tarjetaResumen('Asignatura que requiere menos atención', asignaturaMenosAtencion?.nombre || 'Sin asignaturas', asignaturaMenosAtencion?.segundos ? `${formatearAcumulado(asignaturaMenosAtencion.segundos)} estudiados` : 'Sin sesiones aún', T.muted, Activity)}</View>;
   const graficaSemanal = <View style={[C.panel, {
     padding: 16
   }]}><Text style={{
@@ -527,8 +650,8 @@ export default function Inicio() {
             color: 'white',
             fontSize: 11,
             fontWeight: '700'
-          }}>Bloque</Text></Pressable></View></View>
- <ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
+          }}>Bloque</Text></Pressable><Pressable onPress={agregarProyecto} style={[C.button, { paddingVertical: 9, paddingHorizontal: 10, backgroundColor: T.panel2 }]}><Plus size={14} color={T.accent} /><Text style={{ color: T.text, fontSize: 11, fontWeight: '700' }}>Proyecto</Text></Pressable></View></View>
+ <ScrollView horizontal showsHorizontalScrollIndicator style={{ marginBottom: 8 }}><View style={{ flexDirection: 'row', gap: 7 }}>{proyectos.map(p => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 9, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2, paddingHorizontal: 8, paddingVertical: 6 }}><Pressable onPress={() => { setEdicion({ ...p }); setModal('proyecto'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 5, height: 17, borderRadius: 4, backgroundColor: c(p.color, T) }} /><Text numberOfLines={1} style={{ maxWidth: 105, color: T.text, fontSize: 9, fontWeight: '700' }}>{p.nombre}</Text></Pressable><Pressable hitSlop={6} onPress={() => agregarBloque(p)}><Plus size={12} color={T.muted} /></Pressable><Pressable hitSlop={6} onPress={() => { setEdicion({ ...p }); setModal('proyecto'); }}><Pencil size={11} color={T.muted} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
     }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View style={{
         width: 44 + diasTimeline.length * 24
@@ -561,19 +684,12 @@ export default function Inicio() {
                 color: actual ? T.accent : T.muted,
                 fontWeight: actual ? '800' : '500'
               }}>{day.getDate()}</Text></View>;
-          })}</View>{proyectos.map((p, pi) => <View key={p.id} style={{
+        })}</View>{proyectos.map((p, pi) => <View key={p.id} style={{
           height: 54,
           flexDirection: 'row',
           borderTopWidth: 1,
-          borderColor: T.line
-        }}><View style={{
-            width: 44,
-            justifyContent: 'center',
-            paddingRight: 4
-          }}><Text numberOfLines={1} style={{
-              fontSize: 9,
-              color: T.muted
-            }}>{p.nombre}</Text></View><View style={{
+          borderColor: T.line,
+        }}><View style={{ width: 44, justifyContent: 'center', paddingRight: 4 }}><Text numberOfLines={1} style={{ fontSize: 9, color: T.muted }}>{p.nombre}</Text></View><View style={{
             width: diasTimeline.length * 24,
             position: 'relative',
             backgroundColor: pi % 2 ? T.panel : T.bg + '33'
@@ -628,6 +744,15 @@ export default function Inicio() {
         color: T.muted,
         flex: 1
       }}>Toca un día vacío para crear un bloque. Los números muestran cada día.</Text></View></View>;
+  const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho={compacto ? '100%' : 252} T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onRenombrar={renombrarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({ asignaturaId: idAsignatura, notaId: null })} />;
+  const timelineConAsignaturas = <View style={{
+    flexDirection: compacto ? 'column' : 'row',
+    alignItems: 'stretch',
+    gap: 10
+  }}><View style={{
+      flex: 1,
+      minWidth: 0
+    }}>{timelineAnual}</View>{panelSemestres}</View>;
   function abrirDetalleBloque(b, p) {
     setSeleccion({
       ...b,
@@ -656,7 +781,8 @@ export default function Inicio() {
         }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length} completadas</Text></View><Pressable onPress={() => {
         setEdicion({
           texto: '',
-          minutos: 25
+          minutos: 25,
+          asignaturaId: null
         });
         setModal('tarea');
       }} style={{
@@ -689,7 +815,8 @@ export default function Inicio() {
         fontSize: 11,
         textDecorationLine: t.hecha ? 'line-through' : 'none'
       }}>{t.texto}</Text><Pressable onPress={() => iniciarTemporizador({
-        tareaId: t.id
+        tareaId: t.id,
+        asignaturaId: t.asignaturaId
       }, 'countdown', t.minutos)}><Timer size={14} color={T.accent} /></Pressable><Text style={{
         color: T.muted,
         fontSize: 9
@@ -931,16 +1058,16 @@ export default function Inicio() {
     padding: compacto ? 12 : 20,
     gap: 12,
     paddingBottom: 32
-  }} showsVerticalScrollIndicator>{stats}<View style={{
+  }} showsVerticalScrollIndicator>{stats}{resumenEstudio}<View style={{
       flexDirection: compacto ? 'column' : 'row',
       gap: 12
     }}><View style={{
         flex: 1.65,
         gap: 12
-      }}>{timelineAnual}{mapaCalor}{vistaSemanal}</View><View style={{
+      }}>{timelineConAsignaturas}{mapaCalor}{vistaSemanal}</View><View style={{
         flex: compacto ? undefined : .72,
         gap: 12
-      }}>{panelTemporizador}{panelTareas}{panelProyectos}{graficaSemanal}{calendarioPanel}</View></View><View style={{
+      }}>{panelTemporizador}{panelTareas}{graficaSemanal}{calendarioPanel}</View></View><View style={{
       gap: 12
     }}><View style={[C.panel, {
         padding: 15
@@ -975,7 +1102,46 @@ export default function Inicio() {
                 fontWeight: '700',
                 marginTop: 5
               }}>{name}</Text></Pressable>)}</View></ScrollView></View></View></ScrollView>;
-  let pantalla = tablero;
+  const asignaturaEnVista = asignaturaAbierta ? semestres.flatMap(s => (s.asignaturas || []).map(a => ({ ...a, semestre: s }))).find(a => a.id === asignaturaAbierta.asignaturaId) : null;
+  const notasAsignatura = asignaturaEnVista?.notas || (asignaturaEnVista?.apuntes ? [{ id: 'nota-anterior', titulo: 'Apuntes', contenido: asignaturaEnVista.apuntes }] : []);
+  const carpetasAsignatura = asignaturaEnVista?.carpetas || [];
+  const notasVisibles = notasAsignatura.filter(n => (n.carpetaId || null) === (asignaturaAbierta?.carpetaId || null));
+  const notaActiva = notasVisibles.find(n => n.id === asignaturaAbierta?.notaId) || null;
+  const guardarNotasAsignatura = notas => actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? { ...s, asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? { ...a, notas, apuntes: undefined } : a) } : s));
+  const guardarCarpetasAsignatura = carpetas => actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? { ...s, asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? { ...a, carpetas } : a) } : s));
+  const crearCarpetaAsignatura = () => {
+    const carpeta = { id: id(), nombre: `Carpeta ${carpetasAsignatura.length + 1}` };
+    guardarCarpetasAsignatura([...carpetasAsignatura, carpeta]);
+    setAsignaturaAbierta(actual => ({ ...actual, carpetaId: carpeta.id, notaId: null }));
+  };
+  const renombrarCarpetaAsignatura = (carpetaId, nombre) => guardarCarpetasAsignatura(carpetasAsignatura.map(c => c.id === carpetaId ? { ...c, nombre } : c));
+  const eliminarCarpetaAsignatura = carpetaId => {
+    actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? { ...s, asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? { ...a, carpetas: carpetasAsignatura.filter(c => c.id !== carpetaId), notas: notasAsignatura.map(n => n.carpetaId === carpetaId ? { ...n, carpetaId: null } : n), apuntes: undefined } : a) } : s));
+    setAsignaturaAbierta(actual => ({ ...actual, carpetaId: null, notaId: null }));
+  };
+  const crearNotaAsignatura = () => {
+    const nota = { id: id(), titulo: `Nota ${notasAsignatura.length + 1}`, contenido: '', carpetaId: asignaturaAbierta?.carpetaId || null };
+    guardarNotasAsignatura([...notasAsignatura, nota]);
+    setAsignaturaAbierta(actual => ({ ...actual, notaId: nota.id }));
+  };
+  const actualizarNotaActiva = cambios => guardarNotasAsignatura(notasAsignatura.map(n => n.id === notaActiva?.id ? { ...n, ...cambios } : n));
+  const eliminarNotaActiva = () => {
+    const restantes = notasVisibles.filter(n => n.id !== notaActiva?.id);
+    guardarNotasAsignatura(notasAsignatura.filter(n => n.id !== notaActiva?.id));
+    setAsignaturaAbierta(actual => ({ ...actual, notaId: restantes[0]?.id || null }));
+  };
+  let pantalla = asignaturaEnVista ? <ScrollView contentContainerStyle={{ padding: compacto ? 7 : 12, flexGrow: 1 }} keyboardShouldPersistTaps="handled"><View style={[C.panel, { flex: 1, padding: compacto ? 10 : 14, gap: 8 }]}>
+    <Pressable onPress={() => setAsignaturaAbierta(null)} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 9 }]}><ChevronLeft size={14} color="white" /><Text style={{ color: 'white', fontWeight: '700', fontSize: 10 }}>Atrás</Text></Pressable>
+    <View><Text style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>{asignaturaEnVista.nombre}</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 2 }}>{asignaturaEnVista.semestre.nombre} · Apuntes</Text></View>
+    <View style={{ flex: 1, minHeight: 320, flexDirection: compacto ? 'column' : 'row', gap: 8 }}>
+      <View style={{ width: compacto ? '100%' : 230, maxHeight: compacto ? 150 : undefined, minHeight: 120, borderRadius: 10, backgroundColor: T.panel2, padding: 7, gap: 5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>{asignaturaAbierta?.carpetaId ? carpetasAsignatura.find(c => c.id === asignaturaAbierta.carpetaId)?.nombre || 'Carpeta' : 'Apuntes'}</Text><View style={{ flexDirection: 'row', gap: 5 }}><Pressable onPress={crearCarpetaAsignatura} accessibilityLabel="Crear carpeta" style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.panel }}><FolderPlus size={14} color={T.accent} /></Pressable><Pressable onPress={crearNotaAsignatura} accessibilityRole="button" accessibilityLabel="Crear nota" style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent }}><Plus size={14} color="white" /></Pressable></View></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}><View style={{ flexDirection: 'row', gap: 4 }}><Pressable onPress={() => setAsignaturaAbierta(actual => ({ ...actual, carpetaId: null, notaId: null }))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, backgroundColor: !asignaturaAbierta?.carpetaId ? T.accent + '30' : T.panel }}><Text style={{ color: T.text, fontSize: 9, fontWeight: '700' }}>Todas</Text></Pressable>{carpetasAsignatura.map(carpeta => <View key={carpeta.id} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 7, backgroundColor: asignaturaAbierta?.carpetaId === carpeta.id ? T.accent + '30' : T.panel }}><Pressable onPress={() => setAsignaturaAbierta(actual => ({ ...actual, carpetaId: carpeta.id, notaId: null }))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingVertical: 6 }}><Folder size={11} color={T.accent} /><Text numberOfLines={1} style={{ maxWidth: 80, color: T.text, fontSize: 9, fontWeight: '700' }}>{carpeta.nombre}</Text></Pressable><Pressable onPress={() => eliminarCarpetaAsignatura(carpeta.id)} accessibilityLabel="Eliminar carpeta" style={{ paddingHorizontal: 5 }}><X size={11} color={T.muted} /></Pressable></View>)}</View></ScrollView>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }} showsVerticalScrollIndicator>{notasVisibles.map(n => <Pressable key={n.id} onPress={() => setAsignaturaAbierta(actual => ({ ...actual, notaId: n.id }))} style={{ paddingHorizontal: 8, paddingVertical: 7, borderRadius: 8, backgroundColor: notaActiva?.id === n.id ? T.accent + '30' : T.panel, borderWidth: 1, borderColor: notaActiva?.id === n.id ? T.accent : T.line }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 9, fontWeight: notaActiva?.id === n.id ? '800' : '600' }}>{n.titulo || 'Sin título'}</Text></Pressable>)}{!notasVisibles.length && <Text style={{ color: T.muted, fontSize: 9, padding: 5 }}>{asignaturaAbierta?.carpetaId ? 'No hay notas en esta carpeta.' : 'Crea tu primera nota.'}</Text>}</ScrollView>
+      </View>
+      {notaActiva ? <View style={{ flex: 1, minWidth: 0, gap: 7 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><TextInput value={notaActiva.titulo} onChangeText={titulo => actualizarNotaActiva({ titulo })} placeholder="Título de la nota" placeholderTextColor={T.muted} style={{ flex: 1, color: T.text, fontSize: 13, fontWeight: '700', backgroundColor: T.panel2, borderColor: T.line, borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }} /><Pressable onPress={eliminarNotaActiva} accessibilityLabel="Eliminar nota" style={{ padding: 7 }}><Trash2 size={15} color={T.danger} /></Pressable></View><TextInput value={notaActiva.contenido || ''} onChangeText={contenido => actualizarNotaActiva({ contenido })} placeholder="Escribe aquí tus apuntes…" placeholderTextColor={T.muted} multiline textAlignVertical="top" style={{ flex: 1, minHeight: compacto ? 240 : 300, color: T.text, backgroundColor: T.panel2, borderColor: T.line, borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 12, lineHeight: 19 }} /></View> : <View style={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', gap: 8 }}><BookOpen size={20} color={T.accent} /><Text style={{ color: T.muted, fontSize: 10 }}>Selecciona una nota o crea una nueva.</Text></View>}
+    </View>
+  </View></ScrollView> : tablero;
   // Marco de pantalla y formularios modales.
   return <SafeAreaView style={C.root} onLayout={e => setAncho(e.nativeEvent.layout.width)}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} /><View style={{
       flex: 1,
@@ -1010,10 +1176,10 @@ export default function Inicio() {
                 fontSize: 10,
                 marginTop: 4
               }}>Se sincroniza con tus estadísticas</Text></View><BotonIcono onPress={() => setModal('')} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
- {modal === 'proyecto' && <EditorProyecto value={edicion || {}} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
+ {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
  {modal === 'bloque' && <EditorBloque value={edicion || {}} proyectos={proyectos} T={T} C={C} onSave={guardarBloque} onDelete={eliminarBloque} onClose={() => setModal('')} />}
  {modal === 'eventoSemana' && <EditorEventoSemana value={edicion || {}} T={T} C={C} onSave={guardarEventoSemanal} onDelete={eliminarEventoSemanal} onClose={() => setModal('')} />}
- {(modal === 'tarea' || modal === 'editarTarea') && <EditorTarea value={edicion || {}} T={T} C={C} onSave={modal === 'editarTarea' ? v => {
+ {(modal === 'tarea' || modal === 'editarTarea') && <EditorTarea value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={modal === 'editarTarea' ? v => {
             actualizarDato('tareas', datos.tareas.map(t => t.id === edicion.id ? {
               ...t,
               ...v
@@ -1078,7 +1244,8 @@ export default function Inicio() {
           }} onTimer={st => iniciarTemporizador({
             proyectoId: seleccion.proyecto.id,
             bloqueId: seleccion.id,
-            subtareaId: st.id
+            subtareaId: st.id,
+            asignaturaId: seleccion.proyecto.asignaturaId
           }, 'countdown', st.minutos)} onEdit={() => {
             setEdicion({
               ...seleccion,
