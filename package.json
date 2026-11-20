@@ -1,19 +1,27 @@
 {
   "name": "study-on",
   "version": "1.0.0",
+  "description": "Gestor local de estudio con timeline, tareas, temporizadores y apuntes",
+  "author": "Study On",
+  "desktopName": "study-on",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "dev:linux": "bash scripts/desarrollo-linux.sh",
+    "desktop:linux": "expo export --platform web && electron electron/main.js",
+    "pack:linux": "expo export --platform web && electron-builder --linux dir",
+    "build:linux": "expo export --platform web && electron-builder --linux AppImage"
   },
   "dependencies": {
     "@expo/metro-runtime": "~5.0.5",
     "@react-native-async-storage/async-storage": "2.1.2",
     "expo": "~53.0.0",
     "expo-status-bar": "~2.2.3",
+    "katex": "^0.19.1",
     "lucide-react-native": "^1.73.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
@@ -23,6 +31,31 @@
     "react-native-web": "^0.20.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.25.2"
+    "@babel/core": "^7.25.2",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "extraMetadata": {
+      "main": "electron/main.js"
+    },
+    "appId": "com.studyon.app",
+    "productName": "Study On",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "category": "Education",
+      "syncDesktopName": true,
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "study-on-${version}-${arch}.${ext}"
+    }
   }
 }

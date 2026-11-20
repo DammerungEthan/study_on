@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+carpeta_proyecto="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$carpeta_proyecto"
+
+CI=1 npx expo export --platform web
+STUDY_ON_WATCH=1 npx electron electron/main.js

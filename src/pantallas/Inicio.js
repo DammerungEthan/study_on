@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Dimensions, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Activity, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, Folder, FolderPlus, ListTodo, Pencil, Play, Plus, RotateCcw, Timer, Trash2, X } from 'lucide-react-native';
+import { Activity, BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Flame, Folder, FolderPlus, GripVertical, ListTodo, Pencil, Play, Plus, RotateCcw, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diaInicial, fechaKey, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
 import { calcularRacha } from '../datos/estadisticas';
 import { CasillaVerificacion, BotonIcono, BotonNavegacion, ContenidoDeslizable } from '../componentes/ElementosBase';
@@ -10,6 +10,7 @@ import { BloqueTimelineArrastrable, EventoSemanalArrastrable } from '../componen
 import { DetalleBloque, EditorBloque, EditorEventoSemana, EditorProyecto, EditorTarea } from '../componentes/Editores';
 import { PanelTemporizador, ConfigurarTemporizador } from '../componentes/Temporizador';
 import { PanelSemestres } from '../componentes/Semestres';
+import { COLORES_HOJA, EditorNotas } from '../componentes/EditorNotas';
 
 const milisegundosTranscurridos = (temporizador, ahora = Date.now()) => {
   if (!temporizador) return 0;
@@ -58,8 +59,16 @@ export default function Inicio() {
     [seleccion, setSeleccion] = useState(null),
     [busqueda, setBusqueda] = useState(''),
     [ancho, setAncho] = useState(Dimensions.get('window').width);
+  const [borradorNota, setBorradorNota] = useState({ titulo: '', colorHoja: 'blanco', carpetaId: null });
   const [temporizador, setTemporizador] = useState(null);
   const [asignaturaAbierta, setAsignaturaAbierta] = useState(null);
+  const [carpetasAbiertas, setCarpetasAbiertas] = useState({});
+  const arrastreArbol = useRef(null);
+  const soltarArbolRef = useRef(null);
+  const suprimirClicArrastre = useRef(false);
+  const [destinoArbol, setDestinoArbol] = useState(null);
+  const [vistaArrastre, setVistaArrastre] = useState(null);
+  const [elementoAnimado, setElementoAnimado] = useState(null);
   const [ahora, setAhora] = useState(Date.now);
   const referenciaTimeline = useRef(null);
   const direccionAnioTimeline = useRef(1);
@@ -130,7 +139,13 @@ export default function Inicio() {
             asignaturas: (s.asignaturas || []).map(a => typeof a === 'string' ? {
               id: id(),
               nombre: a
-            } : { ...a, id: a.id || id(), nombre: a.nombre || 'Asignatura' })
+            } : {
+              ...a,
+              id: a.id || id(),
+              nombre: a.nombre || 'Asignatura',
+              notas: Array.isArray(a.notas) ? a.notas.map(n => ({ ...n, id: n.id || id(), titulo: typeof n.titulo === 'string' ? n.titulo : 'Nota', contenido: typeof n.contenido === 'string' ? n.contenido : '', carpetaId: typeof n.carpetaId === 'string' ? n.carpetaId : null })) : undefined,
+              carpetas: Array.isArray(a.carpetas) ? a.carpetas.map(c => ({ ...c, id: c.id || id(), nombre: typeof c.nombre === 'string' ? c.nombre : 'Carpeta' })) : []
+            })
           }));
           setDatos({
             ...inicial,
@@ -156,7 +171,13 @@ export default function Inicio() {
   }, []);
   useEffect(() => {
     if (cargando) return;
-    const snapshot = JSON.stringify(datos);
+    let snapshot;
+    try {
+      snapshot = JSON.stringify(datos);
+    } catch (error) {
+      console.error('No se pudieron serializar los datos locales:', error);
+      return;
+    }
     colaGuardado.current = colaGuardado.current.catch(() => {}).then(() => AsyncStorage.setItem(CLAVE_ALMACENAMIENTO, snapshot));
   }, [datos, cargando]);
   useEffect(() => {
@@ -167,8 +188,34 @@ export default function Inicio() {
       style.id = 'study-on-scrollbars';
       document.head.appendChild(style);
     }
-    style.textContent = `*{scrollbar-color:${T.accent} ${T.panel2};scrollbar-width:thin;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}*::-webkit-scrollbar{width:9px;height:9px}*::-webkit-scrollbar-track{background:${T.panel2};border-radius:999px}*::-webkit-scrollbar-thumb{background:${T.accent};border:2px solid ${T.panel2};border-radius:999px}*::-webkit-scrollbar-thumb:hover{background:${T.accent2}}`;
+    style.textContent = `*{scrollbar-color:${T.accent} ${T.panel2};scrollbar-width:thin;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}*::-webkit-scrollbar{width:9px;height:9px}*::-webkit-scrollbar-track{background:${T.panel2};border-radius:999px}*::-webkit-scrollbar-thumb{background:${T.accent};border:2px solid ${T.panel2};border-radius:999px}*::-webkit-scrollbar-thumb:hover{background:${T.accent2}}.study-tree-row{transition:transform 180ms cubic-bezier(.2,.8,.2,1),opacity 180ms ease,background-color 180ms ease,box-shadow 180ms ease}.study-tree-row:hover{transform:translateX(2px)}.study-tree-row.is-target{transform:scale(1.015);box-shadow:0 0 0 2px ${T.accent}66}.study-tree-row.is-moving{opacity:.34;transform:scale(.97)}.study-tree-row.is-arrived{animation:study-tree-arrive 560ms cubic-bezier(.2,.8,.2,1)}@keyframes study-tree-arrive{0%{transform:translateY(-5px) scale(.97);box-shadow:0 0 0 2px ${T.accent}88}65%{transform:translateY(1px) scale(1.01)}100%{transform:translateY(0) scale(1);box-shadow:0 0 0 0 ${T.accent}00}}`;
   }, [T]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const moverPuntero = e => {
+      const arrastre = arrastreArbol.current;
+      if (!arrastre) return;
+      if (Math.abs(e.clientX - arrastre.x) + Math.abs(e.clientY - arrastre.y) > 6) {
+        arrastre.movido = true;
+        setVistaArrastre({ x: e.clientX, y: e.clientY, tipo: arrastre.tipo, nombre: arrastre.nombre });
+      }
+    };
+    const soltarPuntero = () => {
+      const arrastre = arrastreArbol.current;
+      if (!arrastre) return;
+      if (arrastre.movido && arrastre.destino) soltarArbolRef.current?.(arrastre.tipo, arrastre.destino.id, arrastre.destino.carpetaId);
+      suprimirClicArrastre.current = Boolean(arrastre.movido);
+      arrastreArbol.current = null;
+      setDestinoArbol(null);
+      setVistaArrastre(null);
+    };
+    window.addEventListener('mousemove', moverPuntero);
+    window.addEventListener('mouseup', soltarPuntero);
+    return () => {
+      window.removeEventListener('mousemove', moverPuntero);
+      window.removeEventListener('mouseup', soltarPuntero);
+    };
+  }, []);
   useEffect(() => {
     const fechaEnAnioVisible = new Date(anioTimeline, dia.getMonth(), dia.getDate());
     const indiceDia = Math.floor((fechaEnAnioVisible - new Date(anioTimeline, 0, 1)) / 86400000);
@@ -1103,15 +1150,86 @@ export default function Inicio() {
                 marginTop: 5
               }}>{name}</Text></Pressable>)}</View></ScrollView></View></View></ScrollView>;
   const asignaturaEnVista = asignaturaAbierta ? semestres.flatMap(s => (s.asignaturas || []).map(a => ({ ...a, semestre: s }))).find(a => a.id === asignaturaAbierta.asignaturaId) : null;
-  const notasAsignatura = asignaturaEnVista?.notas || (asignaturaEnVista?.apuntes ? [{ id: 'nota-anterior', titulo: 'Apuntes', contenido: asignaturaEnVista.apuntes }] : []);
-  const carpetasAsignatura = asignaturaEnVista?.carpetas || [];
+  const notasAsignatura = Array.isArray(asignaturaEnVista?.notas) ? asignaturaEnVista.notas : (asignaturaEnVista?.apuntes ? [{ id: 'nota-anterior', titulo: 'Apuntes', contenido: asignaturaEnVista.apuntes }] : []);
+  const carpetasAsignatura = Array.isArray(asignaturaEnVista?.carpetas) ? asignaturaEnVista.carpetas : [];
+  const ordenArbol = asignaturaEnVista?.ordenArbol || 'manual';
+  const compararCreacion = (a, b) => (Number(a.creadoEn) || 0) - (Number(b.creadoEn) || 0);
+  const ordenarArbol = elementos => [...elementos].sort((a, b) => ordenArbol === 'recientes' ? compararCreacion(b, a) : ordenArbol === 'antiguas' ? compararCreacion(a, b) : ordenArbol === 'az' ? String(a.titulo || a.nombre || '').localeCompare(String(b.titulo || b.nombre || ''), 'es') : 0);
+  const carpetasOrdenadas = ordenarArbol(carpetasAsignatura);
+  const notasOrdenadas = ordenarArbol(notasAsignatura);
   const notasVisibles = notasAsignatura.filter(n => (n.carpetaId || null) === (asignaturaAbierta?.carpetaId || null));
   const notaActiva = notasVisibles.find(n => n.id === asignaturaAbierta?.notaId) || null;
-  const guardarNotasAsignatura = notas => actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? { ...s, asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? { ...a, notas, apuntes: undefined } : a) } : s));
-  const guardarCarpetasAsignatura = carpetas => actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? { ...s, asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? { ...a, carpetas } : a) } : s));
+  const actualizarAsignaturaAbierta = cambios => {
+    const asignaturaId = asignaturaEnVista?.id;
+    const semestreId = asignaturaEnVista?.semestre?.id;
+    if (!asignaturaId || !semestreId) return;
+    setDatos(prev => ({ ...prev, semestres: (prev.semestres || []).map(s => s.id === semestreId ? { ...s, asignaturas: (s.asignaturas || []).map(a => a.id === asignaturaId ? { ...a, ...cambios } : a) } : s) }));
+  };
+  const guardarNotasAsignatura = notas => actualizarAsignaturaAbierta({ notas, apuntes: undefined });
+  const guardarCarpetasAsignatura = carpetas => actualizarAsignaturaAbierta({ carpetas });
+  const guardarOrdenArbol = orden => actualizarAsignaturaAbierta({ ordenArbol: orden });
+  const reordenarElementos = (elementos, idOrigen, idDestino) => {
+    const origen = elementos.findIndex(e => e.id === idOrigen);
+    const destino = elementos.findIndex(e => e.id === idDestino);
+    if (origen < 0 || destino < 0 || origen === destino) return elementos;
+    const resultado = [...elementos];
+    const [movido] = resultado.splice(origen, 1);
+    resultado.splice(destino, 0, movido);
+    return resultado;
+  };
+  const soltarEnElemento = (tipo, idDestino, carpetaId = null) => {
+    const origen = arrastreArbol.current;
+    arrastreArbol.current = null;
+    if (!origen || origen.tipo !== tipo || origen.id === idDestino) return;
+    if (tipo === 'carpeta') {
+      setElementoAnimado({ tipo, id: origen.id });
+      setTimeout(() => setElementoAnimado(null), 650);
+      actualizarAsignaturaAbierta({ carpetas: reordenarElementos(carpetasAsignatura, origen.id, idDestino), ordenArbol: 'manual' });
+      return;
+    }
+    if ((origen.carpetaId || null) !== (carpetaId || null)) return;
+    const grupo = notasAsignatura.filter(n => (n.carpetaId || null) === (carpetaId || null));
+    const reordenadas = reordenarElementos(grupo, origen.id, idDestino);
+    if (reordenadas === grupo || reordenadas.every((nota, indice) => nota.id === grupo[indice]?.id)) return;
+    setElementoAnimado({ tipo, id: origen.id });
+    setTimeout(() => setElementoAnimado(null), 650);
+    let indice = 0;
+    const notas = notasAsignatura.map(n => (n.carpetaId || null) === (carpetaId || null) ? reordenadas[indice++] : n);
+    actualizarAsignaturaAbierta({ notas, apuntes: undefined, ordenArbol: 'manual' });
+  };
+  soltarArbolRef.current = soltarEnElemento;
+  const iniciarArrastre = (tipo, elemento, carpetaId = null) => e => {
+    if (Platform.OS !== 'web' || e.button !== 0) return;
+    e.preventDefault?.();
+    arrastreArbol.current = { tipo, id: elemento.id, carpetaId, nombre: elemento.titulo || elemento.nombre || 'Elemento', x: e.clientX, y: e.clientY, movido: false, destino: null };
+    suprimirClicArrastre.current = false;
+  };
+  const propsDestinoArrastre = (tipo, elemento, carpetaId = null) => ({
+    onMouseEnter: () => {
+      const arrastre = arrastreArbol.current;
+      if (!arrastre || arrastre.tipo !== tipo || arrastre.id === elemento.id) return;
+      if (tipo === 'nota' && (arrastre.carpetaId || null) !== (carpetaId || null)) return;
+      arrastre.destino = { id: elemento.id, carpetaId };
+      setDestinoArbol({ tipo, id: elemento.id });
+    }
+  });
+  const claseFilaArbol = (tipo, elemento) => {
+    const arrastrandoEste = vistaArrastre && arrastreArbol.current?.id === elemento.id;
+    const esDestino = destinoArbol?.tipo === tipo && destinoArbol?.id === elemento.id;
+    const acabaDeMoverse = elementoAnimado?.tipo === tipo && elementoAnimado?.id === elemento.id;
+    return `study-tree-row${esDestino ? ' is-target' : ''}${arrastrandoEste ? ' is-moving' : ''}${acabaDeMoverse ? ' is-arrived' : ''}`;
+  };
+  const manejarClicDespuesDeArrastre = accion => {
+    if (suprimirClicArrastre.current) {
+      suprimirClicArrastre.current = false;
+      return;
+    }
+    accion();
+  };
   const crearCarpetaAsignatura = () => {
-    const carpeta = { id: id(), nombre: `Carpeta ${carpetasAsignatura.length + 1}` };
+    const carpeta = { id: id(), nombre: `Carpeta ${carpetasAsignatura.length + 1}`, creadoEn: Date.now() };
     guardarCarpetasAsignatura([...carpetasAsignatura, carpeta]);
+    setCarpetasAbiertas(actual => ({ ...actual, [carpeta.id]: true }));
     setAsignaturaAbierta(actual => ({ ...actual, carpetaId: carpeta.id, notaId: null }));
   };
   const renombrarCarpetaAsignatura = (carpetaId, nombre) => guardarCarpetasAsignatura(carpetasAsignatura.map(c => c.id === carpetaId ? { ...c, nombre } : c));
@@ -1119,10 +1237,19 @@ export default function Inicio() {
     actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? { ...s, asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? { ...a, carpetas: carpetasAsignatura.filter(c => c.id !== carpetaId), notas: notasAsignatura.map(n => n.carpetaId === carpetaId ? { ...n, carpetaId: null } : n), apuntes: undefined } : a) } : s));
     setAsignaturaAbierta(actual => ({ ...actual, carpetaId: null, notaId: null }));
   };
+  const abrirFormularioNota = (carpetaId = asignaturaAbierta?.carpetaId || null) => {
+    const destinoCarpeta = typeof carpetaId === 'string' && carpetasAsignatura.some(c => c.id === carpetaId) ? carpetaId : null;
+    setBorradorNota({ titulo: `Nota ${notasAsignatura.length + 1}`, colorHoja: 'blanco', carpetaId: destinoCarpeta });
+    setModal('nuevaNota');
+  };
   const crearNotaAsignatura = () => {
-    const nota = { id: id(), titulo: `Nota ${notasAsignatura.length + 1}`, contenido: '', carpetaId: asignaturaAbierta?.carpetaId || null };
+    const destinoCarpeta = typeof borradorNota.carpetaId === 'string' && carpetasAsignatura.some(c => c.id === borradorNota.carpetaId) ? borradorNota.carpetaId : null;
+    const titulo = borradorNota.titulo.trim();
+    if (!titulo) return;
+    const nota = { id: id(), titulo, contenido: '', colorHoja: borradorNota.colorHoja || 'blanco', carpetaId: destinoCarpeta, creadoEn: Date.now() };
     guardarNotasAsignatura([...notasAsignatura, nota]);
-    setAsignaturaAbierta(actual => ({ ...actual, notaId: nota.id }));
+    setAsignaturaAbierta(actual => ({ ...actual, carpetaId: destinoCarpeta, notaId: nota.id }));
+    setModal('');
   };
   const actualizarNotaActiva = cambios => guardarNotasAsignatura(notasAsignatura.map(n => n.id === notaActiva?.id ? { ...n, ...cambios } : n));
   const eliminarNotaActiva = () => {
@@ -1130,24 +1257,44 @@ export default function Inicio() {
     guardarNotasAsignatura(notasAsignatura.filter(n => n.id !== notaActiva?.id));
     setAsignaturaAbierta(actual => ({ ...actual, notaId: restantes[0]?.id || null }));
   };
-  let pantalla = asignaturaEnVista ? <ScrollView contentContainerStyle={{ padding: compacto ? 7 : 12, flexGrow: 1 }} keyboardShouldPersistTaps="handled"><View style={[C.panel, { flex: 1, padding: compacto ? 10 : 14, gap: 8 }]}>
-    <Pressable onPress={() => setAsignaturaAbierta(null)} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 9 }]}><ChevronLeft size={14} color="white" /><Text style={{ color: 'white', fontWeight: '700', fontSize: 10 }}>Atrás</Text></Pressable>
-    <View><Text style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>{asignaturaEnVista.nombre}</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 2 }}>{asignaturaEnVista.semestre.nombre} · Apuntes</Text></View>
+  let pantalla = asignaturaEnVista ? <View style={{ flex: 1, paddingHorizontal: compacto ? 7 : 12, paddingTop: 0, paddingBottom: compacto ? 7 : 12 }}><View style={[C.panel, { flex: 1, paddingHorizontal: compacto ? 9 : 12, paddingTop: compacto ? 6 : 8, paddingBottom: compacto ? 9 : 12, gap: 5 }]}>
     <View style={{ flex: 1, minHeight: 320, flexDirection: compacto ? 'column' : 'row', gap: 8 }}>
-      <View style={{ width: compacto ? '100%' : 230, maxHeight: compacto ? 150 : undefined, minHeight: 120, borderRadius: 10, backgroundColor: T.panel2, padding: 7, gap: 5 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>{asignaturaAbierta?.carpetaId ? carpetasAsignatura.find(c => c.id === asignaturaAbierta.carpetaId)?.nombre || 'Carpeta' : 'Apuntes'}</Text><View style={{ flexDirection: 'row', gap: 5 }}><Pressable onPress={crearCarpetaAsignatura} accessibilityLabel="Crear carpeta" style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.panel }}><FolderPlus size={14} color={T.accent} /></Pressable><Pressable onPress={crearNotaAsignatura} accessibilityRole="button" accessibilityLabel="Crear nota" style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent }}><Plus size={14} color="white" /></Pressable></View></View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}><View style={{ flexDirection: 'row', gap: 4 }}><Pressable onPress={() => setAsignaturaAbierta(actual => ({ ...actual, carpetaId: null, notaId: null }))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, backgroundColor: !asignaturaAbierta?.carpetaId ? T.accent + '30' : T.panel }}><Text style={{ color: T.text, fontSize: 9, fontWeight: '700' }}>Todas</Text></Pressable>{carpetasAsignatura.map(carpeta => <View key={carpeta.id} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 7, backgroundColor: asignaturaAbierta?.carpetaId === carpeta.id ? T.accent + '30' : T.panel }}><Pressable onPress={() => setAsignaturaAbierta(actual => ({ ...actual, carpetaId: carpeta.id, notaId: null }))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 8, paddingVertical: 6 }}><Folder size={11} color={T.accent} /><Text numberOfLines={1} style={{ maxWidth: 80, color: T.text, fontSize: 9, fontWeight: '700' }}>{carpeta.nombre}</Text></Pressable><Pressable onPress={() => eliminarCarpetaAsignatura(carpeta.id)} accessibilityLabel="Eliminar carpeta" style={{ paddingHorizontal: 5 }}><X size={11} color={T.muted} /></Pressable></View>)}</View></ScrollView>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }} showsVerticalScrollIndicator>{notasVisibles.map(n => <Pressable key={n.id} onPress={() => setAsignaturaAbierta(actual => ({ ...actual, notaId: n.id }))} style={{ paddingHorizontal: 8, paddingVertical: 7, borderRadius: 8, backgroundColor: notaActiva?.id === n.id ? T.accent + '30' : T.panel, borderWidth: 1, borderColor: notaActiva?.id === n.id ? T.accent : T.line }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 9, fontWeight: notaActiva?.id === n.id ? '800' : '600' }}>{n.titulo || 'Sin título'}</Text></Pressable>)}{!notasVisibles.length && <Text style={{ color: T.muted, fontSize: 9, padding: 5 }}>{asignaturaAbierta?.carpetaId ? 'No hay notas en esta carpeta.' : 'Crea tu primera nota.'}</Text>}</ScrollView>
+      <View style={{ width: compacto ? '100%' : 230, minHeight: compacto ? 0 : 320, gap: 6 }}>
+        <Pressable onPress={() => setAsignaturaAbierta(null)} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: 9 }]}><ChevronLeft size={14} color="white" /><Text style={{ color: 'white', fontWeight: '700', fontSize: 10 }}>Atrás</Text></Pressable>
+        <View><Text style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>{asignaturaEnVista.nombre}</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 2 }}>{asignaturaEnVista.semestre.nombre} · Apuntes</Text></View>
+      <View style={{ flex: 1, minHeight: 120, maxHeight: compacto ? 150 : undefined, borderRadius: 10, backgroundColor: T.panel2, padding: 7, gap: 5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>{asignaturaAbierta?.carpetaId ? carpetasAsignatura.find(c => c.id === asignaturaAbierta.carpetaId)?.nombre || 'Carpeta' : 'Apuntes'}</Text><View style={{ flexDirection: 'row', gap: 5 }}><Pressable onPress={crearCarpetaAsignatura} accessibilityLabel="Crear carpeta" style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.panel }}><FolderPlus size={14} color={T.accent} /></Pressable><Pressable onPress={() => abrirFormularioNota()} accessibilityRole="button" accessibilityLabel="Crear nota" style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent }}><Plus size={14} color="white" /></Pressable></View></View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}><View style={{ flexDirection: 'row', gap: 4 }}>{[['manual', 'Manual'], ['recientes', 'Recientes'], ['antiguas', 'Antiguas'], ['az', 'A–Z']].map(([valor, texto]) => <Pressable key={valor} onPress={() => guardarOrdenArbol(valor)} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 7, backgroundColor: ordenArbol === valor ? T.accent + '30' : T.panel, borderWidth: 1, borderColor: ordenArbol === valor ? T.accent : T.line }}><Text style={{ color: ordenArbol === valor ? T.accent : T.muted, fontSize: 8, fontWeight: '700' }}>{texto}</Text></Pressable>)}</View></ScrollView>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 3 }} showsVerticalScrollIndicator>
+          {notasOrdenadas.filter(n => !n.carpetaId || !carpetasAsignatura.some(c => c.id === n.carpetaId)).map(n => <Pressable key={n.id} className={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, null)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({ ...actual, carpetaId: null, notaId: n.id })))} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 7, borderRadius: 8, backgroundColor: notaActiva?.id === n.id ? T.accent + '30' : T.panel, borderWidth: 1, borderColor: destinoArbol?.id === n.id ? T.accent : notaActiva?.id === n.id ? T.accent : T.line }}><View onMouseDown={iniciarArrastre('nota', n, null)} style={{ paddingVertical: 4, cursor: 'grab' }}><GripVertical size={12} color={T.muted} /></View><BookOpen size={12} color={T.muted} /><Text numberOfLines={2} style={{ flex: 1, color: T.text, fontSize: 9, fontWeight: notaActiva?.id === n.id ? '800' : '600' }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
+          {carpetasOrdenadas.map(carpeta => {
+            const abierta = carpetasAbiertas[carpeta.id] !== false;
+            const notasCarpeta = notasOrdenadas.filter(n => n.carpetaId === carpeta.id);
+            return <View key={carpeta.id} style={{ gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 8, backgroundColor: T.panel }}>
+                <Pressable className={claseFilaArbol('carpeta', carpeta)} {...propsDestinoArrastre('carpeta', carpeta)} onPress={() => manejarClicDespuesDeArrastre(() => { setCarpetasAbiertas(actual => ({ ...actual, [carpeta.id]: !abierta })); setAsignaturaAbierta(actual => ({ ...actual, carpetaId: carpeta.id })); })} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, paddingVertical: 7, cursor: 'default', backgroundColor: destinoArbol?.id === carpeta.id ? T.accent + '20' : 'transparent' }}><View onMouseDown={iniciarArrastre('carpeta', carpeta)} style={{ paddingVertical: 4, cursor: 'grab' }}><GripVertical size={12} color={T.muted} /></View><ChevronDown size={12} color={T.muted} style={{ transform: [{ rotate: abierta ? '0deg' : '-90deg' }] }} /><Folder size={13} color={T.accent} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 9, fontWeight: '700' }}>{carpeta.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{notasCarpeta.length}</Text></Pressable>
+                <Pressable onPress={() => abrirFormularioNota(carpeta.id)} accessibilityLabel="Crear nota en carpeta" style={{ padding: 6 }}><Plus size={12} color={T.accent} /></Pressable>
+                <Pressable onPress={() => eliminarCarpetaAsignatura(carpeta.id)} accessibilityLabel="Eliminar carpeta" style={{ paddingHorizontal: 6, paddingVertical: 6 }}><X size={11} color={T.muted} /></Pressable>
+              </View>
+              {abierta && notasCarpeta.map(n => <Pressable key={n.id} className={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, carpeta.id)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({ ...actual, carpetaId: carpeta.id, notaId: n.id })))} style={{ marginLeft: 20, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 7, backgroundColor: notaActiva?.id === n.id ? T.accent + '30' : 'transparent', borderWidth: 1, borderColor: destinoArbol?.id === n.id ? T.accent : notaActiva?.id === n.id ? T.accent : 'transparent' }}><View onMouseDown={iniciarArrastre('nota', n, carpeta.id)} style={{ paddingVertical: 3, cursor: 'grab' }}><GripVertical size={11} color={T.muted} /></View><BookOpen size={11} color={T.muted} /><Text numberOfLines={2} style={{ flex: 1, color: T.text, fontSize: 9, fontWeight: notaActiva?.id === n.id ? '800' : '500' }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
+            </View>;
+          })}
+          {!notasAsignatura.length && !carpetasAsignatura.length && <Text style={{ color: T.muted, fontSize: 9, padding: 5 }}>Crea una nota o carpeta para empezar.</Text>}
+        </ScrollView>
+
       </View>
-      {notaActiva ? <View style={{ flex: 1, minWidth: 0, gap: 7 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><TextInput value={notaActiva.titulo} onChangeText={titulo => actualizarNotaActiva({ titulo })} placeholder="Título de la nota" placeholderTextColor={T.muted} style={{ flex: 1, color: T.text, fontSize: 13, fontWeight: '700', backgroundColor: T.panel2, borderColor: T.line, borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }} /><Pressable onPress={eliminarNotaActiva} accessibilityLabel="Eliminar nota" style={{ padding: 7 }}><Trash2 size={15} color={T.danger} /></Pressable></View><TextInput value={notaActiva.contenido || ''} onChangeText={contenido => actualizarNotaActiva({ contenido })} placeholder="Escribe aquí tus apuntes…" placeholderTextColor={T.muted} multiline textAlignVertical="top" style={{ flex: 1, minHeight: compacto ? 240 : 300, color: T.text, backgroundColor: T.panel2, borderColor: T.line, borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 12, lineHeight: 19 }} /></View> : <View style={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', gap: 8 }}><BookOpen size={20} color={T.accent} /><Text style={{ color: T.muted, fontSize: 10 }}>Selecciona una nota o crea una nueva.</Text></View>}
+      </View>
+      {notaActiva ? <View style={{ flex: 1, minWidth: 0, minHeight: compacto ? 520 : 420, gap: 7 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><TextInput value={notaActiva.titulo} onChangeText={titulo => actualizarNotaActiva({ titulo })} placeholder="Título de la nota" placeholderTextColor={T.muted} style={{ flex: 1, color: T.text, fontSize: 13, fontWeight: '700', backgroundColor: T.panel2, borderColor: T.line, borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }} /><Pressable onPress={eliminarNotaActiva} accessibilityLabel="Eliminar nota" style={{ padding: 7 }}><Trash2 size={15} color={T.danger} /></Pressable></View><EditorNotas notaId={notaActiva.id} titulo={notaActiva.titulo} valor={notaActiva.contenido || ''} esHtml={notaActiva.formato === 'html'} onChange={contenido => actualizarNotaActiva({ contenido, formato: 'html' })} colorHoja={notaActiva.colorHoja || 'blanco'} onColorHojaChange={colorHoja => actualizarNotaActiva({ colorHoja })} colorTexto={notaActiva.colorTexto || '#202838'} onColorTextoChange={colorTexto => actualizarNotaActiva({ colorTexto })} T={T} ancho={ancho - (compacto ? 20 : 300)} compacto={compacto} /></View> : <View style={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', gap: 8 }}><BookOpen size={20} color={T.accent} /><Text style={{ color: T.muted, fontSize: 10 }}>Selecciona una nota o crea una nueva.</Text></View>}
     </View>
-  </View></ScrollView> : tablero;
+  </View></View> : tablero;
   // Marco de pantalla y formularios modales.
   return <SafeAreaView style={C.root} onLayout={e => setAncho(e.nativeEvent.layout.width)}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} /><View style={{
       flex: 1,
       minWidth: 0
     }}>{pantalla}</View>
- <Modal transparent animationType="fade" visible={!!modal} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{
+ {vistaArrastre && <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(8, Math.min(ancho - 236, vistaArrastre.x + 14)), top: Math.max(8, vistaArrastre.y + 14), zIndex: 10000, width: 222, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 13, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.accent, shadowColor: T.accent, shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}><View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent + '28' }}>{vistaArrastre.tipo === 'carpeta' ? <Folder size={15} color={T.accent} /> : <BookOpen size={15} color={T.accent} />}</View><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>{vistaArrastre.nombre}</Text><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700', marginTop: 2 }}>Suelta sobre otra fila</Text></View><GripVertical size={14} color={T.accent} /></View>}
+ <Modal transparent animationType="fade" visible={modal === 'nuevaNota'} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0009', padding: 18 }}><Pressable onPress={evento => evento.stopPropagation()} style={{ width: compacto ? '100%' : 420, maxWidth: 420, padding: 20, borderRadius: 18, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, gap: 13 }}><View><Text style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>Crear nota</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 4 }}>{borradorNota.carpetaId ? `Se guardará en ${carpetasAsignatura.find(c => c.id === borradorNota.carpetaId)?.nombre || 'la carpeta'}` : 'Define el nombre y el color de la hoja antes de crearla.'}</Text></View><View style={{ gap: 6 }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>Nombre</Text><TextInput autoFocus value={borradorNota.titulo} onChangeText={titulo => setBorradorNota(actual => ({ ...actual, titulo }))} onSubmitEditing={crearNotaAsignatura} placeholder="Nombre de la nota" placeholderTextColor={T.muted} style={{ color: T.text, fontSize: 12, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9 }} /></View><View style={{ gap: 8 }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>Color de la hoja</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>{COLORES_HOJA.map(color => <Pressable key={color.id} onPress={() => setBorradorNota(actual => ({ ...actual, colorHoja: color.id }))} accessibilityRole="button" accessibilityLabel={`Usar hoja ${color.nombre}`} title={color.nombre} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9, backgroundColor: borradorNota.colorHoja === color.id ? T.accent + '24' : T.panel2, borderWidth: 1, borderColor: borradorNota.colorHoja === color.id ? T.accent : T.line }}><View style={{ width: 17, height: 17, borderRadius: 5, backgroundColor: color.fondo, borderWidth: 1, borderColor: color.borde }} /><Text style={{ color: T.text, fontSize: 9, fontWeight: borradorNota.colorHoja === color.id ? '800' : '600' }}>{color.nombre}</Text></Pressable>)}</View></View><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}><Pressable onPress={() => setModal('')} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 9, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10, fontWeight: '700' }}>Cancelar</Text></Pressable><Pressable disabled={!borradorNota.titulo.trim()} onPress={crearNotaAsignatura} style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: 9, backgroundColor: borradorNota.titulo.trim() ? T.accent : T.accent + '66' }}><Text style={{ color: 'white', fontSize: 10, fontWeight: '800' }}>Crear nota</Text></Pressable></View></Pressable></Pressable></Modal>
+ <Modal transparent animationType="fade" visible={!!modal && modal !== 'nuevaNota'} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{
         flex: 1,
         backgroundColor: '#0009',
         justifyContent: 'center',

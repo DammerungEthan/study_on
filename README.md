@@ -1,6 +1,6 @@
 # Study On
 
-Aplicación móvil de estudio hecha con React Native y Expo. El inicio concentra las funciones principales en una sola pantalla desplazable, con navegación y textos en español.
+Aplicación de estudio hecha con React Native y Expo, preparada para ejecutarse como programa de escritorio en Linux y como app móvil/web. La versión Linux abre una ventana propia con almacenamiento local persistente y no necesita conexión después de instalarse.
 
 ## Iniciar
 
@@ -9,7 +9,27 @@ npm install
 npx expo start
 ```
 
-Usa Expo Go para abrirla en un móvil. Para la versión web, ejecuta `npx expo start --web`.
+Usa Expo Go para abrirla en un móvil. Para desarrollo web, ejecuta `npx expo start --web`.
+
+## Programa de escritorio para Linux
+
+Instala las dependencias con `npm install`. Para editar la app mientras la usas como programa de escritorio, ejecuta:
+
+```bash
+npm run dev:linux
+```
+
+Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Expo recompilará la app y la ventana se recargará automáticamente. La terminal muestra los errores de compilación.
+
+Para abrir la versión web exportada dentro de Electron, ejecuta `npm run desktop:linux`.
+
+Para crear un ejecutable portátil `AppImage`:
+
+```bash
+npm run build:linux
+```
+
+El archivo se genera en `release/`. Se puede abrir desde el administrador de archivos o ejecutar con `./study-on-1.0.0-x86_64.AppImage`.
 
 ## Funciones
 
@@ -32,3 +52,4 @@ Usa Expo Go para abrirla en un móvil. Para la versión web, ejecuta `npx expo s
 - `src/datos/estadisticas.js`: cálculos de racha y estadísticas.
 - `app.json`: identidad y configuración de Expo.
 - `package.json`: dependencias y comandos de desarrollo.
+- `electron/main.js`: ventana de escritorio Linux y protocolo local persistente para la app empaquetada.
