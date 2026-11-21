@@ -456,11 +456,38 @@ export default function Inicio() {
     });
     setModal('eventoSemana');
   };
-  const guardarEventoSemanal = v => {
+  const validarHora = hora => {
+  if (!hora) return false;
+  const regex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  return regex.test(hora);
+};
+
+const guardarEventoSemanal = v => {
     if (!v.titulo?.trim() || !v.fecha) return;
+    let horaInicio = v.horaInicio || '09:00';
+    let horaFin = v.horaFin || '10:00';
+    
+    // Validar formato HH:MM
+    if (!validarHora(horaInicio)) horaInicio = '09:00';
+    if (!validarHora(horaFin)) horaFin = '10:00';
+    
+    // Garantizar que horaFin sea posterior a horaInicio
+    const [hi, mi] = horaInicio.split(':').map(Number);
+    const [hf, mf] = horaFin.split(':').map(Number);
+    const minutosInicio = hi * 60 + mi;
+    const minutosFin = hf * 60 + mf;
+    
+    // Si horaFin <= horaInicio, swap them o usar defaults
+    if (minutosFin <= minutosInicio) {
+      horaInicio = '09:00';
+      horaFin = '10:00';
+    }
+    
     const evento = {
       ...v,
-      titulo: v.titulo.trim()
+      titulo: v.titulo.trim(),
+      horaInicio,
+      horaFin
     };
     setDatos(prev => ({
       ...prev,
