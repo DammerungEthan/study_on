@@ -1,8 +1,7 @@
 // Bloques arrastrables de las vistas semanal y anual.
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, Text, View } from 'react-native';
-import { GripVertical } from 'lucide-react-native';
-import { fechaKey, horaTexto, parseFecha } from '../datos/constantes';
+import { horaTexto, parseFecha } from '../datos/constantes';
 
 export function EventoSemanalArrastrable({
   evento,
@@ -84,7 +83,7 @@ export function EventoSemanalArrastrable({
   const dayShift = Math.round(arrastre.dx / 116);
   const dPreview = parseFecha(evento.fecha);
   dPreview.setDate(dPreview.getDate() + dayShift);
-  const startPreview = Math.max(360, Math.min(1320, Math.round((originalMin + arrastre.dy / 52 * 60) / 30) * 30));
+  const startPreview = Math.max(0, Math.min(1380, Math.round((originalMin + arrastre.dy / 52 * 60) / 30) * 30));
   const endPreview = duracionVista !== null ? Math.min(1440, startPreview + duracionVista) : Math.min(1440, startPreview + Math.max(30, eh * 60 + em - originalMin));
   const visibleHeight = duracionVista !== null ? Math.max(24, duracionVista / 60 * 52) : height;
   return <View {...mover.panHandlers} style={{

@@ -1,6 +1,6 @@
 # Study On
 
-Aplicación de estudio hecha con React Native y Expo, preparada para ejecutarse como programa de escritorio en Linux y como app móvil/web. La versión Linux abre una ventana propia con almacenamiento local persistente y no necesita conexión después de instalarse.
+Aplicación de estudio hecha con React Native, Expo y React Native Web. La versión de escritorio para Linux es la plataforma completa y recomendada. La versión móvil puede abrir el tablero y usar sus controles nativos, pero el editor enriquecido de apuntes (contentEditable/DOM) y el reordenamiento manual del árbol de notas son funciones exclusivas de web/escritorio.
 
 ## Iniciar
 
@@ -9,7 +9,7 @@ npm install
 npx expo start
 ```
 
-Usa Expo Go para abrirla en un móvil. Para desarrollo web, ejecuta `npx expo start --web`.
+Para abrir el tablero en móvil, usa Expo Go. El editor de apuntes con fórmulas, tablas, imágenes y exportación requiere web o escritorio Linux. Para desarrollo web, ejecuta `npx expo start --web`.
 
 ## Programa de escritorio para Linux
 
@@ -35,21 +35,41 @@ El archivo se genera en `release/`. Se puede abrir desde el administrador de arc
 
 - Una pantalla principal con estadísticas por año, mes, semana y día; proyectos y tareas siguientes; calendario, timeline y mapa de calor.
 - Semestres con asignaturas editables, navegación tipo diapositiva y registro de tiempo por materia.
-- El timeline se abre en el día anterior al actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
+- El timeline se abre en el día actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
 - Bloques de uno o varios días, con opción para habilitar su arrastre.
 - Cronómetro y temporizador regresivo con pausa, reanudación y parada.
 - Temporizadores individuales en tareas y subtareas.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
-- Doce paletas de color, barras de desplazamiento adaptadas al tema activo y guardado local automático con AsyncStorage.
+- Doce paletas de color, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
+- Respaldo automático opcional de proyectos, calendario, tareas, sesiones y apuntes en `study-on-data/respaldo.json` del repositorio privado conectado.
 - Migración de los datos locales de la versión anterior.
+
+## Sincronización con GitHub
+
+En la parte inferior del tablero, abre **Sincronización con GitHub**. La app escribe un único respaldo JSON en `DammerungEthan/study_on`, en la rama predeterminada del repositorio. La sincronización automática está activada por defecto y puede pausarse desde esa tarjeta. También se puede subir manualmente o restaurar el respaldo remoto, que reemplaza los datos locales tras confirmación.
+
+Para conectar la cuenta, crea un token personal **fine-grained** limitado al repositorio `study_on` y concede únicamente el permiso de repositorio **Contents: Read and write**. Pégalo en la tarjeta de configuración. Study On valida que el repositorio sea privado y almacena el token mediante Electron `safeStorage`; en Linux se requiere GNOME Keyring, KWallet o Secret Service disponible. El token no se guarda en los datos de la app ni se sube al repositorio.
+
+Cada actualización aceptada crea un commit en el historial Git del repositorio. Si GitHub contiene una versión distinta de la última sincronizada por este equipo, Study On pausa la subida automática y ofrece restaurar esa copia o confirmar el reemplazo remoto. El repositorio privado restringe el acceso en GitHub, pero el archivo de respaldo no está cifrado y las versiones anteriores siguen en el historial del repositorio.
 
 ## Estructura del código
 
 - `App.js`: punto de entrada que carga la pantalla principal.
 - `src/pantallas/Inicio.js`: estado, acciones y distribución de la pantalla.
-- `src/componentes/`: controles, editores, calendario, temporizadores, bloques arrastrables y panel de semestres y asignaturas.
+- `src/componentes/`: controles, editor enriquecido, pantalla de apuntes, paneles de configuración/resumen, modales, diálogo matemático, calendario, temporizadores, bloques arrastrables y formularios.
 - `src/datos/constantes.js`: temas, valores iniciales y funciones de fecha y tiempo.
 - `src/datos/estadisticas.js`: cálculos de racha y estadísticas.
+- `src/datos/normalizacion.js`: normalización del estado persistido y datos para el mapa anual.
+- `src/datos/estilosWeb.js`: estilos del scroll y de las interacciones web.
+- `src/datos/formulas.js` y `src/datos/exportacionNotas.js`: renderizado LaTeX, CSS de KaTeX y conversión/descarga de apuntes.
+- `src/ganchos/`: lógica de temporizador, sincronización con GitHub y cálculos derivados del resumen.
+- `src/datos/almacenamiento.js`: persistencia local, recuperación y versiones del estado.
+- `src/datos/seguridad.js`: saneamiento del HTML de apuntes.
 - `app.json`: identidad y configuración de Expo.
 - `package.json`: dependencias y comandos de desarrollo.
 - `electron/main.js`: ventana de escritorio Linux y protocolo local persistente para la app empaquetada.
+- `electron/preload.js`: puente aislado para diálogos de guardado, exportación PDF y CSS de KaTeX. Se carga desde `electron/main.js` y no debe eliminarse.
+
+## Calidad del código
+
+`npm run lint` comprueba la sintaxis de las fuentes CommonJS de Node/Electron. `npm run check` ejecuta lint y una exportación web de Expo. El workflow de GitHub Actions corre estas verificaciones en cada push y pull request.

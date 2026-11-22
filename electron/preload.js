@@ -27,5 +27,18 @@ contextBridge.exposeInMainWorld('electronAPI', {
       console.error('Error en exportPdf:', error);
       return { success: false, error: error.message };
     }
-  }
+  },
+  katexCss: async () => {
+    try {
+      return await ipcRenderer.invoke('katex-css');
+    } catch (error) {
+      console.error('Error en katexCss:', error);
+      return '';
+    }
+  },
+  githubStatus: async () => ipcRenderer.invoke('github:status'),
+  githubConnect: async token => ipcRenderer.invoke('github:conectar', token),
+  githubDisconnect: async () => ipcRenderer.invoke('github:desconectar'),
+  githubSync: async (contenido, forzar = false) => ipcRenderer.invoke('github:sincronizar', { contenido, forzar }),
+  githubDownload: async () => ipcRenderer.invoke('github:descargar')
 });

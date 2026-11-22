@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { BookOpen, ChevronLeft, ChevronRight, Pencil, Plus, X } from 'lucide-react-native';
 import { BotonNavegacion, ContenidoDeslizable } from './ElementosBase';
-
 export function PanelSemestres({
   semestres,
   activoId,
@@ -37,7 +36,6 @@ export function PanelSemestres({
     onAgregarAsignatura(semestre.id, nombre);
     setNuevaAsignatura('');
   };
-
   return <View style={[C.panel, {
     width: ancho || 252,
     minHeight: 236,
@@ -84,42 +82,57 @@ export function PanelSemestres({
         }}><ChevronLeft size={15} color={T.text} /></BotonNavegacion><ContenidoDeslizable clave={semestre.id} sentido={sentido} style={{
           flex: 1
         }}><TextInput value={semestre.nombre} onChangeText={nombre => onRenombrar(semestre.id, nombre)} placeholder="Nombre del semestre" placeholderTextColor={T.muted} style={{
-          color: T.text,
-          fontSize: 13,
-          fontWeight: '800',
-          textAlign: 'center',
-          paddingVertical: 5
-        }} /></ContenidoDeslizable><Text style={{
+            color: T.text,
+            fontSize: 13,
+            fontWeight: '800',
+            textAlign: 'center',
+            paddingVertical: 5
+          }} /></ContenidoDeslizable><Text style={{
           color: T.muted,
           fontSize: 9
         }}>{indice + 1}/{semestres.length}</Text><BotonNavegacion sentido={1} T={T} accessibilityLabel="Semestre siguiente" onPress={() => mover(1)} style={{
           width: 30,
           height: 30
-      }}><ChevronRight size={15} color={T.text} /></BotonNavegacion></View>
+        }}><ChevronRight size={15} color={T.text} /></BotonNavegacion></View>
       <View style={{
         height: 1,
         backgroundColor: T.line,
         marginVertical: 9
       }} />
       <ContenidoDeslizable clave={semestre.id} sentido={sentido}>
-        <ScrollView style={{ maxHeight: 190 }} contentContainerStyle={{ gap: 5 }} keyboardShouldPersistTaps="handled">{(semestre.asignaturas || []).map(asignatura => <View key={asignatura.id} style={{
+        <ScrollView style={{
+          maxHeight: 190
+        }} contentContainerStyle={{
+          gap: 5
+        }} keyboardShouldPersistTaps="handled">{(semestre.asignaturas || []).map(asignatura => <View key={asignatura.id} style={{
             flexDirection: 'row',
             alignItems: 'center',
             gap: 6,
             paddingHorizontal: 8,
             borderRadius: 9,
             backgroundColor: T.panel2
-          }}><Pressable onPress={() => onAbrirAsignatura(asignatura.id)} style={{ flex: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7 }}><View style={{
-              width: 6,
-              height: 6,
-              borderRadius: 4,
-              backgroundColor: T.accent
-            }} /><Text numberOfLines={1} style={{
+          }}><Pressable onPress={() => onAbrirAsignatura(asignatura.id)} style={{
+              flex: 1,
+              minHeight: 36,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 7
+            }}><View style={{
+                width: 6,
+                height: 6,
+                borderRadius: 4,
+                backgroundColor: T.accent
+              }} /><Text numberOfLines={1} style={{
+                flex: 1,
+                color: T.text,
+                fontSize: 10,
+                fontWeight: '700'
+              }}>{asignatura.nombre}</Text><BookOpen size={13} color={T.accent} /></Pressable>{editandoId === asignatura.id ? <TextInput autoFocus value={asignatura.nombre} onChangeText={nombre => onRenombrarAsignatura(semestre.id, asignatura.id, nombre)} onBlur={() => setEditandoId(null)} placeholder="Asignatura" placeholderTextColor={T.muted} style={{
               flex: 1,
               color: T.text,
               fontSize: 10,
-              fontWeight: '700'
-            }}>{asignatura.nombre}</Text><BookOpen size={13} color={T.accent} /></Pressable>{editandoId === asignatura.id ? <TextInput autoFocus value={asignatura.nombre} onChangeText={nombre => onRenombrarAsignatura(semestre.id, asignatura.id, nombre)} onBlur={() => setEditandoId(null)} placeholder="Asignatura" placeholderTextColor={T.muted} style={{ flex: 1, color: T.text, fontSize: 10, paddingVertical: 8 }} /> : <Pressable onPress={() => setEditandoId(asignatura.id)} hitSlop={6}><Pencil size={12} color={T.muted} /></Pressable>}<Pressable onPress={() => onEliminarAsignatura(semestre.id, asignatura.id)} hitSlop={6}><X size={13} color={T.muted} /></Pressable></View>)}
+              paddingVertical: 8
+            }} /> : <Pressable onPress={() => setEditandoId(asignatura.id)} hitSlop={6}><Pencil size={12} color={T.muted} /></Pressable>}<Pressable onPress={() => onEliminarAsignatura(semestre.id, asignatura.id)} hitSlop={6}><X size={13} color={T.muted} /></Pressable></View>)}
           <View style={{
             flexDirection: 'row',
             alignItems: 'center',

@@ -1,578 +1,266 @@
-# Diagnóstico de **Study On**
-
-**Fecha:** 21 de noviembre de 2026
-**Alcance:** revisión estática de todo el proyecto (`App.js`, `src/`, `electron/`, configuración Expo/Electron, dependencias y estado de Git). No se ejecutó la app de forma interactiva ni se modificó ningún archivo de código.
-
-**Estado general:** el proyecto compila a nivel de sintaxis (11 archivos JS/JSX válidos), las dependencias están instaladas y existen `dist/` (2,8 MB) y `release/` (693 MB). La app es ambiciosa y está bien orientada a producto, pero tiene riesgos serios de **integridad de datos**, una **brecha entre lo que promete el README y lo que funciona en móvil**, y varios bugs concretos de fechas, exportación y borrado.
-
-**Estado de Git:** hay cambios sin commitear en `src/componentes/EditorNotas.js` (se eliminó el fallback nativo y se rompió la exportación PDF). Están sin trackear: `electron/preload.js`, `EditorNotas.js.bak`, `re` y `sys`.
-
----
-
-## 1. Cómo funciona
-
-### 1.1 Arquitectura
-
-- **Expo + React Native + React Native Web**, sin backend. Todo se guarda localmente.
-- `App.js` solo reexporta `src/pantallas/Inicio.js`.
-- `Inicio.js` es el cerebro: un único componente de **1.431 líneas** que contiene todo el estado (`datos`), las acciones, los cálculos derivados y la distribución visual.
-- Los componentes de `src/componentes/` son presentacionales: reciben props y no tienen estado global propio.
-- No hay router, Context, Redux ni Zustand. La “navegación” es un estado local (`asignaturaAbierta`) y modales.
-- **Persistencia:** `AsyncStorage` con la clave `study-on-local-v2`, con fallback de lectura a `study-on-local-v1`. En web se apoya en `localStorage`.
-- **Escritorio:** Electron sirve `dist/` mediante el protocolo propio `study-on://app/`.
-
-### 1.2 Modelo de datos
-
-```js
-datos = {
-  proyectos: [{
-    id, nombre, descripcion, color, asignaturaId,
-    bloques: [{
-      id, titulo, fecha, dias, horaInicio, horaFin,
-      subtareas: [{ id, texto, minutos, hecha }]
-    }]
-  }],
-  tareas: [{ id, texto, fecha, minutos, hecha, asignaturaId }],
-  registros: [{
-    id, fecha, segundos, minutos,
-    proyectoId, bloqueId, subtareaId, tareaId, asignaturaId
-  }],
-  semestres: [{
-    id, nombre,
-    asignaturas: [{
-      id, nombre, ordenArbol,
-      notas: [{ id, titulo, contenido, formato, colorHoja, colorTexto, carpetaId, creadoEn }],
-      carpetas: [{ id, nombre, creadoEn }]
-    }]
-  }],
-  semestreActivoId,
-  eventosSemana: [{ id, titulo, fecha, horaInicio, horaFin }],
-  tema,
-  arrastrarHabilitado
-}
-```
-
-Puntos clave:
-
-- Los **bloques viven dentro de cada proyecto**, no en una lista global.
-- Los **registros** son la fuente de verdad de las estadísticas; guardan segundos reales.
-- El **temporizador** es estado efímero (`temporizador`), no se persiste.
-- Los **eventos semanales** son independientes del timeline anual.
-- Las **notas** viven dentro de cada asignatura, con carpetas y orden manual.
-
-### 1.3 Flujo de arranque
-
-1. `Inicio` arranca con `datos = inicial` y `dia = ayer` (`diaInicial()`).
-2. Un `useEffect` lee AsyncStorage, migra datos de v1, normaliza semestres/proyectos y hace `setDatos`.
-3. Otro `useEffect` serializa **todo** `datos` y lo escribe en AsyncStorage tras cada cambio, encadenando escrituras en `colaGuardado`.
-4. En cada render se recalculan estadísticas, racha, tiempo por asignatura, proyecto actual/siguiente, tarea siguiente, etc.
-5. Se renderiza el tablero principal o la vista de una asignatura.
-
-### 1.4 Flujos principales
-
-**Timeline anual**
-- 366 columnas de 24 px, una fila por proyecto.
-- Cada bloque se posiciona con `diaDelAnio(fecha) * 24` y su ancho es `dias * 24`.
-- Clic en un bloque abre el detalle; arrastrar/redimensionar solo si `arrastrarHabilitado` está activo.
-- Es granular por día, no por hora.
-
-**Vista semanal**
-- Rejilla de 6:00 a 23:00, 52 px por hora.
-- Los eventos se posicionan por hora, se arrastran para cambiar día/hora y se redimensionan.
-- Es independiente del timeline anual.
-
-**Temporizador**
-- Modo cronómetro o cuenta atrás.
-- Guarda `inicioTramo` y `tiempoAcumuladoMs`; un `setInterval` actualiza `ahora` cada segundo.
-- Al parar, crea un registro; la cuenta atrás se autoguarda al llegar a 0.
-- Puede apuntar a proyecto, bloque, tarea o subtarea.
-
-**Tareas**
-- Se muestran las del día seleccionado.
-- Se pueden completar, editar, borrar y lanzar un temporizador con minutos estimados.
-
-**Semestres y asignaturas**
-- Panel con animación tipo diapositiva.
-- Crear semestre, añadir/renombrar/eliminar asignaturas.
-- Abrir una asignatura muestra un árbol de notas y carpetas con arrastre para reordenar.
-
-**Apuntes**
-- Editor `contentEditable` con barra de herramientas.
-- Fórmulas con KaTeX, imágenes comprimidas a base64, tablas, enlaces y saltos de página.
-- 9 colores de hoja.
-- Exportación a TXT, Markdown y PDF (vía diálogo de impresión).
-
-**Temas**
-- 12 paletas, aplicadas con estilos inline.
-- Ajuste de `StatusBar` y CSS global de scrollbars en web.
-
-**Electron**
-- Protocolo `study-on://` con MIME types y protección contra path traversal.
-- Ventana con `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`.
-- Watcher de desarrollo que ejecuta `expo export` al cambiar archivos.
-
----
-
-## 2. Para qué sirve cada archivo
-
-| Archivo | Líneas | Responsabilidad | Observaciones |
-|---|---:|---|---|
-| `App.js` | 2 | Punto de entrada Expo | Solo reexporta `Inicio`. |
-| `src/pantallas/Inicio.js` | 1.431 | Estado global, acciones, cálculos, layout y modales | Monolito principal. Aquí están casi todos los bugs de lógica. |
-| `src/componentes/ElementosBase.js` | 138 | Animaciones, botones, etiquetas, checkbox | Reutilizable y correcto. |
-| `src/componentes/Calendario.js` | 53 | Calendario mensual compacto | Marca días con bloques solo en la fecha de inicio. |
-| `src/componentes/BloquesArrastrables.js` | 304 | Bloques del timeline anual y eventos semanales arrastrables | Usa mouse events en web y PanResponder en nativo. |
-| `src/componentes/Editores.js` | 350 | Formularios de proyecto, bloque, evento, tarea y detalle | Validación de fechas inexistente. |
-| `src/componentes/EditorNotas.js` | 590 | Editor enriquecido de apuntes, fórmulas, imágenes y exportación | Usa DOM directamente; roto en nativo. Export PDF defectuoso. |
-| `src/componentes/Semestres.js` | 148 | Panel de semestres y asignaturas | Borra asignaturas sin confirmación. |
-| `src/componentes/Temporizador.js` | 151 | Panel del cronómetro y selector de minutos | `ConfigurarTemporizador` es inalcanzable. |
-| `src/datos/constantes.js` | 212 | Paletas, valores iniciales, fechas, formato e IDs | `diasEntre` no se usa. |
-| `src/datos/estadisticas.js` | 14 | Cálculo de racha | Correcto en lo básico. |
-| `electron/main.js` | 158 | Ventana, protocolo local, watcher | Buena seguridad; no registra IPC. |
-| `electron/preload.js` | 21 | Puente para guardar archivos | **No está conectado**: no se declara en `webPreferences` ni hay `ipcMain`. |
-| `scripts/desarrollo-linux.sh` | 8 | Build + Electron con watcher | Correcto para Linux. |
-| `app.json` | 12 | Identidad Expo | Sin icono; `lang="en"` en el HTML exportado. |
-| `package.json` | — | Dependencias y scripts | Sin `test`, `lint` ni `typecheck`. |
-| `EditorNotas.js.bak`, `re`, `sys` | — | Restos | `.bak` es copia; `re` y `sys` son PostScript de ImageMagick de 6,3 MB cada uno. No los usa la app. |
-
----
-
-## 3. Qué hace bien
-
-1. **Visión de producto clara:** semestres → asignaturas → apuntes; proyectos → bloques → subtareas; tareas y registros de tiempo. El modelo mental es coherente.
-2. **Diseño visual cuidado:** 12 paletas, iconografía consistente, animaciones suaves, modo compacto para ventanas estrechas y scrollbars adaptadas.
-3. **Local-first de verdad:** no hay cuentas, servidores ni red; funciona offline.
-4. **Estadísticas basadas en tiempo real registrado**, no en tiempo planificado: mapa de calor, racha, tiempo por año/mes/semana/día y por asignatura.
-5. **Temporizador completo:** cronómetro, cuenta atrás, pausa, reanudación, parada y autoguardado al terminar.
-6. **Timeline ambicioso:** vista anual por proyecto, bloques de varios días, arrastre y redimensionado con interruptor explícito.
-7. **Editor de apuntes muy completo:** texto enriquecido, fórmulas KaTeX, imágenes, tablas, enlaces, saltos de página y exportación.
-8. **Electron con buenas bases de seguridad:** `contextIsolation`, `sandbox`, `nodeIntegration: false`, denegación de ventanas nuevas y protocolo local con control de traversal.
-9. **Pipeline de escritorio resuelto:** `expo export` + Electron + watcher + AppImage.
-10. **Cola de guardado ordenada:** evita que una escritura antigua pise a una nueva.
-11. **Migración v1 → v2** y normalización defensiva de estructuras guardadas.
-12. **Error boundary** en el editor de notas, con mensaje y botón de reintento.
-13. **Accesibilidad incipiente:** varios `accessibilityRole` y `accessibilityLabel` en controles importantes.
-14. **Código en español**, con nombres descriptivos y comentarios; fácil de modificar para el autor.
-
----
-
-## 4. Qué puede mejorar
-
-### Datos y seguridad
-- El autoguardado es frágil: se serializa todo el estado en cada pulsación y se guardan imágenes base64 dentro del JSON.
-- Los errores de lectura/escritura se silencian; no hay aviso ni copia de seguridad automática.
-- No hay backup/exportación global ni historial de versiones.
-- No se pueden editar ni borrar registros de sesiones ya guardados.
-- El HTML de las notas se inyecta con `innerHTML`; si algún día se importan datos de terceros, hay riesgo de XSS local.
-
-### Rendimiento
-- `Inicio.js` se re-renderiza completo cada segundo mientras el temporizador corre.
-- `StyleSheet.create` se ejecuta en cada render.
-- `JSON.stringify(datos)` recorre notas e imágenes en cada cambio.
-- `calcularRacha` y varios filtros se recalculan en cada render sin `useMemo`.
-- `document.querySelectorAll('*')` al abrir una fórmula puede ser costoso.
-
-### UX
-- Muchas acciones destructivas no piden confirmación (asignatura, nota, tarea).
-- El borrado de proyecto no funciona en escritorio/web.
-- No hay validación de fechas: un texto inválido hace desaparecer bloques/eventos.
-- La app abre en **ayer**, y las tareas/bloques nuevos se crean para ayer.
-- La vista semanal empieza en lunes, pero la gráfica semanal empieza en domingo.
-- El timeline no se desplaza al día seleccionado en el calendario.
-- La navegación de meses puede saltarse un mes si el día actual no existe en el mes destino.
-- No hay notificación al terminar una cuenta atrás; solo se guarda.
-- El temporizador no se persiste: cerrar la app pierde la sesión en curso.
-- `ConfigurarTemporizador` existe pero no se puede abrir.
-- Las horas de los bloques (`horaInicio`/`horaFin`) se piden en el editor pero no se usan en ninguna vista.
-
-### Arquitectura y mantenibilidad
-- `Inicio.js` concentra demasiada responsabilidad.
-- Estilos inline masivos y repetidos.
-- No hay tests, lint, typecheck ni CI.
-- `document.execCommand` está obsoleto, aunque sigue funcionando en Chromium.
-- El editor de notas y el árbol de arrastre son web-only, pero el README promete móvil.
-- `electron/preload.js` es código muerto.
-- Hay archivos basura (`re`, `sys`, `.bak`) y un `release/` de 693 MB.
-
----
-
-## 5. Los 10 errores más importantes y cómo corregirlos
-
-### 1. Un fallo al cargar puede borrar todos los datos
-
-**Dónde:** `src/pantallas/Inicio.js:129-171` y `:172-182`.
-
-**Qué pasa:** si `AsyncStorage.getItem` devuelve datos corruptos, o `JSON.parse`/la normalización lanzan una excepción, el `catch {}` la silencia. La app arranca con `datos = inicial` y, como `cargando` pasa a `false`, el efecto de persistencia guarda ese estado vacío encima de los datos reales.
-
-**Por qué es grave:** es una pérdida total de proyectos, bloques, tareas, registros y apuntes, sin aviso.
-
-**Cómo corregirlo:**
-
-```js
-const [errorCarga, setErrorCarga] = useState(null);
-
-useEffect(() => {
-  (async () => {
-    let raw = null;
-    try {
-      raw = await AsyncStorage.getItem(CLAVE_ALMACENAMIENTO);
-    } catch {
-      setErrorCarga('No se pudo leer el almacenamiento local.');
-      setCargando(false);
-      return;
-    }
-
-    if (!raw) {
-      setCargando(false);
-      return;
-    }
-
-    try {
-      const saved = JSON.parse(raw);
-      setDatos(normalizar(saved)); // valida arrays y tipos
-    } catch (e) {
-      await AsyncStorage.setItem(
-        `${CLAVE_ALMACENAMIENTO}-corrupt-${Date.now()}`,
-        raw
-      );
-      setErrorCarga('Los datos no se pudieron leer. Se guardó una copia de seguridad.');
-    } finally {
-      setCargando(false);
-    }
-  })();
-}, []);
-
-useEffect(() => {
-  if (cargando || errorCarga) return; // no sobrescribir si falló la carga
-  // ...
-}, [datos, cargando, errorCarga]);
-```
-
-Además, conviene añadir un campo `version` al JSON y migraciones explícitas.
-
----
-
-### 2. Autoguardado total en cada pulsación: cuota, lentitud y pérdida silenciosa
-
-**Dónde:** `Inicio.js:172-182`, `EditorNotas.js:206-234` y `:576`.
-
-**Qué pasa:** cada cambio en `datos` ejecuta `JSON.stringify(datos)` y `AsyncStorage.setItem`. El editor de notas llama a `onChange` en cada `onInput`, así que escribir una frase serializa todo el estado. Las imágenes se convierten a base64 JPEG y se guardan dentro del HTML de la nota, dentro del mismo JSON.
-
-**Consecuencias:**
-- En web, `localStorage` suele tener un límite de 5–10 MB. Unas pocas imágenes lo llenan.
-- Si `setItem` falla, la cola lo silencia y no hay aviso; si no hay más cambios, puede quedar una promesa rechazada sin manejar.
-- La app se vuelve lenta con muchas notas o imágenes.
-
-**Cómo corregirlo:**
-- Debounce del guardado (400–800 ms) y guardar también en `onBlur`.
-- Separar notas del estado principal o guardarlas en IndexedDB.
-- Guardar imágenes como archivos/Blob y referenciarlas, no como base64 dentro del JSON.
-- Capturar errores y mostrar un aviso persistente:
-
-```js
-const guardar = useMemo(
-  () => debounce(snapshot =>
-    AsyncStorage.setItem(CLAVE_ALMACENAMIENTO, snapshot)
-      .catch(e => setErrorGuardado(`No se pudo guardar: ${e.message}`)),
-    600
-  ),
-  []
-);
-```
-
----
-
-### 3. El editor de notas ya no funciona en móvil/nativo
-
-**Dónde:** `src/componentes/EditorNotas.js:1-5` y el render a partir de `:549`. El `git diff` muestra que se eliminó el bloque:
-
-```js
-if (Platform.OS !== 'web') {
-  return <TextInput ... />;
-}
-```
-
-**Qué pasa:** ahora el componente renderiza siempre `<div contentEditable>`, `<input type="color">`, `<input type="range">`, `position: 'fixed'`, `dangerouslySetInnerHTML` y `katex/dist/katex.min.css`. Eso es DOM puro y no existe en React Native nativo. En Android/iOS fallará al abrir una nota.
-
-**Cómo corregirlo:**
-- Restaurar el fallback nativo con `TextInput multiline`.
-- O separar por plataforma:
-  - `EditorNotas.web.js`: editor DOM + KaTeX CSS.
-  - `EditorNotas.native.js`: editor simple.
-- Si el objetivo real es solo escritorio/web, actualizar el README y `app.json` para no prometer móvil.
-
----
-
-### 4. Borrado de proyecto inoperante en escritorio y borrados destructivos sin confirmación
-
-**Dónde:** `Inicio.js:950`, `Semestres.js:122`, `Inicio.js:902`, `Inicio.js:1282-1286`.
-
-**Qué pasa:**
-- El borrado de proyecto usa `Alert.alert`. En `react-native-web`, `Alert.alert` es un **no-op** (verificado en `node_modules/react-native-web/dist/exports/Alert/index.js`: `static alert() {}`). En la versión de escritorio, pulsar la papelera no hace nada.
-- Eliminar una asignatura borra sus notas y desvincula proyectos/tareas/registros **sin confirmación**.
-- Eliminar una nota o una tarea también es inmediato.
-
-**Cómo corregirlo:**
-- Sustituir `Alert.alert` por un modal de confirmación propio, o usar:
-
-```js
-const confirmar = (titulo, mensaje, onOk) => {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${titulo}\n\n${mensaje}`)) onOk();
-  } else {
-    Alert.alert(titulo, mensaje, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: onOk },
-    ]);
-  }
-};
-```
-
-- Añadir confirmación a asignaturas, notas y tareas.
-- Al borrar un proyecto, limpiar también referencias:
-
-```js
-const borrarProyecto = id => setDatos(prev => ({
-  ...prev,
-  proyectos: prev.proyectos.filter(p => p.id !== id),
-  tareas: prev.tareas.map(t => t.proyectoId === id ? { ...t, proyectoId: null } : t),
-  registros: prev.registros.map(r => r.proyectoId === id ? { ...r, proyectoId: null } : r),
-}));
-```
-
----
-
-### 5. La exportación a PDF genera HTML inválido
-
-**Dónde:** `EditorNotas.js:507-536`, especialmente `:512` y `:532`.
-
-**Qué pasa:** dentro del `documento.write(\`...\`)` se escribió literalmente:
-
-```html
-titulo.replace(/</g, '&lt;').replace(/>/g, '&gt;')
-```
-
-No es una interpolación: queda como texto dentro del `<head>`. El `<title>` no se genera y el documento está mal formado. Además, en el `<h1>` solo se escapa `<`, no `&` ni `>`.
-
-**Cómo corregirlo:**
-
-```js
-const tituloSeguro = String(titulo)
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;');
-
-documento.write(`
-  <!doctype html>
-  <html>
-    <head>
-      <meta charset="utf-8">
-      <title>${tituloSeguro}</title>
-      ...
-    </head>
-    <body>
-      <h1>${tituloSeguro}</h1>
-      ${html}
-    </body>
-  </html>
-`);
-```
-
-Si se quiere un PDF real (no el diálogo de impresión), usar `webContents.printToPDF` en Electron a través de IPC.
-
----
-
-### 6. Fechas sin validar: bloques y eventos que desaparecen
-
-**Dónde:** `Inicio.js:415-431` (`guardarBloque`), `:465-500` (`guardarEventoSemanal`), `Editores.js:95` y `:165`, y `constantes.js:187-190` (`parseFecha`).
-
-**Qué pasa:** las fechas se escriben a mano en campos de texto. No se valida el formato ni que la fecha exista. Si el usuario escribe `2026-13-40` o `abc`, se guarda igualmente. Después, `parseFecha` produce un `Invalid Date`, `fechaKey` produce `NaN-NaN-NaN`, `diaDelAnio` devuelve `NaN` y el bloque o evento queda invisible o mal posicionado.
-
-**Cómo corregirlo:**
-
-```js
-const fechaValida = s => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  const d = parseFecha(s);
-  return !Number.isNaN(d.getTime()) && fechaKey(d) === s;
-};
-```
-
-Y en `guardarBloque` / `guardarEventoSemanal`:
-
-```js
-if (!fechaValida(v.fecha)) {
-  setErrorFormulario('Usa una fecha válida AAAA-MM-DD.');
-  return;
-}
-if (!Number.isFinite(Number(v.dias)) || Number(v.dias) < 1) {
-  setErrorFormulario('La duración debe ser un número de días mayor que 0.');
-  return;
-}
-```
-
-Mejor aún: usar un selector de fecha en lugar de texto libre.
-
----
-
-### 7. El timeline se desfasa un día con el cambio de hora (DST)
-
-**Dónde:** `Inicio.js:552` (`diaDelAnio`) y `:220-223` (`indiceDia`).
-
-**Qué pasa:** se calcula el índice del día dividiendo la diferencia entre dos fechas locales por `86400000` y aplicando `Math.floor`. En zonas con horario de verano, esa diferencia no es un múltiplo exacto de 24 horas. En `Europe/Madrid`, por ejemplo:
-
-```text
-2026-03-30 -> 87  (debería ser 88)
-2026-10-25 -> 296 (debería ser 297)
-```
-
-Resultado: durante medio año los bloques y las celdas del timeline se colocan un día antes de su fecha real, y el auto-scroll también se desvía.
-
-**Cómo corregirlo:** calcular días de calendario con UTC:
-
-```js
-const diaDelAnio = (d, anio) => {
-  const f = parseFecha(d);
-  const inicio = Date.UTC(anio, 0, 1);
-  const actual = Date.UTC(f.getFullYear(), f.getMonth(), f.getDate());
-  return Math.round((actual - inicio) / 86400000);
-};
-```
-
-Y usar la misma función para `indiceDia` en el efecto de scroll.
-
----
-
-### 8. Al recargar se ignora el semestre activo
-
-**Dónde:** `Inicio.js:164`.
-
-**Qué pasa:**
-
-```js
-semestreActivoId: semestresGuardados.length
-  ? semestresGuardados[semestresGuardados.length - 1].id
-  : null
-```
-
-Siempre selecciona el último semestre, ignorando `saved.semestreActivoId`. Si el usuario trabaja en el primer semestre, al recargar vuelve al último.
-
-**Cómo corregirlo:**
-
-```js
-const activoGuardado = semestresGuardados.find(
-  s => s.id === saved.semestreActivoId
-);
-
-semestreActivoId:
-  activoGuardado?.id ??
-  semestresGuardados[semestresGuardados.length - 1]?.id ??
-  null
-```
-
----
-
-### 9. Eventos semanales fuera de 06:00–23:00 desaparecen
-
-**Dónde:** `Inicio.js:1108-1124`, especialmente `:1117`; el editor está en `Editores.js:104-111`.
-
-**Qué pasa:** la rejilla semanal solo dibuja de 6:00 a 23:00 (17 horas). El editor acepta cualquier hora válida entre 00:00 y 23:59. Un evento a las 23:00, 23:30 o 05:00 se guarda, pero el render hace:
-
-```js
-if (top < 0 || top >= horasDia.length * 52) return null;
-```
-
-y el evento nunca se ve.
-
-**Cómo corregirlo:** elegir una de estas opciones:
-- Validar en `guardarEventoSemanal` que el evento esté dentro de 06:00–23:00 y avisar.
-- Ampliar la rejilla a 24 horas (`horasDia = 0..23`) y hacer scroll inicial a las 6:00.
-- Calcular el rango visible a partir del evento mínimo/máximo.
-
-Además, si `horaFin <= horaInicio`, el código actual reinicia silenciosamente a 09:00–10:00. Es mejor mostrar un error o ajustar la hora final.
-
----
-
-### 10. “Asignatura que requiere más/menos atención” está invertido
-
-**Dónde:** `Inicio.js:323-325` y `:608`.
-
-**Qué pasa:**
-
-```js
-const asignaturasOrdenadas = ...sort((a, b) => b.segundos - a.segundos); // descendente
-const asignaturaMasAtencion =
-  [...asignaturasOrdenadas].sort((a, b) => a.segundos - b.segundos)[0]; // el que menos
-const asignaturaMenosAtencion = asignaturasOrdenadas[0]; // el que más
-```
-
-Las dos tarjetas muestran lo contrario de lo que dicen.
-
-**Cómo corregirlo:**
-
-```js
-const conTiempo = asignaturasOrdenadas.filter(a => a.segundos > 0);
-const asignaturaMasAtencion = conTiempo[0] || null;          // más tiempo
-const asignaturaMenosAtencion = conTiempo[conTiempo.length - 1] || null; // menos tiempo
-```
-
----
-
-## 6. Otros hallazgos importantes
-
-| Hallazgo | Dónde | Impacto | Recomendación |
-|---|---|---|---|
-| `preload.js` no está conectado | `electron/main.js`, `preload.js` | El puente `showSaveDialog`/`saveFile` nunca funciona; no hay `ipcMain`. | Declarar `preload` en `webPreferences` y registrar handlers, o eliminar el archivo. |
-| El temporizador no se persiste | `Inicio.js:63` | Cerrar la app pierde la sesión en curso. | Guardar `temporizador` en AsyncStorage y restaurarlo al arrancar. |
-| `ConfigurarTemporizador` es inalcanzable | `Inicio.js:1363` | Hay un modal completo que ningún botón abre. | Añadir un botón que haga `setModal('temporizador')` o eliminarlo. |
-| Las horas de los bloques no se usan | `Editores.js:179-186` | Se piden horas que no afectan al timeline ni al “proyecto actual”. | Eliminarlas o usarlas para posicionar bloques por hora. |
-| La app abre en ayer | `constantes.js:177-181` | Tareas y bloques nuevos se crean para ayer. | Abrir en hoy y dejar “ayer” solo para el timeline si se desea. |
-| Gráfica semanal empieza en domingo | `Inicio.js:628-629` | Inconsistente con la vista semanal, que empieza en lunes. | Usar `lunesDeSemana` también en la gráfica. |
-| El timeline no se desplaza al día seleccionado | `Inicio.js:219-229` | El efecto solo depende de `anioTimeline`, no de `dia`. | Añadir `dia` a las dependencias y usar `diaDelAnio` corregido. |
-| Navegación de meses puede saltar meses | `Inicio.js:977-984` | `setMonth` sobre un día 31 puede saltar al mes siguiente. | Usar `new Date(y, m ± 1, 1)`. |
-| Texto duplicado al renombrar asignatura | `Semestres.js:122` | Se muestra el texto y el input a la vez. | Ocultar el `<Text>` cuando `editandoId === asignatura.id`. |
-| Editar un bloque desde el detalle guarda una copia del proyecto | `Inicio.js:1424-1426`, `:415-431` | El bloque persiste un campo `proyecto` con todos sus bloques; infla el JSON. | Extraer `const { proyecto, ...bloque } = seleccion` y guardar solo campos del bloque. |
-| Borrar un proyecto deja registros huérfanos | `Inicio.js:950-956` | Las estadísticas pierden la atribución del proyecto. | Poner `proyectoId: null` en tareas/registros o borrarlos con confirmación. |
-| No hay backup/exportación global | — | Si se corrompe el almacenamiento, no hay recuperación. | Añadir “Exportar datos”/“Importar datos” en JSON. |
-| No se pueden editar/borrar registros | — | Un error de temporizador es permanente. | Añadir historial de sesiones con edición/borrado. |
-| Sin tests, lint ni typecheck | `package.json` | Los bugs anteriores no se detectan automáticamente. | Añadir ESLint, Jest/Testing Library y un script `check`. |
-| `document.execCommand` obsoleto | `EditorNotas.js` | Funciona en Chromium, pero es frágil a futuro. | Migrar a una librería de editor o a `contentEditable` con `Selection`/`Range`. |
-| HTML de notas sin sanitizar | `EditorNotas.js:95`, `:576` | Riesgo de XSS local si se importan datos externos. | Sanitizar con DOMPurify o similar. |
-| Sin CSP en Electron | `electron/main.js` | Menos defensa ante inyección. | Añadir `Content-Security-Policy` al HTML servido. |
-| Accesibilidad incompleta | Varios componentes | Muchos iconos sin `accessibilityLabel`. | Revisar botones de icono y añadir roles/etiquetas. |
-| `Inicio.js` monolítico | 1.431 líneas | Difícil de mantener y testear. | Extraer hooks (`useDatos`, `useTemporizador`, `useArbolNotas`) y subpantallas. |
-| `StyleSheet.create` en cada render | `Inicio.js:93` | Trabajo innecesario. | Mover a `useMemo` o a un módulo de estilos por tema. |
-| Archivos basura | `re`, `sys`, `.bak` | Ruido y 12,7 MB extra. | Borrarlos y añadirlos a `.gitignore` si se regeneran. |
-| `release/` de 693 MB | `release/` | Ocupa espacio; no es un error de código. | Limpiar artefactos antiguos. |
-| `diasEntre` y `pantalla` no se usan | `constantes.js:192`, `:208` | Código muerto. | Eliminar o usar. |
-
----
-
-## 7. Prioridades recomendadas
-
-### Ahora (crítico, poco esfuerzo)
-1. **Proteger la carga** para que un JSON corrupto no borre los datos (error #1).
-2. **Sustituir `Alert.alert`** por confirmación multiplataforma y añadir confirmación a asignaturas/notas/tareas (error #4).
-3. **Validar fechas y duración** antes de guardar (error #6).
-4. **Arreglar el HTML del PDF** (error #5).
-5. **Corregir el semestre activo** (error #8).
-6. **Invertir las tarjetas de atención** (error #10).
-
-### Esta semana
-7. **Debounce y separación del guardado**, y manejo visible de errores de cuota (error #2).
-8. **Restaurar el fallback nativo** del editor o declarar el proyecto como web/escritorio (error #3).
-9. **Corregir DST** en `diaDelAnio` e `indiceDia` (error #7).
-10. **Resolver el rango horario** de la vista semanal (error #9).
-11. **Persistir el temporizador** y limpiar el estado al borrar proyectos.
-12. **Conectar o eliminar** `preload.js` y el IPC de Electron.
-
-### Después
-- Refactorizar `Inicio.js` en hooks y componentes.
-- Añadir tests de fechas, persistencia y cálculos de estadísticas.
-- Añadir backup/exportación global y edición de registros.
-- Mejorar accesibilidad y CSP.
-- Revisar el alcance real (web/escritorio vs móvil) y actualizar README/app.json.
-
----
-
-**Nota:** este informe es el resultado de una revisión estática. No se modificó ningún archivo de código.
+# Diagnóstico actual de Study On
+
+**Fecha:** 22 de noviembre de 2026
+
+**Alcance:** revisión estática de la aplicación y sus archivos de configuración: `App.js`, `src/`, `electron/`, `scripts/`, `app.json`, `package.json`, README y workflow de CI. Se validó la exportación web con `npm run check` después de añadir la integración opcional de GitHub. No se hizo una sesión manual de uso, una sincronización real con GitHub, una compilación nativa de Android/iOS ni una prueba de instalación de AppImage.
+
+## Resumen ejecutivo
+
+Study On es una aplicación de planificación de estudio local-first hecha con Expo, React Native Web y Electron. La versión web de producción compila. El flujo principal cubre proyectos y bloques en un timeline anual, eventos por horas en una vista semanal, tareas, temporizadores, estadísticas, semestres, asignaturas y apuntes enriquecidos. El escritorio Linux ahora puede sincronizar un respaldo JSON completo con `DammerungEthan/study_on` usando la API de GitHub.
+
+El informe anterior quedó obsoleto: ya se incorporaron almacenamiento IndexedDB con respaldo, recuperación protegida frente a cargas fallidas, autoguardado de notas separado, validación de varias fechas, edición de sesiones, temas, confirmaciones, temporizador persistente, IPC de Electron y CI para la exportación web. Este documento describe el código actual y no vuelve a presentar esos problemas como si siguieran sin corregirse.
+
+Los riesgos más importantes que siguen abiertos son:
+
+1. **La recuperación desde versiones automáticas no restaura el contenido de las notas en la interfaz.** Las versiones sí incluyen cuerpos de notas, pero ambas rutas de recuperación normalizan el estado y eliminan `contenido` sin hidratar `contenidosNotas`.
+2. **Las imágenes aún son base64 dentro del HTML de cada nota.** Separar el cuerpo de nota del estado general reduce trabajo, pero cada entrada del editor aún clona y serializa el HTML completo; las imágenes también se duplican en las versiones automáticas.
+3. **La lectura no distingue “no hay datos” de “no pude leer los datos”.** Varias funciones convierten errores de IndexedDB o AsyncStorage en `null`; en ciertas fallas simultáneas, el arranque puede interpretar el almacenamiento inaccesible como una instalación nueva.
+4. **La sincronización remota aún necesita un token creado por el usuario y no se ha probado contra GitHub.** El respaldo es JSON sin cifrar dentro del repositorio privado y cada actualización deja una versión en el historial Git.
+5. **La aplicación vuelve a renderizar el árbol principal cada segundo mientras corre el temporizador.** El reloj actualiza estado de `Inicio`, por lo que `memo` en el reloj no aísla el tablero.
+6. **El saneamiento del HTML no se aplica al cuerpo leído desde las claves nuevas.** Ese HTML llega a `innerHTML`; la importación sí lo sanea, pero la carga normal de una clave local no.
+
+La aplicación está enfocada en Linux/escritorio y web. El editor de notas depende de DOM, `contentEditable`, elementos HTML y CSS de KaTeX; no tiene una implementación nativa equivalente. El repositorio sigue escrito en JavaScript: no hay fuentes TypeScript aunque una solicitud anterior pedía migrarlas.
+
+## Arquitectura y flujo actual
+
+### Pila
+
+- Expo SDK 53, React 19, React Native 0.79 y React Native Web.
+- Electron para empaquetar la aplicación web como programa Linux.
+- KaTeX para previsualizar e insertar fórmulas LaTeX.
+- Sin backend propio. Los datos se guardan localmente y la versión de escritorio puede sincronizar un respaldo por la API oficial de GitHub.
+
+### Archivos principales
+
+| Archivo | Función actual | Observación |
+|---|---|---|
+| `App.js` | Entrada de Expo | Reexporta la pantalla principal. |
+| `src/pantallas/Inicio.js` | Estado, persistencia, cálculos, navegación, vistas y modales | 1.741 líneas tras extraer cálculos, GitHub, temporizador y ventanas modales; coordina estado, persistencia y vistas, y todavía requiere más extracción. |
+| `src/datos/almacenamiento.js` | IndexedDB, fallback de AsyncStorage, migración, versiones, respaldo e importación | Conserva varias claves y absorbe errores de lectura como valores vacíos. |
+| `src/datos/seguridad.js` | Sanea HTML de apuntes importados o migrados | No se usa cuando se lee el cuerpo de una nota ya separado. |
+| `src/datos/constantes.js` | Paletas, estado inicial, IDs, formatos y fechas | Maneja fechas locales; algunos cálculos de día usan diferencia de milisegundos. |
+| `src/datos/estadisticas.js` | Tiempo transcurrido, semana lunes-domingo, registros y racha | Cálculos pequeños y directos. |
+| `src/datos/estilos.js` | Estilos base compartidos | Reduce parte de la repetición de estilos. |
+| `src/componentes/EditorNotas.js` | Editor enriquecido y comandos del documento | 943 líneas; mantiene el flujo de edición y coordina las herramientas. |
+| `src/componentes/ModalesInicio.js` | Formularios de entidad, detalle de bloque, nueva nota y confirmaciones | Extraídos de la pantalla; reciben estado y acciones por props. |
+| `src/componentes/DialogoFormula.js` | Entrada LaTeX y vista previa | Separado del editor; entrega el resultado para insertar/editar. |
+| `src/componentes/DialogosEditorNotas.js` | Diálogos de tabla, enlace y exportación | Componentes independientes con acciones explícitas. |
+| `src/datos/formulas.js` | Render LaTeX/KaTeX y CSS para exportar | Utilidades compartidas entre edición y exportación. |
+| `src/datos/exportacionNotas.js` | Nombre de archivo, descarga y conversión HTML a Markdown | Aísla las tareas de exportación. |
+| `src/ganchos/useTemporizador.js` | Estado, tiempo visible, pausa, inicio y reanudación | Aísla el estado del reloj; el tablero aún se vuelve a renderizar en cada tick. |
+| `src/ganchos/useSincronizacionGithub.js` | Estado, conexión, subida y sincronización automática | Encapsula el puente de escritorio y la copia remota. |
+| `src/ganchos/useResumenEstudio.js` | Datos derivados para estadísticas y próximos elementos | Centraliza rangos, tiempos y resumen por asignatura. |
+| `src/componentes/PantallaApuntes.js` | Lista/árbol de carpetas, selección y editor de una asignatura | Extraída de la pantalla principal; la lógica de datos sigue en `Inicio.js`. |
+| `src/componentes/PanelConfiguracion.js` | Temas, respaldo local y sincronización GitHub | Extrae la interfaz y subdivide el bloque de configuración. |
+| `src/datos/normalizacion.js` | Normaliza el estado y crea los datos de mapa anual/formato de tiempo | Separa funciones puras del archivo de pantalla. |
+| `src/componentes/BloquesArrastrables.js` | Arrastre y redimensionamiento del timeline y la semana | Usa eventos de mouse en web y `PanResponder` en nativo. |
+| `src/componentes/Editores.js` | Formularios para proyectos, bloques, eventos y tareas | La validación más importante ocurre al guardar en `Inicio`. |
+| `src/componentes/Temporizador.js` | Panel de cronómetro y cuenta atrás | `RelojEnVivo` llama al estado del padre cada segundo. |
+| `src/componentes/Calendario.js` | Selector mensual de día | Permite seleccionar el día que sincroniza el timeline. |
+| `src/componentes/Semestres.js` | Navegación de semestres y lista de asignaturas | Vista reutilizable, con edición de nombres y borrado confirmado desde el padre. |
+| `electron/main.js` | Ventana, protocolo local, watcher, IPC y sincronización de GitHub | El token usa `safeStorage`; la API queda fijada al repositorio privado y al archivo de respaldo. |
+| `electron/preload.js` | Puente limitado para diálogos, archivos, PDF, KaTeX y GitHub | Está conectado y expone funciones concretas; el token no vuelve al renderer después de guardarse. |
+| `scripts/revisar-sintaxis.cjs` | Revisión sintáctica parcial | No es ESLint: Node analiza solo fuentes CommonJS de Electron y `.cjs`; Expo valida el bundle restante. |
+| `.github/workflows/validar.yml` | CI en push y pull request | Ejecuta `npm ci` y `npm run check`; no ejecuta pruebas de lógica o interfaz. |
+
+### Modelo funcional
+
+- Los **proyectos** contienen bloques del timeline anual. Cada bloque puede durar varios días y tener subtareas.
+- Los **eventos semanales** son otro modelo, con fecha y horas de inicio/fin; no se guardan como bloques anuales.
+- Las **tareas** son una lista independiente y pueden tener fecha, duración y asignatura.
+- Los **registros** de sesiones son la base de las estadísticas. El cronómetro actual se guarda aparte y sus segundos se calculan desde el inicio del tramo, no sumando ticks del reloj.
+- Las **asignaturas** viven dentro de semestres. Cada asignatura tiene notas y carpetas; sus cuerpos se guardan en claves separadas del objeto principal.
+- Los **temas** cambian los colores compartidos de paneles, tarjetas, inputs y barras de desplazamiento web.
+
+## Estado comprobado de las áreas solicitadas
+
+| Área | Estado observado |
+|---|---|
+| Proyecto web | `npm run check` termina y `expo export --platform web` genera `dist`. |
+| Proyecto Linux | `desktop:linux`, `pack:linux` y `build:linux` están declarados; no se ejecutó el empaquetado en esta revisión. |
+| Guardado principal | IndexedDB es el almacén preferido; AsyncStorage funciona como fallback. El guardado del estado general tiene cola y muestra error si ambos mecanismos fallan. |
+| Notas | El contenido se separó del estado general y se escribe por nota tras una pausa de 350 ms. La importación y exportación de respaldos incluyen los cuerpos. |
+| GitHub | La sincronización automática, manual, restauración y protección básica de conflictos están implementadas para Electron Linux. El usuario debe crear y guardar un token fine-grained antes de usarla; no se hizo una escritura remota en esta revisión. |
+| Recuperación | Hay copias automáticas, pero las dos rutas de recuperación pierden el cuerpo visible de las notas al no hidratarlo. |
+| Estadísticas | Año, mes, semana y día se calculan desde registros; el reloj activo se añade a los rangos que correspondan. La vista semanal y la gráfica semanal parten de lunes. |
+| Fechas | Los formularios comprueban fecha y hora antes de guardar. Datos antiguos/importados no reciben la misma validación completa. |
+| Temporizador | Tiene cronómetro, cuenta atrás, pausa, reanudación, stop y persistencia aparte. La finalización muestra aviso; la notificación del sistema depende de permisos del navegador. |
+| Electron | El preload y los IPC están conectados; el protocolo local comprueba rutas fuera de `dist`. No se probó el ejecutable empaquetado. |
+| Móvil nativo | No hay exportación o compilación nativa validada en este diagnóstico; el editor enriquecido usa DOM y no tiene fallback nativo seguro. |
+| TypeScript | No hay archivos `.ts`/`.tsx` en la aplicación. |
+
+### Alcance y límites actuales de GitHub
+
+- Se sincroniza un respaldo completo a `study-on-data/respaldo.json` en la rama predeterminada de `DammerungEthan/study_on`. La app crea commits con el API de Contents; no publica ni modifica los archivos fuente de la app.
+- La sincronización automática espera cinco segundos desde el último cambio local y se puede desactivar. También hay subida manual y restauración remota con confirmación.
+- Si el SHA remoto cambió desde la última copia conocida por este equipo, se pausa la subida automática y se pide restaurar o confirmar el reemplazo. No combina cambios campo por campo entre dos equipos.
+- El token fine-grained se restringe al repo y requiere `Contents: Read and write`. En Linux la integración rechaza guardarlo si Electron selecciona el backend `basic_text`; hace falta GNOME Keyring, KWallet o Secret Service.
+- El JSON remoto **no está cifrado**. El repositorio es privado, pero los commits anteriores conservan notas borradas y versiones previas en el historial Git. El API de esta integración limita cada respaldo a 50 MB.
+- La configuración y el token viven en el perfil local de Electron. La versión web del navegador no puede usar el puente de sincronización.
+
+## Mantenibilidad y depuración (revisión del 22 de noviembre)
+
+Se revisaron los módulos de `src/`, `electron/`, `scripts/`, la entrada `App.js` y la configuración del proyecto. Un análisis de referencias AST no encontró imports ni declaraciones locales sin uso en los componentes y pantallas examinados. Se retiraron imports muertos de `Inicio.js`, `Editores.js` y `BloquesArrastrables.js`; se eliminó el estado de búsqueda sin control de interfaz y su filtro inerte, además de estado y helpers sin referencias. El panel de proyectos desconectado se retiró; su acción de borrar se colocó en las etiquetas de proyecto del timeline para conservarla. También se quitó el respaldo obsoleto `EditorNotas.js.bak`.
+
+La lógica de normalización está en `src/datos/normalizacion.js` y los estilos del scroll en `src/datos/estilosWeb.js`. La vista de apuntes y los paneles de configuración/resumen se separaron. En esta iteración, se movieron el ciclo del temporizador y la sincronización con GitHub a hooks; los cálculos de resumen y estadísticas a `useResumenEstudio`; y las ventanas de fórmula, tabla, enlace y exportación fuera de `EditorNotas.js`. Las funciones LaTeX y de exportación ahora tienen módulos de datos propios. `Inicio.js` quedó en 1.741 líneas y `EditorNotas.js` en 943; los modales de inicio están en un archivo de 358 líneas. Ambos siguen siendo archivos grandes: Inicio aún posee estado de navegación, persistencia local, edición de entidades y construcción de varias vistas; el editor conserva selección DOM, imágenes, tablas, comandos y eventos de fórmula. El estado del temporizador ahora está encapsulado, pero sus ticks todavía llegan a Inicio y causan renders del tablero. No se eliminó `release/`, porque contiene la distribución Linux; tampoco `re` y `sys`, que son imágenes PostScript versionadas, no código fuente.
+
+La revisión del arranque negro encontró dos valores (`bloqueActivo` y `segundosPorFecha`) usados por `Inicio.js` pero omitidos en el retorno del hook `useResumenEstudio`; además, el diálogo LaTeX conservaba un callback a `setFormula` en vez de la propiedad `onChange`. Ya están corregidos. `npm run check` compila la aplicación, aunque en este entorno Electron no pudo arrancar: el sistema contenedor denegó la inicialización de su sandbox antes de abrir la ventana.
+
+Las nuevas unidades tienen límites claros y props/acciones explícitas. Las extracciones del editor conservaron las rutinas de selección y scroll en el editor para no alterar el comportamiento de inserción. La compilación valida el bundle, pero no sustituye pruebas manuales de fórmulas, exportación, sincronización o temporizadores. El siguiente corte de `Inicio.js` recomendado es mover mutaciones de entidades y composición de timeline/semana a hooks/componentes de dominio.
+
+## Hallazgos priorizados
+
+### 1. Recuperar una versión no hidrata las notas — alto
+
+**Dónde:** `src/pantallas/Inicio.js`, carga de fallback y botón “Intentar recuperar versión”; `src/datos/almacenamiento.js`, `incluirContenidosNotas`.
+
+Las versiones automáticas se crean con `incluirContenidosNotas`, así que sí contienen el texto e imágenes del HTML en sus objetos de nota. Sin embargo, `normalizarDatos` elimina deliberadamente la propiedad `contenido` porque ahora vive en claves separadas. Las dos rutas que recuperan una versión llaman a `setDatos(normalizarDatos(...))`, pero no extraen los cuerpos ni llaman a `setContenidosNotas`/`guardarContenidoNota`.
+
+**Efecto:** después de recuperar, la lista de notas puede aparecer mientras el editor queda vacío. El siguiente respaldo también puede reemplazar la copia buena con ese estado sin cuerpos.
+
+**Corrección recomendada:** unificar la restauración en una función que reciba datos, extraiga y sanee cada cuerpo, guarde cada uno bajo su clave de nota, actualice `contenidosNotas` y solo entonces habilite la persistencia general.
+
+### 2. El editor todavía procesa el HTML completo por pulsación y conserva imágenes base64 — alto
+
+**Dónde:** `src/componentes/EditorNotas.js`, `contenidoHtml()` e `onInput`; `src/pantallas/Inicio.js`, `actualizarContenidoNota`; `src/datos/almacenamiento.js`, `guardarVersion`.
+
+Separar los cuerpos del JSON general fue una mejora concreta: una pulsación ya no cambia `datos` ni hace que el guardado general serialice todos los proyectos y notas. Aun así, cada `onInput` clona el editor y lee su `innerHTML`; el padre programa una escritura tras 350 ms sin cambios. Una nota grande sigue teniendo un costo proporcional al HTML de esa nota. Las imágenes se comprimen como JPEG, se convierten a Data URL base64 y permanecen embebidas dentro de ese HTML. Las versiones automáticas guardan una copia completa del contenido y se conservan hasta ocho.
+
+**Efecto:** notas con muchas imágenes pueden generar pausas, duplicar varios megabytes en versiones y agotar la cuota disponible de IndexedDB. Los fallos de escritura de nota se muestran, pero los detalles del error de almacenamiento se reducen a un mensaje genérico.
+
+**Corrección recomendada:** persistir imágenes como `Blob` en un almacén de medios con referencias estables en el HTML; excluir binarios de snapshots frecuentes o aplicar una política de retención/compresión. Reducir la frecuencia de extracción del DOM y guardar al perder foco además del debounce.
+
+### 3. Una lectura fallida puede confundirse con un almacenamiento vacío — alto
+
+**Dónde:** `src/datos/almacenamiento.js`, `leerDeBase` y `leerClave`, y `cargarDatos`.
+
+`leerDeBase` atrapa cualquier error de IndexedDB y devuelve `null`; `leerClave` también convierte fallas de AsyncStorage en `null`. `cargarDatos` recibe esos mismos valores cuando realmente no existe información. Si no queda ningún candidato legible, el arranque trata el caso como instalación nueva y activa el guardado.
+
+La protección `cargaSegura` sí impide sobrescribir cuando se detecta al menos un candidato corrupto. El hueco es el fallo de lectura que impide detectar si el candidato existe.
+
+**Corrección recomendada:** devolver estados distinguibles (`encontrado`, `vacío`, `error`) junto con el error original. Si falla la lectura en todos los almacenes, mantener la persistencia pausada y ofrecer recuperar/exportar antes de inicializar en vacío.
+
+### 4. No se sanea el cuerpo al cargar una nota separada — alto de seguridad
+
+**Dónde:** `src/pantallas/Inicio.js`, lectura de `leerContenidoNota`; `src/componentes/EditorNotas.js`, asignación a `innerHTML`.
+
+Las notas migradas desde el formato antiguo y las importadas desde respaldo pasan por `sanitizarHtmlNotas`. En cambio, cuando se lee una clave de nota que ya existía, el contenido se manda directamente al editor. El editor lo interpreta como HTML activo mediante `innerHTML`.
+
+**Efecto:** datos locales manipulados o una clave malformada pueden insertar HTML no permitido en el renderer. La app no sincroniza datos remotos, lo que reduce la exposición, pero no elimina el riesgo ante archivos locales editados o futuras funciones de importación.
+
+**Corrección recomendada:** sanear en el límite de carga, antes de `setContenidosNotas`, y validar enlaces/atributos al guardar. Mantener sanitización al importar.
+
+### 5. El temporizador provoca renders de toda la pantalla — medio/alto
+
+**Dónde:** `src/componentes/Temporizador.js`, `RelojEnVivo`; `src/pantallas/Inicio.js`, `actualizarReloj` y el uso del reloj.
+
+`RelojEnVivo` actualiza el estado del componente padre cada segundo mediante `onTick`. `Inicio` conserva ese estado, así que vuelve a ejecutar la pantalla completa. Aunque el reloj usa `memo`, el padre construye nuevos nodos JSX para sus hijos, por lo que el memo no evita el trabajo del tablero.
+
+**Efecto:** con muchos proyectos, eventos, registros o notas en el estado, el temporizador puede volver menos fluida la interfaz.
+
+**Corrección recomendada:** mantener el tick dentro del panel del temporizador y pasar a `Inicio` solo los hitos que cambian datos (pausar, parar o finalizar cuenta atrás). Memorizar los cálculos derivados grandes, especialmente tiempo por asignatura y listas.
+
+### 6. El índice de días usa duración de milisegundos local — medio
+
+**Dónde:** `src/pantallas/Inicio.js`, el scroll inicial y `diaDelAnio`.
+
+Ambos cálculos dividen la diferencia entre medianoches locales por `86.400.000`. En zonas con horario de verano, un día civil puede tener 23 o 25 horas y algunos días se desplazan una columna. La zona del usuario actual (`America/Bogota`) normalmente no usa DST, pero el programa puede ejecutarse en otras zonas.
+
+**Corrección recomendada:** convertir año, mes y día a medianoche UTC o calcular el índice iterando fechas de calendario, y usar una única función para scroll y posicionamiento de bloques.
+
+### 7. Eliminar proyecto deja datos referenciados — medio
+
+**Dónde:** `src/pantallas/Inicio.js`, `eliminarProyecto`.
+
+La acción quita el proyecto y sus bloques, pero no limpia ni desvincula registros cuyo `proyectoId` apunta al proyecto eliminado. El tiempo sigue sumando en estadísticas generales, pero deja de poder atribuirse al proyecto. La sesión activa tampoco se invalida si apunta a ese proyecto.
+
+**Corrección recomendada:** decidir si los registros se conservan desvinculados o se eliminan con confirmación; limpiar la sesión activa y referencias de subtareas/bloques antes de borrar.
+
+### 8. Las claves de nota pueden quedar huérfanas — medio/bajo
+
+**Dónde:** `src/pantallas/Inicio.js`, borrado de asignatura; `src/datos/almacenamiento.js`, claves `:nota:`.
+
+Al borrar una nota activa se elimina su clave, pero al borrar una asignatura se retiran sus notas del estado sin borrar sus cuerpos separados. El proyecto conserva esos cuerpos en IndexedDB indefinidamente. La retención de versiones también mantiene cuerpos antiguos deliberadamente.
+
+**Corrección recomendada:** centralizar el borrado de asignatura/nota para quitar claves de contenido y medios cuando ya no los necesiten respaldos; documentar o implementar una recolección de huérfanos que respete las versiones retenidas.
+
+### 9. El HTML se edita con APIs heredadas y el editor es web-only — medio
+
+**Dónde:** `src/componentes/EditorNotas.js`.
+
+El editor usa `document`, `window`, `contentEditable`, `<div>`, `<input>`, CSS importado y `document.execCommand`. `execCommand` sigue funcionando en Chromium, pero es una API obsoleta y su comportamiento depende del navegador. No hay fallback `TextInput` cuando `Platform.OS !== 'web'`.
+
+**Efecto:** el editor no debe considerarse compatible con Android/iOS; la compilación web correcta no demuestra que la app pueda compilar o abrir notas en móvil.
+
+**Corrección recomendada:** alinear el alcance del producto con escritorio/web o separar editor web y nativo. Para evolucionar el formato enriquecido, adoptar un editor con modelo de documento en vez de ampliar dependencias a `execCommand`.
+
+### 10. El puente IPC permite rutas dadas por el renderer — medio de seguridad
+
+**Dónde:** `electron/main.js`, handlers `save-file` y `export-pdf`; `electron/preload.js`.
+
+El proceso principal valida rutas del protocolo `study-on://` y usa `contextIsolation`, `sandbox` y `nodeIntegration: false`, lo cual es una buena base. Sin embargo, `save-file` recibe `filePath` directamente desde el renderer y llama a `writeFile`; no comprueba que esa ruta haya sido aprobada por un diálogo. El preload expone esa operación a la página. Tampoco se observa una política CSP servida con el HTML.
+
+**Efecto:** una inyección en el renderer podría intentar escribir en otras rutas accesibles al usuario.
+
+**Corrección recomendada:** hacer que el handler del proceso principal abra el diálogo y escriba allí mismo, o emitir un token de un solo uso ligado a la ruta aprobada. Añadir CSP restrictiva y validar el origen del `webContents` emisor.
+
+### 11. Fechas antiguas o importadas todavía pueden ser inválidas — bajo/medio
+
+**Dónde:** `src/pantallas/Inicio.js`, `normalizarDatos` y `guardarBloque`/`guardarEventoSemanal`; `src/datos/constantes.js`, `parseFecha`.
+
+Los formularios actuales validan fecha, hora y orden de inicio/fin antes de guardar. La normalización de datos existentes/importados valida principalmente la estructura de arrays; no descarta ni repara fechas inválidas en bloques, tareas, eventos o registros. `parseFecha` convierte cadenas arbitrarias en `Date` y puede producir fechas inválidas que no se dibujan correctamente.
+
+**Corrección recomendada:** normalizar/validar fechas al importar y al cargar; mostrar un aviso por elementos inválidos y preservar el registro original para poder repararlo.
+
+### 12. Cobertura de calidad insuficiente para cambios de lógica — medio
+
+**Dónde:** `package.json`, `scripts/revisar-sintaxis.cjs`, `.github/workflows/validar.yml`.
+
+Hay CI y `npm run check`, pero el script llamado `lint` no ejecuta ESLint. Para los módulos JSX solo cuenta archivos; la validación real de sintaxis y resolución de imports la aporta `expo export`. No hay tests, comprobación de tipos, cobertura de importación/restauración ni comprobaciones de interacciones del editor. No existen fuentes TypeScript.
+
+**Corrección recomendada:** añadir lint real y pruebas unitarias para almacenamiento/fechas/estadísticas, más tests de integración para abrir, editar, exportar y recuperar notas. Si TypeScript sigue siendo objetivo, migrar por módulos empezando por utilidades de datos y contratos persistidos.
+
+## Mejoras ya reflejadas en el código actual
+
+- La fecha inicial ahora es el día actual.
+- `cargaSegura` pausa la persistencia si se detectan candidatos corruptos y no se logra recuperación.
+- Los datos principales se guardan en IndexedDB con fallback a AsyncStorage; el código verifica el resultado del guardado y presenta estado visible.
+- El contenido de notas se guarda fuera del estado general; su escritura se retrasa 350 ms después del último cambio.
+- Las versiones automáticas y exportaciones globales reconstituyen los cuerpos de nota.
+- Las exportaciones individuales admiten Markdown, PDF y texto; el PDF de escritorio usa `printToPDF` por IPC.
+- Los formularios de bloque, tarea y evento comprueban fechas y las horas del evento semanal.
+- Hay confirmación de borrados, edición/eliminación de sesiones y persistencia del temporizador.
+- La vista semanal muestra 24 horas y comienza en lunes; la gráfica semanal también presenta lunes a domingo.
+- La navegación de mes construye el primer día del mes destino para evitar saltos por el día 31.
+- El tema y los estilos base están separados; se añadieron scripts de validación web y workflow CI.
+
+## Plan recomendado
+
+### Prioridad inmediata
+
+1. Reparar la restauración de notas desde versiones y probar recuperación automática y manual.
+2. Sanear los cuerpos separados antes de inyectarlos en el editor.
+3. Hacer que las lecturas del almacenamiento distingan error de ausencia de datos.
+4. Mover ticks del reloj al panel y aislar renders del tablero.
+
+### Siguiente iteración
+
+5. Guardar imágenes como Blob y migrar las Data URL existentes de forma recuperable.
+6. Evitar referencias huérfanas al borrar proyectos, asignaturas y notas.
+7. Unificar cálculo de día del año en calendario civil/UTC.
+8. Endurecer IPC de guardado y añadir CSP.
+
+### Mantenibilidad
+
+9. Extraer persistencia local, navegación y operaciones de entidades de `Inicio.js`; reducir y tipar el contrato de props de apuntes.
+10. Aislar los ticks del temporizador para que no rendericen el tablero entero; añadir pruebas de dominio e integración y lint real.
+11. Verificar aparte una ejecución Linux empaquetada y la compatibilidad nativa, sin inferirla de la exportación web.
+
+## Verificación ejecutada
+
+- `npm run check`: correcto; ejecutó el script `lint` actual y exportó la app web con Expo a `dist`.
+- `git diff --check`: correcto tras retirar espacios al final de línea.
+- No se ejecutaron tests automatizados porque el proyecto no define una suite de pruebas.
+- No se probaron manualmente las interacciones de arrastre, fórmulas, exportación, restauración ni el binario Linux.
+
+**Conclusión:** el bundle web compila y las nuevas fronteras de apuntes, configuración y normalización reducen responsabilidades en `Inicio.js`. La limpieza borró solo código sin referencias y un backup de fuente, preservando las funciones de usuario. La pantalla principal y el editor siguen siendo largos; además, los riesgos de recuperación y saneamiento detallados arriba permanecen. Esta revisión es estática y no sustituye una prueba manual de las interacciones.

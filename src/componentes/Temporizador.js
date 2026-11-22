@@ -1,8 +1,19 @@
 // Panel principal del cronómetro y selector del temporizador.
-import React, { useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Pause, Play, RotateCcw, Timer } from 'lucide-react-native';
 import { formatearSegundos } from '../datos/constantes';
+
+export const RelojEnVivo = memo(function RelojEnVivo({ temporizador, onTick, children }) {
+  const [ahora, setAhora] = useState(Date.now);
+  useEffect(() => {
+    if (!temporizador?.running) return undefined;
+    const intervalo = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(intervalo);
+  }, [temporizador?.running]);
+  useEffect(() => { onTick?.(ahora); }, [ahora, onTick]);
+  return children;
+});
 
 export function PanelTemporizador({
   T,

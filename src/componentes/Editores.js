@@ -1,7 +1,7 @@
 // Formularios para proyectos, eventos, tareas y bloques.
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Check, GripVertical, Play, Plus, Timer, Trash2, X } from 'lucide-react-native';
+import { GripVertical, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { COLORES_PROYECTO } from '../datos/constantes';
 import { CasillaVerificacion, estiloEtiqueta, Etiqueta } from './ElementosBase';
 

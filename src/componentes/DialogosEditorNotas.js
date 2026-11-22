@@ -1,0 +1,230 @@
+import React from 'react';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+export function DialogoTabla(props) {
+  const {
+    visible,
+    T,
+    compacto,
+    filas,
+    alCambiarFilas,
+    columnas,
+    alCambiarColumnas,
+    alInsertar,
+    alCerrar
+  } = props;
+  if (!visible) return null;
+  return <Modal transparent animationType="fade" visible={visible} onRequestClose={() => alCerrar()}><Pressable onPress={() => alCerrar()} style={{
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#0009',
+      padding: 18
+    }}><Pressable onPress={evento => evento.stopPropagation()} style={{
+        width: compacto ? '100%' : 370,
+        maxWidth: 370,
+        padding: 18,
+        borderRadius: 16,
+        backgroundColor: T.panel,
+        borderWidth: 1,
+        borderColor: T.line,
+        gap: 13
+      }}><View><Text style={{
+            color: T.text,
+            fontSize: 16,
+            fontWeight: '800'
+          }}>Insertar tabla</Text><Text style={{
+            color: T.muted,
+            fontSize: 10,
+            marginTop: 3
+          }}>Elige la cantidad de filas y columnas.</Text></View><View style={{
+          flexDirection: 'row',
+          gap: 10
+        }}><View style={{
+            flex: 1,
+            gap: 5
+          }}><Text style={{
+              color: T.text,
+              fontSize: 10,
+              fontWeight: '700'
+            }}>Filas</Text><TextInput value={filas} onChangeText={alCambiarFilas} keyboardType="number-pad" selectTextOnFocus accessibilityLabel="Cantidad de filas" style={{
+              color: T.text,
+              backgroundColor: T.panel2,
+              borderWidth: 1,
+              borderColor: T.line,
+              borderRadius: 8,
+              paddingHorizontal: 10,
+              paddingVertical: 9,
+              fontSize: 12
+            }} /></View><View style={{
+            flex: 1,
+            gap: 5
+          }}><Text style={{
+              color: T.text,
+              fontSize: 10,
+              fontWeight: '700'
+            }}>Columnas</Text><TextInput value={columnas} onChangeText={alCambiarColumnas} keyboardType="number-pad" selectTextOnFocus accessibilityLabel="Cantidad de columnas" style={{
+              color: T.text,
+              backgroundColor: T.panel2,
+              borderWidth: 1,
+              borderColor: T.line,
+              borderRadius: 8,
+              paddingHorizontal: 10,
+              paddingVertical: 9,
+              fontSize: 12
+            }} /></View></View><Text style={{
+          color: T.muted,
+          fontSize: 10,
+          textAlign: 'center'
+        }}>{Math.max(1, Number.parseInt(filas, 10) || 1)} filas × {Math.max(1, Number.parseInt(columnas, 10) || 1)} columnas</Text><View style={{
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+          gap: 8
+        }}><Pressable onPress={() => alCerrar()} style={{
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 8,
+            backgroundColor: T.panel2
+          }}><Text style={{
+              color: T.muted,
+              fontSize: 10,
+              fontWeight: '700'
+            }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
+            paddingHorizontal: 13,
+            paddingVertical: 9,
+            borderRadius: 8,
+            backgroundColor: T.accent
+          }}><Text style={{
+              color: 'white',
+              fontSize: 10,
+              fontWeight: '800'
+            }}>Insertar tabla</Text></Pressable></View></Pressable></Pressable></Modal>;
+}
+export function DialogoEnlace(props) {
+  const {
+    visible,
+    T,
+    url,
+    alCambiarUrl,
+    texto,
+    alCambiarTexto,
+    alInsertar,
+    alCerrar
+  } = props;
+  if (!visible) return null;
+  return <Modal transparent animationType="fade" visible={visible} onRequestClose={() => alCerrar()}><Pressable onPress={() => alCerrar()} style={{
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#0009',
+      padding: 18
+    }}><Pressable onPress={evento => evento.stopPropagation()} style={{
+        width: 380,
+        maxWidth: '100%',
+        padding: 18,
+        borderRadius: 16,
+        backgroundColor: T.panel,
+        borderWidth: 1,
+        borderColor: T.line,
+        gap: 12
+      }}><Text style={{
+          color: T.text,
+          fontSize: 16,
+          fontWeight: '800'
+        }}>Insertar enlace</Text><TextInput value={url} onChangeText={alCambiarUrl} placeholder="https://ejemplo.com" placeholderTextColor={T.muted} autoFocus style={{
+          color: T.text,
+          backgroundColor: T.panel2,
+          borderWidth: 1,
+          borderColor: T.line,
+          borderRadius: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 9,
+          fontSize: 12
+        }} /><TextInput value={texto} onChangeText={alCambiarTexto} placeholder="Texto del enlace (opcional)" placeholderTextColor={T.muted} style={{
+          color: T.text,
+          backgroundColor: T.panel2,
+          borderWidth: 1,
+          borderColor: T.line,
+          borderRadius: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 9,
+          fontSize: 12
+        }} /><View style={{
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+          gap: 8
+        }}><Pressable onPress={() => alCerrar()} style={{
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 8,
+            backgroundColor: T.panel2
+          }}><Text style={{
+              color: T.muted,
+              fontSize: 10
+            }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
+            paddingHorizontal: 13,
+            paddingVertical: 9,
+            borderRadius: 8,
+            backgroundColor: T.accent
+          }}><Text style={{
+              color: 'white',
+              fontSize: 10,
+              fontWeight: '800'
+            }}>Insertar</Text></Pressable></View></Pressable></Pressable></Modal>;
+}
+export function DialogoExportar(props) {
+  const {
+    visible,
+    T,
+    alExportar,
+    alCerrar
+  } = props;
+  if (!visible) return null;
+  return <Modal transparent animationType="fade" visible={visible} onRequestClose={() => alCerrar()}><Pressable onPress={() => alCerrar()} style={{
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#0009',
+      padding: 18
+    }}><Pressable onPress={evento => evento.stopPropagation()} style={{
+        width: 320,
+        maxWidth: '100%',
+        padding: 18,
+        borderRadius: 16,
+        backgroundColor: T.panel,
+        borderWidth: 1,
+        borderColor: T.line,
+        gap: 9
+      }}><Text style={{
+          color: T.text,
+          fontSize: 16,
+          fontWeight: '800'
+        }}>Exportar nota</Text><Text style={{
+          color: T.muted,
+          fontSize: 10,
+          marginBottom: 3
+        }}>Elige el formato y luego la ruta donde guardar.</Text>{[['Markdown (.md)', 'md'], ['Documento PDF', 'pdf'], ['Texto plano (.txt)', 'txt']].map(([etiqueta, formato]) => <Pressable key={formato} onPress={() => alExportar(formato)} style={({
+          hovered,
+          pressed
+        }) => ({
+          paddingHorizontal: 12,
+          paddingVertical: 11,
+          borderRadius: 9,
+          borderWidth: 1,
+          borderColor: hovered || pressed ? T.accent : T.line,
+          backgroundColor: hovered || pressed ? T.accent + '22' : T.panel2
+        })}><Text style={{
+            color: T.text,
+            fontSize: 12,
+            fontWeight: '700'
+          }}>{etiqueta}</Text></Pressable>)}<Pressable onPress={() => alCerrar()} style={{
+          alignSelf: 'flex-end',
+          marginTop: 3,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          borderRadius: 8,
+          backgroundColor: T.panel2
+        }}><Text style={{
+            color: T.muted,
+            fontSize: 10
+          }}>Cancelar</Text></Pressable></Pressable></Pressable></Modal>;
+}

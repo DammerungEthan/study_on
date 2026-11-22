@@ -3,181 +3,78 @@ export const CLAVE_ALMACENAMIENTO = 'study-on-local-v2';
 
 export const PALETAS = {
   'Violeta nocturno': {
-    bg: '#0B1020',
-    panel: '#11182A',
-    panel2: '#171F34',
-    line: '#252E43',
-    text: '#F4F6FC',
-    muted: '#8D98B2',
-    accent: '#A78BFA',
-    accent2: '#70E1C1',
-    orange: '#FFB86B',
-    pink: '#F28AB2',
-    danger: '#FF7185',
-    input: '#0D1424'
+    bg: '#10121B', panel: '#171A26', panel2: '#202433', line: '#30364A',
+    text: '#F4F5FA', muted: '#A9B0C0', accent: '#765CC0', accent2: '#42A68D',
+    orange: '#C7833A', pink: '#B96083', danger: '#D85B69', input: '#141722'
   },
   'Lavanda': {
-    bg: '#F5F1FA',
-    panel: '#FFFFFF',
-    panel2: '#EEE8F6',
-    line: '#E4DDED',
-    text: '#30283C',
-    muted: '#8B8098',
-    accent: '#8C64D8',
-    accent2: '#4BB99A',
-    orange: '#E69B54',
-    pink: '#D77CA6',
-    danger: '#D85F78',
-    input: '#F8F5FB'
+    bg: '#F3F1F7', panel: '#FFFFFF', panel2: '#EAE7F0', line: '#D9D5E2',
+    text: '#292735', muted: '#625E70', accent: '#684BA9', accent2: '#287963',
+    orange: '#965B20', pink: '#9F496D', danger: '#B43E52', input: '#FAF9FC'
   },
   'Océano profundo': {
-    bg: '#071923',
-    panel: '#0D2530',
-    panel2: '#12313E',
-    line: '#1E3D49',
-    text: '#E9F8FA',
-    muted: '#82A5AE',
-    accent: '#58C7D8',
-    accent2: '#79DBB0',
-    orange: '#F2B56E',
-    pink: '#D79ACF',
-    danger: '#F17D85',
-    input: '#091E28'
+    bg: '#101A21', panel: '#172630', panel2: '#20343F', line: '#344A55',
+    text: '#EDF4F6', muted: '#A5B5BC', accent: '#267D8D', accent2: '#429478',
+    orange: '#B77A37', pink: '#AA6689', danger: '#D45E68', input: '#131F27'
   },
   'Bosque': {
-    bg: '#101A17',
-    panel: '#192722',
-    panel2: '#22362E',
-    line: '#30463C',
-    text: '#EFF8F0',
-    muted: '#9AAFA1',
-    accent: '#8CCF9B',
-    accent2: '#C1D980',
-    orange: '#E6B878',
-    pink: '#DE9FB2',
-    danger: '#F08080',
-    input: '#131F1A'
+    bg: '#141B18', panel: '#1C2621', panel2: '#27342D', line: '#3A4940',
+    text: '#F0F4F0', muted: '#AAB7AD', accent: '#477957', accent2: '#7A9B55',
+    orange: '#B47A3D', pink: '#A9687D', danger: '#D65E66', input: '#18211C'
   },
   'Atardecer': {
-    bg: '#21151A',
-    panel: '#2B1C23',
-    panel2: '#39242D',
-    line: '#50313E',
-    text: '#FFF2F0',
-    muted: '#C2A4AA',
-    accent: '#FF8C78',
-    accent2: '#F3BE7A',
-    orange: '#FFD166',
-    pink: '#F07A9B',
-    danger: '#FF647C',
-    input: '#24181E'
+    bg: '#1D1719', panel: '#282022', panel2: '#35292B', line: '#4B3A3C',
+    text: '#F6F1EF', muted: '#B9AAA7', accent: '#A95449', accent2: '#A47A43',
+    orange: '#B8813D', pink: '#B15B77', danger: '#D35A67', input: '#231B1D'
   },
   'Azul hielo': {
-    bg: '#EAF2F8',
-    panel: '#FFFFFF',
-    panel2: '#E2EDF5',
-    line: '#D3E0EA',
-    text: '#1E3344',
-    muted: '#73899A',
-    accent: '#478BD1',
-    accent2: '#35A995',
-    orange: '#D99045',
-    pink: '#C76592',
-    danger: '#CB5368',
-    input: '#F3F8FB'
+    bg: '#EEF2F6', panel: '#FFFFFF', panel2: '#E5EBF1', line: '#D3DCE5',
+    text: '#202B38', muted: '#5B6877', accent: '#315E91', accent2: '#26745F',
+    orange: '#965A20', pink: '#994967', danger: '#B23D50', input: '#F8FAFC'
   },
   'Rosa cuarzo': {
-    bg: '#FAF0F3',
-    panel: '#FFFFFF',
-    panel2: '#F4E5EB',
-    line: '#EBD7E0',
-    text: '#402B35',
-    muted: '#9A7E8B',
-    accent: '#D76E9C',
-    accent2: '#59BCA2',
-    orange: '#DD9A60',
-    pink: '#C76B9D',
-    danger: '#D95468',
-    input: '#FCF6F8'
+    bg: '#F5F0F1', panel: '#FFFEFE', panel2: '#EEE5E7', line: '#DED2D5',
+    text: '#342A2D', muted: '#685B5F', accent: '#9D526C', accent2: '#347A68',
+    orange: '#965E2E', pink: '#A45170', danger: '#B43F52', input: '#FBF8F8'
   },
   'Menta': {
-    bg: '#EDF6F2',
-    panel: '#FFFFFF',
-    panel2: '#E1F0E9',
-    line: '#D0E4D9',
-    text: '#243D34',
-    muted: '#789286',
-    accent: '#3EAA83',
-    accent2: '#70BE9B',
-    orange: '#D9964F',
-    pink: '#CB78A0',
-    danger: '#D85D6A',
-    input: '#F5FAF7'
+    bg: '#EEF3F0', panel: '#FFFFFF', panel2: '#E4ECE7', line: '#D3DED7',
+    text: '#25332B', muted: '#5C6C62', accent: '#287457', accent2: '#4E8064',
+    orange: '#94602B', pink: '#984E6D', danger: '#B13F50', input: '#F8FAF8'
   },
   'Grafito': {
-    bg: '#17191D',
-    panel: '#202329',
-    panel2: '#2B2E35',
-    line: '#3B3F49',
-    text: '#F1F2F4',
-    muted: '#9A9EA8',
-    accent: '#B2B8C7',
-    accent2: '#8FC9B5',
-    orange: '#E5B87A',
-    pink: '#D99CB6',
-    danger: '#EC7180',
-    input: '#1B1D22'
+    bg: '#181A1D', panel: '#202328', panel2: '#292D33', line: '#3A4048',
+    text: '#F2F3F4', muted: '#ADB2B9', accent: '#626E80', accent2: '#4E8878',
+    orange: '#B17B3D', pink: '#A75D79', danger: '#D65B68', input: '#1C1F23'
   },
   'Citrus': {
-    bg: '#F6F5E9',
-    panel: '#FFFFFF',
-    panel2: '#F0EFD9',
-    line: '#E5E2C9',
-    text: '#333820',
-    muted: '#888B6D',
-    accent: '#8AA342',
-    accent2: '#43A98D',
-    orange: '#D99039',
-    pink: '#CE7092',
-    danger: '#D65461',
-    input: '#FAF9F0'
+    bg: '#F3F2E9', panel: '#FFFDF7', panel2: '#EAE9DC', line: '#DAD9C9',
+    text: '#303126', muted: '#626251', accent: '#687538', accent2: '#347563',
+    orange: '#925B22', pink: '#984D6B', danger: '#B13F4D', input: '#FAF9F2'
   },
   'Medianoche azul': {
-    bg: '#0B1224',
-    panel: '#121C34',
-    panel2: '#1A2946',
-    line: '#283956',
-    text: '#EDF2FF',
-    muted: '#8EA0C1',
-    accent: '#6D9EFF',
-    accent2: '#5ED0BC',
-    orange: '#F1B86F',
-    pink: '#C58FE2',
-    danger: '#F27788',
-    input: '#101A30'
+    bg: '#111824', panel: '#182232', panel2: '#222E41', line: '#354257',
+    text: '#F0F3F8', muted: '#ADB8C8', accent: '#426A9F', accent2: '#368875',
+    orange: '#B57B3C', pink: '#A45D80', danger: '#D65D6B', input: '#151E2B'
   },
   'Arcilla': {
-    bg: '#F4EEE8',
-    panel: '#FFFCF8',
-    panel2: '#F0E4D9',
-    line: '#E5D5C6',
-    text: '#3C3029',
-    muted: '#948073',
-    accent: '#B66C4F',
-    accent2: '#559A7C',
-    orange: '#D79652',
-    pink: '#CE7690',
-    danger: '#C84D54',
-    input: '#FAF5F0'
+    bg: '#F2EEE9', panel: '#FFFCF8', panel2: '#EAE2D9', line: '#DCD2C7',
+    text: '#302B26', muted: '#655D54', accent: '#92563C', accent2: '#3D745B',
+    orange: '#90591F', pink: '#984E68', danger: '#AD3D48', input: '#FAF7F3'
   }
 };
 
 export const COLORES_PROYECTO = ['accent', 'accent2', 'orange', 'pink'];
 
 export const diaInicial = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d;
+  return new Date();
+};
+
+export const fechaValida = valor => {
+  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [anio, mes, dia] = valor.split('-').map(Number);
+  const fecha = new Date(anio, mes - 1, dia);
+  return fecha.getFullYear() === anio && fecha.getMonth() === mes - 1 && fecha.getDate() === dia;
 };
 
 export const pad = n => String(n).padStart(2, '0');
@@ -205,8 +102,10 @@ export const inicial = {
   semestreActivoId: null,
   eventosSemana: [],
   tema: 'Violeta nocturno',
+  distribucion: 'clasica',
   pantalla: 'Inicio',
-  arrastrarHabilitado: false
+  arrastrarHabilitado: false,
+  sincronizacionGithub: true
 };
 
 export const colorProyecto = (key, T) => T[key] || T.accent;
