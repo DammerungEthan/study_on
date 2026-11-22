@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -64,6 +64,7 @@ async function abrirVentana() {
     backgroundColor: '#0B1020',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -156,3 +157,26 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => app.quit());
+
+ipcMain.handle('show-save-dialog', async (event, options) => {
+  const { webContents } = event.sender;
+  const ventana = BrowserWindow.fromWebContents(webContents);
+  return dialog.showSaveDialog(ventana || undefined, options);
+});
+
+ipcMain.handle('save-file', async (event, { filePath, content }) => {
+  await fs.promises.writeFile(filePath, content, 'utf8');
+  return { success: true };
+});
+
+ipcMain.handle('export-pdf', async (event, { html, filePath }) => {
+  const { webContents } = event.sender;
+  const pdfBuffer = await webContents.printToPDF({
+    landscape: false,
+    displayHeaderFooter: false,
+    printBackground: true,
+    preferCSSPageSize: true,
+  });
+  await fs.promises.writeFile(filePath, pdfBuffer);
+  return { success: true };
+});

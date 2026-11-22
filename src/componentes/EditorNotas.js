@@ -463,31 +463,82 @@ function ContenidoEditorNotas({ notaId, titulo = 'Apuntes', valor, esHtml, color
     if (tag === 'p' || tag === 'div' || tag === 'table') return `${dentro.trim()}\n\n`;
     return dentro;
   };
-  const exportarNota = formato => {
+
+
+  const exportarNota = async (formato) => {
+    if (!formato) return;
     setMenuExportar(false);
-    const html = contenidoHtml();
-    if (formato === 'txt') {
-      const temporal = document.createElement('div'); temporal.innerHTML = html;
-      descargar(`${titulo}\n\n${temporal.innerText || temporal.textContent || ''}`, 'text/plain', 'txt');
-    } else if (formato === 'md') {
-      const temporal = document.createElement('div'); temporal.innerHTML = html;
-      descargar(`# ${titulo}\n\n${htmlAMarkdown(temporal)}`.trim() + '\n', 'text/markdown', 'md');
-    } else {
-      const iframe = document.createElement('iframe');
-      iframe.setAttribute('title', 'Vista para exportar nota en PDF');
-      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
-      document.body.appendChild(iframe);
-      const documento = iframe.contentDocument;
-      documento.open();
-      documento.write(`<!doctype html><html><head><meta charset="utf-8"><title>${titulo.replace(/</g, '&lt;')}</title><style>@page{size:letter;margin:0.7in}body{font:12pt/1.65 Arial,sans-serif;color:#202838}img{max-width:100%;height:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aeb7c4;padding:6px}a{color:#2456a6}</style></head><body><h1>${titulo.replace(/</g, '&lt;')}</h1>${html}</body></html>`);
-      documento.close();
-      setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 1000); }, 250);
+
+    try {
+      const html = contenidoHtml();
+      const temporal = document.createElement('div');
+      temporal.innerHTML = html;
+
+      let contenido, extension;
+
+      if (formato === 'txt') {
+        contenido = `${titulo}\n\n${temporal.innerText || temporal.textContent || ''}`;
+        extension = 'txt';
+      } else if (formato === 'md') {
+        contenido = `# ${titulo}\n\n${htmlAMarkdown(temporal)}`.trim() + '\n';
+        extension = 'md';
+      } else {
+        const tituloSeguro = String(titulo)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        contenido = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${tituloSeguro}</title>
+  <style>
+    @page { size: letter; margin: 0.7in }
+    body { font: 12pt/1.65 Arial, sans-serif; color: #202838 }
+    img { max-width: 100%; height: auto }
+    table { border-collapse: collapse; width: 100% }
+    td, th { border: 1px solid #aeb7c4; padding: 6px }
+    a { color: #2456a6 }
+  </style>
+</head>
+<body>
+  <h1>${tituloSeguro}</h1>
+  ${html}
+</body>
+</html>`;
+        extension = 'pdf';
+      }
+
+      const nombreSugerido = nombreArchivo(extension);
+      const mimeType = formato === 'txt' ? 'text/plain' : formato === 'md' ? 'text/markdown' : 'text/html';
+
+      // En Electron (escritorio Linux) usamos el diálogo de guardar y el IPC.
+      if (typeof window !== 'undefined' && window.electronAPI) {
+        try {
+          const result = await window.electronAPI.showSaveDialog({
+            defaultPath: nombreSugerido,
+            filters: [{ name: formato.toUpperCase(), extensions: [extension] }],
+          });
+          if (result.canceled || !result.filePath) return;
+
+          if (formato === 'pdf') {
+            await window.electronAPI.exportPdf(contenido, result.filePath);
+          } else {
+            await window.electronAPI.saveFile(result.filePath, contenido);
+          }
+          return;
+        } catch (electronError) {
+          console.error('Error en exportación por Electron:', electronError);
+          // Fallback: descarga directa del navegador
+        }
+      }
+
+      // Fallback web: descarga directa del navegador.
+      descargar(contenido, mimeType, extension);
+    } catch (error) {
+      console.error('Error al exportar:', error);
     }
   };
-
-  if (Platform.OS !== 'web') {
-    return <TextInput value={valor || ''} onChangeText={onChange} placeholder="Escribe aquí tus apuntes…" placeholderTextColor={T.muted} multiline textAlignVertical="top" style={{ flex: 1, minHeight: 420, color: T.text, backgroundColor: T.panel2, borderColor: T.line, borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 13, lineHeight: 21 }} />;
-  }
 
   return <View ref={contenedorRef} onLayout={evento => setMedida(evento.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line }}>
     <View style={{ width: 46, flexShrink: 0, backgroundColor: T.panel, borderRightWidth: 1, borderRightColor: T.line }}>
