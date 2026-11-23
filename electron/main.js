@@ -3,11 +3,42 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { crearOpcionesDialogoGuardar, resolverRutaProtocolo } = require('./utilidades.cjs');
+const { sincronizarRespaldo } = require('./sincronizar-respaldo.cjs');
+const { exportarHtmlPdf } = require('./exportar-pdf.cjs');
+const { observarCambios } = require('./vigilancia.cjs');
+const { instalarCierreSeguro } = require('./cierre-seguro.cjs');
+const { solicitarTextoConTiempo } = require('./http-seguro.cjs');
 const carpetaAplicacion = path.resolve(__dirname, '..');
 const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study_on' };
 const RUTA_RESPALDO_GITHUB = 'study-on-data/respaldo.json';
 const ARCHIVO_TOKEN_GITHUB = () => path.join(app.getPath('userData'), 'github-token.enc');
 const ARCHIVO_CONFIG_GITHUB = () => path.join(app.getPath('userData'), 'github-sync.json');
+const POLITICA_CSP = [
+  "default-src 'self' study-on:",
+  "script-src 'self' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://api.github.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-src 'none'"
+].join('; ');
+
+function comprobarEmisorApp(evento) {
+  if (evento.senderFrame && evento.sender.mainFrame && evento.senderFrame !== evento.sender.mainFrame) {
+    throw new Error('La solicitud IPC debe originarse en el documento principal de Study On.');
+  }
+  let origen;
+  try { origen = new URL(evento.senderFrame?.url || evento.sender.getURL()); } catch {
+    throw new Error('No se pudo validar el origen de la solicitud IPC.');
+  }
+  if (origen.protocol !== 'study-on:' || origen.hostname !== 'app') {
+    throw new Error('Origen no autorizado para esta operación.');
+  }
+}
 
 app.setName('Study On');
 protocol.registerSchemesAsPrivileged([{
@@ -40,9 +71,8 @@ function registrarProtocoloLocal() {
       return new Response('Solicitud inválida', { status: 400 });
     }
 
-    const rutaRelativa = rutaSolicitada === '/' ? 'index.html' : rutaSolicitada.replace(/^\/+/, '');
-    const archivo = path.resolve(carpetaWeb, rutaRelativa);
-    if (!archivo.startsWith(`${path.resolve(carpetaWeb)}${path.sep}`) && archivo !== path.join(carpetaWeb, 'index.html')) {
+    const archivo = resolverRutaProtocolo(carpetaWeb, rutaSolicitada);
+    if (!archivo) {
       return new Response('Acceso denegado', { status: 403 });
     }
 
@@ -51,7 +81,8 @@ function registrarProtocoloLocal() {
       return new Response(contenido, { status: 200, headers: {
         'Content-Type': tiposMime[path.extname(archivo).toLowerCase()] || 'application/octet-stream',
         'Cache-Control': 'no-cache',
-        'X-Content-Type-Options': 'nosniff'
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': POLITICA_CSP
       } });
     } catch {
       return new Response('Archivo no encontrado', { status: 404 });
@@ -82,7 +113,7 @@ async function leerTokenGithub() {
 }
 
 async function solicitudGithub(ruta, token, opciones = {}) {
-  const respuesta = await fetch(`https://api.github.com${ruta}`, {
+  const { respuesta, texto } = await solicitarTextoConTiempo(fetch, `https://api.github.com${ruta}`, {
     ...opciones,
     headers: {
       Accept: 'application/vnd.github+json',
@@ -92,7 +123,6 @@ async function solicitudGithub(ruta, token, opciones = {}) {
       ...(opciones.headers || {})
     }
   });
-  const texto = await respuesta.text();
   let cuerpo = null;
   try { cuerpo = texto ? JSON.parse(texto) : null; } catch {}
   if (!respuesta.ok) {
@@ -117,7 +147,8 @@ async function obtenerArchivoGithub(token, branch) {
   }
 }
 
-ipcMain.handle('github:status', async () => {
+ipcMain.handle('github:status', async evento => {
+  comprobarEmisorApp(evento);
   const config = await leerConfigGithub();
   const backend = process.platform === 'linux' && safeStorage.getSelectedStorageBackend
     ? safeStorage.getSelectedStorageBackend()
@@ -132,7 +163,8 @@ ipcMain.handle('github:status', async () => {
   };
 });
 
-ipcMain.handle('github:conectar', async (_evento, tokenEntrada) => {
+ipcMain.handle('github:conectar', async (evento, tokenEntrada) => {
+  comprobarEmisorApp(evento);
   const token = String(tokenEntrada || '').trim();
   if (token.length < 20) throw new Error('Pega un token personal de acceso de GitHub válido.');
   if (typeof safeStorage.isAsyncEncryptionAvailable !== 'function' || !await safeStorage.isAsyncEncryptionAvailable()) {
@@ -153,7 +185,8 @@ ipcMain.handle('github:conectar', async (_evento, tokenEntrada) => {
   return { conectado: true, branch, ruta: RUTA_RESPALDO_GITHUB };
 });
 
-ipcMain.handle('github:desconectar', async () => {
+ipcMain.handle('github:desconectar', async evento => {
+  comprobarEmisorApp(evento);
   await Promise.all([
     fs.promises.unlink(ARCHIVO_TOKEN_GITHUB()).catch(() => {}),
     fs.promises.unlink(ARCHIVO_CONFIG_GITHUB()).catch(() => {})
@@ -161,7 +194,8 @@ ipcMain.handle('github:desconectar', async () => {
   return { conectado: false };
 });
 
-ipcMain.handle('github:sincronizar', async (_evento, { contenido, forzar = false } = {}) => {
+ipcMain.handle('github:sincronizar', async (evento, { contenido, forzar = false } = {}) => {
+  comprobarEmisorApp(evento);
   const token = await leerTokenGithub();
   if (!token) throw new Error('Conecta primero tu cuenta/token de GitHub.');
   if (typeof contenido !== 'string' || !contenido) throw new Error('No hay datos de Study On para sincronizar.');
@@ -171,35 +205,16 @@ ipcMain.handle('github:sincronizar', async (_evento, { contenido, forzar = false
   if (paquete?.formato !== 'study-on-respaldo' || !paquete.datos) throw new Error('El contenido no tiene el formato de respaldo de Study On.');
 
   const config = await leerConfigGithub();
-  const branch = config.branch || 'main';
-  const existente = await obtenerArchivoGithub(token, branch);
-  const shaRemoto = existente?.sha || null;
-  if (!forzar && shaRemoto !== (config.lastSha || null)) {
-    return { conflicto: true, branch, ruta: RUTA_RESPALDO_GITHUB };
-  }
-
-  const hashContenido = crypto.createHash('sha256').update(contenido).digest('hex');
-  if (shaRemoto && hashContenido === config.lastPayloadHash) {
-    return { ok: true, sinCambios: true, ultimaSincronizacion: config.lastSyncedAt || null };
-  }
-
-  const ruta = `/repos/${REPOSITORIO_GITHUB.owner}/${REPOSITORIO_GITHUB.repo}/contents/${RUTA_RESPALDO_GITHUB}`;
-  const respuesta = await solicitudGithub(ruta, token, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      message: `Actualiza respaldo Study On (${new Date().toISOString()})`,
-      content: Buffer.from(contenido, 'utf8').toString('base64'),
-      branch,
-      ...(shaRemoto ? { sha: shaRemoto } : {})
-    })
+  return sincronizarRespaldo({
+    contenido, forzar, config, repo: REPOSITORIO_GITHUB, ruta: RUTA_RESPALDO_GITHUB,
+    obtenerArchivo: branch => obtenerArchivoGithub(token, branch),
+    solicitar: (url, opciones) => solicitudGithub(url, token, opciones),
+    guardarConfig: guardarConfigGithub
   });
-  const ahora = new Date().toISOString();
-  await guardarConfigGithub({ ...config, branch, lastSha: respuesta.content?.sha || null, lastPayloadHash: hashContenido, lastSyncedAt: ahora });
-  return { ok: true, ultimaSincronizacion: ahora, commit: respuesta.commit?.sha || null };
 });
 
-ipcMain.handle('github:descargar', async () => {
+ipcMain.handle('github:descargar', async evento => {
+  comprobarEmisorApp(evento);
   const token = await leerTokenGithub();
   if (!token) throw new Error('Conecta primero tu cuenta/token de GitHub.');
   const config = await leerConfigGithub();
@@ -211,9 +226,9 @@ ipcMain.handle('github:descargar', async () => {
     contenido = Buffer.from(archivo.content.replace(/\s/g, ''), 'base64').toString('utf8');
   } else {
     const urlRaw = `https://api.github.com/repos/${REPOSITORIO_GITHUB.owner}/${REPOSITORIO_GITHUB.repo}/contents/${RUTA_RESPALDO_GITHUB}?ref=${encodeURIComponent(branch)}`;
-    const respuesta = await fetch(urlRaw, { headers: { Accept: 'application/vnd.github.raw+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Study-On-Desktop' } });
+    const { respuesta, texto } = await solicitarTextoConTiempo(fetch, urlRaw, { headers: { Accept: 'application/vnd.github.raw+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Study-On-Desktop' } });
     if (!respuesta.ok) throw new Error(`No se pudo descargar el respaldo (HTTP ${respuesta.status}).`);
-    contenido = await respuesta.text();
+    contenido = texto;
   }
   const hashContenido = crypto.createHash('sha256').update(contenido).digest('hex');
   await guardarConfigGithub({ ...config, branch, lastSha: archivo.sha, lastPayloadHash: hashContenido, lastSyncedAt: new Date().toISOString() });
@@ -221,12 +236,15 @@ ipcMain.handle('github:descargar', async () => {
 });
 
 async function abrirVentana() {
+  const modoSmoke = process.env.STUDY_ON_SMOKE === '1';
+  let errorEnRenderer = false;
   const ventana = new BrowserWindow({
     width: 1440,
     height: 960,
     minWidth: 900,
     minHeight: 640,
     title: 'Study On',
+    show: !modoSmoke,
     backgroundColor: '#0B1020',
     autoHideMenuBar: true,
     webPreferences: {
@@ -238,81 +256,64 @@ async function abrirVentana() {
   });
 
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  ventana.webContents.on('will-navigate', (evento, url) => {
+    if (!url.startsWith('study-on://app/')) evento.preventDefault();
+  });
   ventana.webContents.on('did-fail-load', (_evento, codigo, descripcion, url) => {
     console.error(`No se pudo cargar ${url} (${codigo}): ${descripcion}`);
   });
+  ventana.webContents.on('console-message', (_evento, nivel, mensaje, linea, origen) => {
+    if (nivel >= 2) {
+      errorEnRenderer = true;
+      console.error(`[renderer] ${origen}:${linea} ${mensaje}`);
+    }
+  });
+  ventana.webContents.on('render-process-gone', (_evento, detalles) => {
+    console.error(`El proceso visual de Study On terminó (${detalles.reason}, código ${detalles.exitCode}).`);
+    if (modoSmoke) { process.exitCode = 1; app.quit(); }
+  });
+  ventana.webContents.on('preload-error', (_evento, ruta, error) => {
+    console.error(`No se pudo cargar preload (${ruta}):`, error);
+    if (modoSmoke) { process.exitCode = 1; app.quit(); }
+  });
+  if (!modoSmoke) instalarCierreSeguro({ ventana, ipcMain, comprobarEmisor: comprobarEmisorApp });
   await ventana.loadURL('study-on://app/');
 
-  if (process.env.STUDY_ON_WATCH === '1') observarCambios(ventana);
-}
-
-function observarCambios(ventana) {
-  const carpetas = ['src', 'src/pantallas', 'src/componentes', 'src/datos'];
-  const archivos = ['App.js', 'app.json', 'package.json', 'babel.config.js', 'metro.config.js', 'tsconfig.json'];
-  const carpetasGeneradas = new Set(['dist', 'node_modules', '.expo', '.git', 'release', 'web-build']);
-  const observadores = [];
-  let temporizador;
-  let compilando = false;
-  let compilarOtraVez = false;
-  let cerrada = false;
-
-  const compilar = () => {
-    if (cerrada || ventana.isDestroyed()) return;
-    if (compilando) {
-      compilarOtraVez = true;
-      return;
+  if (modoSmoke) {
+    let textoVisible = '';
+    for (let intento = 0; intento < 30 && textoVisible.length < 10; intento++) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      textoVisible = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
     }
-    compilando = true;
-    console.log('Cambios detectados. Actualizando la app…');
-    const proceso = spawn('npx', ['expo', 'export', '--platform', 'web'], {
-      cwd: carpetaAplicacion,
-      env: { ...process.env, CI: '1' },
-      stdio: 'inherit'
-    });
-    proceso.on('close', codigo => {
-      compilando = false;
-      if (codigo === 0 && !cerrada && !ventana.isDestroyed()) {
-        ventana.webContents.reload();
-        console.log('App actualizada.');
-      } else if (codigo !== 0) {
-        console.error(`La compilación terminó con código ${codigo}.`);
+    if (textoVisible.trim().length < 10 || textoVisible.includes('No se pudo mostrar Study On') || errorEnRenderer) {
+      console.error('Smoke test: Study On cargó la ventana, pero no presentó contenido visible.');
+      process.exitCode = 1;
+    } else {
+        const ipcDisponible = await ventana.webContents.executeJavaScript(
+          'typeof window.electronAPI?.katexCss === "function" ? window.electronAPI.katexCss().then(css => typeof css === "string" ? "ok" : "respuesta inválida") : "preload no disponible"'
+        ).catch(error => `IPC falló: ${error.message || error}`);
+        if (ipcDisponible !== 'ok') {
+          console.error(`Smoke test: ${ipcDisponible}.`);
+          process.exitCode = 1;
+        }
+      for (const pagina of ['Calendario', 'Universidad', 'Proyectos', 'Inicio']) {
+          if (process.exitCode === 1) break;
+        const estado = await ventana.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('[role="button"]')].find(x => x.textContent.trim() === ${JSON.stringify(pagina)}); if (!b) return 'falta botón ${pagina}'; b.click(); return 'ok'; })()`);
+        if (estado !== 'ok') { console.error(`Smoke test: ${estado}.`); process.exitCode = 1; break; }
+        await new Promise(resolve => setTimeout(resolve, 180));
+        const contenido = await ventana.webContents.executeJavaScript('document.body?.innerText || ""');
+        if (!contenido.includes(pagina)) { console.error(`Smoke test: no se mostró la pestaña ${pagina}.`); process.exitCode = 1; break; }
       }
-      if (compilarOtraVez && !cerrada) {
-        compilarOtraVez = false;
-        temporizador = setTimeout(compilar, 700);
-      }
-    });
-  };
-
-  const programar = (ruta, nombre) => {
-    const partes = `${ruta}/${String(nombre || '')}`.split(/[\\/]+/);
-    if (partes.some(parte => carpetasGeneradas.has(parte) || parte.startsWith('.'))) return;
-    clearTimeout(temporizador);
-    temporizador = setTimeout(compilar, 700);
-  };
-
-  for (const archivo of archivos) {
-    try {
-      observadores.push(fs.watch(path.join(carpetaAplicacion, archivo), () => programar('.', archivo)));
-    } catch (error) {
-      if (error.code !== 'ENOENT') console.warn(`No se pudo observar ${archivo}:`, error.message);
+      if (process.exitCode !== 1) console.log('Smoke test correcto: Electron renderizó y permitió navegar por las cuatro pestañas.');
     }
+    ventana.close();
+    app.quit();
+    return;
   }
 
-  for (const carpeta of carpetas) {
-    try {
-      observadores.push(fs.watch(path.join(carpetaAplicacion, carpeta), (_tipo, nombre) => programar(carpeta, nombre)));
-    } catch (error) {
-      console.warn(`No se pudo observar ${carpeta}:`, error.message);
-    }
-  }
-
-  ventana.once('closed', () => {
-    cerrada = true;
-    clearTimeout(temporizador);
-    observadores.forEach(observador => observador.close());
-  });
+  if (process.env.STUDY_ON_WATCH === '1') observarCambios({ ventana, carpetaAplicacion, fs, spawn });
 }
+
 
 app.whenReady().then(async () => {
   registrarProtocoloLocal();
@@ -324,21 +325,21 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 
-ipcMain.handle('show-save-dialog', async (event, options = {}) => {
+ipcMain.handle('save-file', async (event, { options, content } = {}) => {
+  comprobarEmisorApp(event);
+  if (typeof content !== 'string') throw new Error('El contenido a guardar no es texto válido.');
+  if (Buffer.byteLength(content, 'utf8') > 50 * 1024 * 1024) throw new Error('El archivo supera el límite de 50 MB.');
   const ventana = BrowserWindow.fromWebContents(event.sender);
-  const opciones = { ...options };
-  if (opciones.defaultPath && !path.isAbsolute(opciones.defaultPath)) {
-    opciones.defaultPath = path.join(app.getPath('documents'), opciones.defaultPath);
-  }
-  return ventana ? dialog.showSaveDialog(ventana, opciones) : dialog.showSaveDialog(opciones);
+  const resultado = ventana
+    ? await dialog.showSaveDialog(ventana, crearOpcionesDialogoGuardar(options, app.getPath('documents')))
+    : await dialog.showSaveDialog(crearOpcionesDialogoGuardar(options, app.getPath('documents')));
+  if (resultado.canceled || !resultado.filePath) return { success: false, canceled: true };
+  await fs.promises.writeFile(resultado.filePath, content, 'utf8');
+  return { success: true, filePath: resultado.filePath };
 });
 
-ipcMain.handle('save-file', async (event, { filePath, content }) => {
-  await fs.promises.writeFile(filePath, content, 'utf8');
-  return { success: true };
-});
-
-ipcMain.handle('katex-css', async () => {
+ipcMain.handle('katex-css', async evento => {
+  comprobarEmisorApp(evento);
   const carpetaKatex = path.join(carpetaAplicacion, 'node_modules', 'katex', 'dist');
   let css = '';
   let carpetaFuentes = path.join(carpetaKatex, 'fonts');
@@ -383,32 +384,23 @@ ipcMain.handle('katex-css', async () => {
   return css;
 });
 
-ipcMain.handle('export-pdf', async (event, { html, filePath }) => {
+ipcMain.handle('export-pdf', async (event, { html, options } = {}) => {
+  comprobarEmisorApp(event);
+  if (typeof html !== 'string' || Buffer.byteLength(html, 'utf8') > 50 * 1024 * 1024) {
+    throw new Error('El contenido PDF no es válido o supera el límite de 50 MB.');
+  }
+  const ventanaPadre = BrowserWindow.fromWebContents(event.sender);
+  const resultado = ventanaPadre
+    ? await dialog.showSaveDialog(ventanaPadre, crearOpcionesDialogoGuardar(options, app.getPath('documents')))
+    : await dialog.showSaveDialog(crearOpcionesDialogoGuardar(options, app.getPath('documents')));
+  if (resultado.canceled || !resultado.filePath) return { success: false, canceled: true };
   // Se renderiza el HTML de la nota en una ventana oculta y se imprime a PDF,
   // en lugar de imprimir la interfaz completa de la aplicación.
-  const ventanaPdf = new BrowserWindow({
-    show: false,
-    backgroundColor: '#ffffff',
-    webPreferences: { javascript: false, sandbox: true }
+  const archivoTemporal = path.join(app.getPath('temp'), `study-on-export-${crypto.randomUUID()}.html`);
+  return exportarHtmlPdf({
+    html, archivoTemporal, archivoDestino: resultado.filePath,
+    crearVentana: () => new BrowserWindow({ show: false, backgroundColor: '#ffffff', webPreferences: { javascript: false, sandbox: true } }),
+    escribir: (...args) => fs.promises.writeFile(...args),
+    eliminar: ruta => fs.promises.unlink(ruta)
   });
-
-  const archivoTemporal = path.join(app.getPath('temp'), `study-on-export-${Date.now()}.html`);
-
-  try {
-    await fs.promises.writeFile(archivoTemporal, html, 'utf8');
-    await ventanaPdf.loadFile(archivoTemporal);
-    // Pequeña espera para que imágenes y fuentes terminen de renderizarse.
-    await new Promise(resolve => setTimeout(resolve, 900));
-    const pdfBuffer = await ventanaPdf.webContents.printToPDF({
-      landscape: false,
-      displayHeaderFooter: false,
-      printBackground: true,
-      preferCSSPageSize: true,
-    });
-    await fs.promises.writeFile(filePath, pdfBuffer);
-    return { success: true };
-  } finally {
-    ventanaPdf.destroy();
-    fs.promises.unlink(archivoTemporal).catch(() => {});
-  }
 });

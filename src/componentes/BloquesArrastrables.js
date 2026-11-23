@@ -1,11 +1,14 @@
 // Bloques arrastrables de las vistas semanal y anual.
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, Text, View } from 'react-native';
-import { horaTexto, parseFecha } from '../datos/constantes';
+import { diasEntre, horaTexto, parseFecha } from '../datos/constantes';
 
 export function EventoSemanalArrastrable({
   evento,
   T,
+  anchoDia = 116,
+  pixelesPorHora = 52,
+  fechaInicioSemana,
   top,
   height,
   onSelect,
@@ -15,6 +18,8 @@ export function EventoSemanalArrastrable({
   const acciones = useRef({});
   acciones.current = {
     evento,
+    anchoDia,
+    pixelesPorHora,
     onSelect,
     onMove,
     onResize
@@ -60,11 +65,12 @@ export function EventoSemanalArrastrable({
       setDuracionVista(Math.max(30, eh * 60 + em - (sh * 60 + sm)));
     },
     onPanResponderMove: (_, g) => {
+      const a = acciones.current;
       const e = acciones.current.evento;
       const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
       const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
       const actual = Math.max(30, eh * 60 + em - (sh * 60 + sm));
-      setDuracionVista(Math.max(30, Math.round((actual + g.dy / 52 * 60) / 30) * 30));
+      setDuracionVista(Math.max(30, Math.round((actual + g.dy / Math.max(1, a.pixelesPorHora) * 60) / 30) * 30));
     },
     onPanResponderRelease: (_, g) => {
       const a = acciones.current,
@@ -72,7 +78,7 @@ export function EventoSemanalArrastrable({
       const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
       const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
       const actual = Math.max(30, eh * 60 + em - (sh * 60 + sm));
-      a.onResize(Math.max(30, Math.round((actual + g.dy / 52 * 60) / 30) * 30));
+      a.onResize(Math.max(30, Math.round((actual + g.dy / Math.max(1, a.pixelesPorHora) * 60) / 30) * 30));
       setDuracionVista(null);
     },
     onPanResponderTerminate: () => setDuracionVista(null)
@@ -80,12 +86,13 @@ export function EventoSemanalArrastrable({
   const [sh, sm] = String(evento.horaInicio || '09:00').split(':').map(Number);
   const [eh, em] = String(evento.horaFin || '10:00').split(':').map(Number);
   const originalMin = sh * 60 + sm;
-  const dayShift = Math.round(arrastre.dx / 116);
-  const dPreview = parseFecha(evento.fecha);
-  dPreview.setDate(dPreview.getDate() + dayShift);
-  const startPreview = Math.max(0, Math.min(1380, Math.round((originalMin + arrastre.dy / 52 * 60) / 30) * 30));
+  const dayShift = Math.round(arrastre.dx / Math.max(1, acciones.current.anchoDia));
+  const dPreview = parseFecha(fechaInicioSemana || evento.fecha);
+  const diaActual = fechaInicioSemana ? Math.max(0, Math.min(6, diasEntre(fechaInicioSemana, evento.fecha) - 1)) : 0;
+  dPreview.setDate(dPreview.getDate() + Math.max(0, Math.min(6, diaActual + dayShift)));
+  const startPreview = Math.max(0, Math.min(1380, Math.round((originalMin + arrastre.dy / Math.max(1, acciones.current.pixelesPorHora) * 60) / 30) * 30));
   const endPreview = duracionVista !== null ? Math.min(1440, startPreview + duracionVista) : Math.min(1440, startPreview + Math.max(30, eh * 60 + em - originalMin));
-  const visibleHeight = duracionVista !== null ? Math.max(24, duracionVista / 60 * 52) : height;
+  const visibleHeight = duracionVista !== null ? Math.max(24, duracionVista / 60 * pixelesPorHora) : height;
   return <View {...mover.panHandlers} style={{
     position: 'absolute',
     top,

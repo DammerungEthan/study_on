@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { fechaKey, parseFecha } from '../datos/constantes';
 import { lunesDeSemana } from '../datos/estadisticas';
-export function useResumenEstudio(datos, fechaSeleccionada, temporizador, segundosEnCurso) {
+export function useResumenEstudio(datos, fechaSeleccionada, temporizador) {
   const proyectos = useMemo(() => (datos.proyectos || []).map(proyecto => ({
     ...proyecto,
     bloques: proyecto.bloques || []
@@ -31,12 +31,12 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador, segund
     for (const [fechaRegistro, valor] of Object.entries(segundosPorFecha)) {
       if (fechaRegistro >= desde && fechaRegistro <= hasta) segundos += valor;
     }
-    if (temporizador?.target?.fecha >= desde && temporizador?.target?.fecha <= hasta) {
-      segundos += segundosEnCurso;
-    }
     return [periodo, segundos];
-  })), [segundosPorFecha, hoy, temporizador?.target?.fecha, segundosEnCurso]);
+  })), [segundosPorFecha, hoy]);
   const proyectoDelTemporizador = proyectos.find(proyecto => proyecto.id === temporizador?.target?.proyectoId);
+  const asignaturaEnCursoId = temporizador?.target?.asignaturaId
+    || proyectoDelTemporizador?.asignaturaId
+    || (datos.tareas || []).find(tarea => tarea.id === temporizador?.target?.tareaId)?.asignaturaId;
   const bloqueActivo = proyectos.flatMap(proyecto => proyecto.bloques.map(bloque => ({
     proyecto,
     bloque
@@ -65,15 +65,11 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador, segund
         tiempoPorAsignatura[asignaturaId] += registro.segundos ?? (registro.minutos || 0) * 60;
       }
     }
-    const asignaturaEnCurso = temporizador?.target?.asignaturaId || proyectoDelTemporizador?.asignaturaId || (datos.tareas || []).find(tarea => tarea.id === temporizador?.target?.tareaId)?.asignaturaId;
-    if (asignaturaEnCurso && asignaturaEnCurso in tiempoPorAsignatura) {
-      tiempoPorAsignatura[asignaturaEnCurso] += segundosEnCurso;
-    }
     return asignaturas.map(asignatura => ({
       ...asignatura,
       segundos: tiempoPorAsignatura[asignatura.id] || 0
     })).sort((a, b) => b.segundos - a.segundos);
-  }, [asignaturas, datos.tareas, proyectos, registros, temporizador, proyectoDelTemporizador, segundosEnCurso]);
+  }, [asignaturas, datos.tareas, proyectos, registros]);
   return {
     proyectos,
     tareasDia,
@@ -87,6 +83,7 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador, segund
     tiemposAcumulados,
     bloqueActivo,
     proyectoActual,
+    asignaturaEnCursoId,
     proyectoSiguiente,
     tareaSiguiente,
     asignaturasOrdenadas,

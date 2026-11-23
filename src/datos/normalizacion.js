@@ -1,5 +1,6 @@
-import { fechaKey, pad, id, PALETAS, inicial } from './constantes';
+import { fechaKey, fechaValida, pad, id, PALETAS, inicial } from './constantes';
 import { acumularSegundosPorFecha } from './estadisticas';
+import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
 
 const crearDiasDelAnio = (anio, registros) => {
   const porFecha = acumularSegundosPorFecha(registros);
@@ -18,6 +19,32 @@ const formatearAcumulado = segundos => {
   return horas ? `${horas}h ${pad(minutos)}m` : `${minutos}m`;
 };
 
+const normalizarFechaElemento = elemento => {
+  const valor = elemento.fecha;
+  if (fechaValida(valor)) return elemento;
+  const fallback = fechaKey(new Date());
+  if (valor === undefined || valor === null) return { ...elemento, fecha: fallback };
+  return {
+    ...elemento,
+    fecha: fallback,
+    fechaOriginalInvalida: elemento.fechaOriginalInvalida || (valor === '' ? '(vacía)' : String(valor))
+  };
+};
+
+const normalizarEvaluacion = valor => {
+  const evaluacion = valor && typeof valor === 'object' && !Array.isArray(valor) ? valor : {};
+  const conFecha = normalizarFechaElemento(evaluacion);
+  return {
+    ...conFecha,
+    id: typeof conFecha.id === 'string' && conFecha.id ? conFecha.id : id(),
+    titulo: typeof conFecha.titulo === 'string' && conFecha.titulo.trim() ? conFecha.titulo.trim() : 'Evaluación',
+    estudiar: typeof conFecha.estudiar === 'string' ? conFecha.estudiar : '',
+    asignaturaId: typeof conFecha.asignaturaId === 'string' ? conFecha.asignaturaId : null,
+    tipo: ['Parcial', 'Quiz', 'Entrega', 'Exposición', 'Otro'].includes(conFecha.tipo) ? conFecha.tipo : 'Otro',
+    hecha: conFecha.hecha === true
+  };
+};
+
 // Normaliza cualquier estado guardado o importado: completa estructuras,
 // repara identificadores y sanea el HTML de las notas antes de mostrarlo.
 const normalizarDatos = guardado => {
@@ -33,12 +60,16 @@ const normalizarDatos = guardado => {
       ...asignatura,
       id: asignatura.id || id(),
       nombre: typeof asignatura.nombre === 'string' && asignatura.nombre ? asignatura.nombre : 'Asignatura',
-      notas: Array.isArray(asignatura.notas) ? asignatura.notas.map(nota => ({
-        ...nota,
-        id: nota.id || id(),
-        titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota',
-        carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null
-      })) : typeof asignatura.apuntes === 'string' ? [{ id: `nota-anterior-${asignatura.id || 'sin-id'}`, titulo: 'Apuntes', carpetaId: null }] : undefined,
+      completada: asignatura.completada === true,
+      notas: Array.isArray(asignatura.notas) ? asignatura.notas.map(nota => {
+        const { contenido, ...metadatos } = nota;
+        return {
+          ...metadatos,
+          id: nota.id || id(),
+          titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota',
+          carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null
+        };
+      }) : typeof asignatura.apuntes === 'string' ? [{ id: `nota-anterior-${asignatura.id || 'sin-id'}`, titulo: 'Apuntes', carpetaId: null }] : undefined,
       apuntes: undefined,
       carpetas: Array.isArray(asignatura.carpetas) ? asignatura.carpetas.map(carpeta => ({
         ...carpeta,
@@ -47,26 +78,50 @@ const normalizarDatos = guardado => {
       })) : []
     })
   }));
-  const semestreActivoId = semestres.some(semestre => semestre.id === fuente.semestreActivoId)
-    ? fuente.semestreActivoId
-    : (semestres[0]?.id || null);
+  // Al iniciar, la sección universitaria abre el semestre más recientemente registrado.
+  const semestreActivoId = semestres[semestres.length - 1]?.id || null;
 
   return {
     ...inicial,
     ...fuente,
+    metaSemanalMinutos: Math.max(0, Math.min(10080, Math.round(Number(fuente.metaSemanalMinutos) || 0))),
+    metaMateriasTotal: Math.max(0, Math.min(500, Math.round(Number(fuente.metaMateriasTotal) || 0))),
+    preferenciasMetricas: {
+      orden: [...new Set([...(Array.isArray(fuente.preferenciasMetricas?.orden) ? fuente.preferenciasMetricas.orden : []), ...inicial.preferenciasMetricas.orden])].filter(clave => inicial.preferenciasMetricas.orden.includes(clave)),
+      visibles: Array.isArray(fuente.preferenciasMetricas?.visibles)
+        ? inicial.preferenciasMetricas.orden.filter(clave => fuente.preferenciasMetricas.visibles.includes(clave))
+        : inicial.preferenciasMetricas.visibles
+    },
     tema: PALETAS[fuente.tema] ? fuente.tema : inicial.tema,
-    distribucion: ['clasica', 'agenda', 'enfoque'].includes(fuente.distribucion) ? fuente.distribucion : inicial.distribucion,
+    tipografia: TIPOGRAFIAS.some(opcion => opcion.id === fuente.tipografia) ? fuente.tipografia : inicial.tipografia,
+    estiloControles: ESTILOS_CONTROLES.some(opcion => opcion.id === fuente.estiloControles) ? fuente.estiloControles : inicial.estiloControles,
+    distribucion: ['ahora', 'planificar', 'revision'].includes(fuente.distribucion)
+      ? fuente.distribucion
+      : fuente.distribucion === 'agenda' ? 'planificar' : inicial.distribucion,
+    espacioTrabajo: ['ahora', 'planificar', 'revision'].includes(fuente.espacioTrabajo)
+      ? fuente.espacioTrabajo
+      : fuente.distribucion === 'agenda' ? 'planificar' : inicial.espacioTrabajo,
+    notasReanudacion: fuente.notasReanudacion && typeof fuente.notasReanudacion === 'object' && !Array.isArray(fuente.notasReanudacion)
+      ? fuente.notasReanudacion
+      : {},
     proyectos: (Array.isArray(fuente.proyectos) ? fuente.proyectos : []).map(proyecto => ({
       ...proyecto,
-      bloques: (Array.isArray(proyecto.bloques) ? proyecto.bloques : []).map(bloque => ({
+      archivado: Boolean(proyecto.archivado),
+      enlaces: Array.isArray(proyecto.enlaces) ? proyecto.enlaces.filter(enlace => enlace && typeof enlace.url === 'string' && /^https?:\/\//i.test(enlace.url)).map(enlace => ({ ...enlace, id: enlace.id || id(), titulo: typeof enlace.titulo === 'string' ? enlace.titulo : 'Enlace' })) : [],
+      notas: Array.isArray(proyecto.notas) ? proyecto.notas.filter(Boolean).map(nota => {
+        const { contenido, ...metadatos } = nota;
+        return { ...metadatos, id: nota.id || id(), titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota', colorHoja: nota.colorHoja || 'blanco' };
+      }) : [],
+      bloques: (Array.isArray(proyecto.bloques) ? proyecto.bloques : []).map(bloque => normalizarFechaElemento({
         ...bloque,
         dias: bloque.dias || 1,
         subtareas: Array.isArray(bloque.subtareas) ? bloque.subtareas : []
       }))
     })),
-    tareas: Array.isArray(fuente.tareas) ? fuente.tareas : [],
-    registros: Array.isArray(fuente.registros) ? fuente.registros : [],
-    eventosSemana: Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : [],
+    tareas: (Array.isArray(fuente.tareas) ? fuente.tareas : []).map(normalizarFechaElemento),
+    evaluaciones: (Array.isArray(fuente.evaluaciones) ? fuente.evaluaciones : []).map(normalizarEvaluacion),
+    registros: (Array.isArray(fuente.registros) ? fuente.registros : []).map(normalizarFechaElemento),
+    eventosSemana: (Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : []).map(normalizarFechaElemento),
     semestres,
     semestreActivoId
   };

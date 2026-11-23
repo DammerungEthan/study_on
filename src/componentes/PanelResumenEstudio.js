@@ -1,5 +1,61 @@
-import React from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
+import { formatearAcumulado } from '../datos/normalizacion';
+import { milisegundosTranscurridos } from '../datos/estadisticas';
+
+const TarjetaEstadistica = memo(function TarjetaEstadistica({ titulo, valor, Icono, color, T, C, compacto }) {
+  return <View style={[C.panel, {
+    flex: 1,
+    minWidth: compacto ? 96 : 110,
+    padding: compacto ? 8 : 10,
+    borderRadius: 14
+  }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      <Icono size={12} color={color} />
+      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 9, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
+    </View><Text numberOfLines={1} style={{ fontSize: compacto ? 14 : 15, fontWeight: '800', color: T.text, marginTop: 5 }}>{valor}</Text>
+  </View>;
+});
+
+const DEFINICION_METRICA = {
+  anio: 'Suma las sesiones registradas entre el 1 de enero y el 31 de diciembre del año actual. Incluye el tramo activo del temporizador; las pausas no suman.',
+  mes: 'Suma las sesiones registradas desde el primer día del mes actual. Incluye el tramo activo del temporizador; las pausas no suman.',
+  semana: 'Suma las sesiones registradas de lunes a domingo de esta semana. Incluye el tramo activo del temporizador; las pausas no suman.',
+  dia: 'Suma las sesiones registradas hoy. Incluye el tramo activo del temporizador; las pausas no suman.',
+  racha: 'Días consecutivos con al menos una sesión registrada; la racha empieza hoy o ayer.'
+};
+
+export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, rangos, temporizador, racha, T, C, compacto, iconos, preferenciasMetricas }) {
+  const [ahora, setAhora] = useState(Date.now);
+  useEffect(() => {
+    if (!temporizador?.running) return undefined;
+    const intervalo = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(intervalo);
+  }, [temporizador?.running, temporizador?.inicioTramo]);
+  const segundosEnCurso = Math.floor(milisegundosTranscurridos(temporizador, ahora) / 1000);
+  const acumulados = useMemo(() => Object.fromEntries(Object.entries(rangos).map(([periodo, [desde, hasta]]) => {
+    let segundos = registros.reduce((total, registro) => registro.fecha >= desde && registro.fecha <= hasta
+      ? total + (registro.segundos ?? (registro.minutos || 0) * 60)
+      : total, 0);
+    if (temporizador?.target?.fecha >= desde && temporizador?.target?.fecha <= hasta) segundos += segundosEnCurso;
+    return [periodo, segundos];
+  })), [registros, rangos, temporizador?.target?.fecha, segundosEnCurso]);
+  const definiciones = {
+    anio: ['Tiempo acumulado año', formatearAcumulado(acumulados.anio), iconos.anio, T.accent],
+    mes: ['Tiempo acumulado mes', formatearAcumulado(acumulados.mes), iconos.mes, T.accent2],
+    semana: ['Tiempo acumulado semana', formatearAcumulado(acumulados.semana), iconos.semana, T.orange],
+    dia: ['Tiempo acumulado día', formatearAcumulado(acumulados.dia), iconos.dia, T.pink],
+    racha: ['Racha', `${racha} días`, iconos.racha, T.accent2]
+  };
+  const visibles = preferenciasMetricas?.visibles || Object.keys(definiciones);
+  const orden = preferenciasMetricas?.orden || Object.keys(definiciones);
+  const estadisticas = orden.filter(clave => visibles.includes(clave) && definiciones[clave]).map(clave => [clave, ...definiciones[clave]]);
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+    {estadisticas.map(([clave, titulo, valor, Icono, color]) => <View key={clave} title={DEFINICION_METRICA[clave]} accessibilityLabel={`${titulo}: ${valor}`} accessibilityHint={DEFINICION_METRICA[clave]} style={{ flex: 1, minWidth: compacto ? 96 : 110 }}>
+      <TarjetaEstadistica titulo={titulo} valor={valor} Icono={Icono} color={color} T={T} C={C} compacto={compacto} />
+    </View>)}
+  </View>;
+});
+
 function TarjetaResumen({
   titulo,
   valor,
@@ -53,15 +109,45 @@ function TarjetaResumen({
 }
 export function PanelResumenEstudio({
   elementos,
+  temporizador,
+  asignaturasOrdenadas,
+  asignaturaEnCursoId,
   T,
   C,
   compacto
 }) {
+  const [ahora, setAhora] = useState(Date.now);
+  const actualizarAsignaturasEnVivo = elementos.some(elemento => elemento.tipo === 'masTiempo' || elemento.tipo === 'menosTiempo');
+  useEffect(() => {
+    if (!temporizador?.running || !actualizarAsignaturasEnVivo) return undefined;
+    const intervalo = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(intervalo);
+  }, [temporizador?.running, temporizador?.inicioTramo, actualizarAsignaturasEnVivo]);
+  const segundosEnCurso = actualizarAsignaturasEnVivo ? Math.floor(milisegundosTranscurridos(temporizador, ahora) / 1000) : 0;
+  const atencionEnVivo = useMemo(() => asignaturasOrdenadas.map(asignatura => ({
+    ...asignatura,
+    segundos: asignatura.segundos + (asignatura.id === asignaturaEnCursoId ? segundosEnCurso : 0)
+  })).sort((a, b) => b.segundos - a.segundos), [asignaturasOrdenadas, asignaturaEnCursoId, segundosEnCurso]);
+  const masAtencion = atencionEnVivo.find(asignatura => asignatura.segundos > 0);
+  const menosAtencion = atencionEnVivo.some(asignatura => asignatura.segundos > 0) ? atencionEnVivo.at(-1) : null;
+  const elementosVisibles = elementos.map(elemento => {
+    if (elemento.tipo === 'masTiempo' && asignaturasOrdenadas) return {
+      ...elemento,
+      valor: masAtencion?.nombre || 'Sin datos',
+      detalle: masAtencion?.segundos ? `Histórico · ${formatearAcumulado(masAtencion.segundos)}` : 'Sin tiempo registrado'
+    };
+    if (elemento.tipo === 'menosTiempo' && asignaturasOrdenadas) return {
+      ...elemento,
+      valor: menosAtencion?.nombre || 'Sin asignaturas',
+      detalle: menosAtencion?.segundos ? `Histórico · ${formatearAcumulado(menosAtencion.segundos)}` : 'Sin sesiones aún'
+    };
+    return elemento;
+  });
   return <View style={{
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 7
   }}>
-      {elementos.map(elemento => <TarjetaResumen key={elemento.titulo} {...elemento} T={T} C={C} compacto={compacto} />)}
+      {elementosVisibles.map(elemento => <TarjetaResumen key={elemento.titulo} {...elemento} T={T} C={C} compacto={compacto} />)}
     </View>;
 }

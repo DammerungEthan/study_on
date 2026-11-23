@@ -6,11 +6,8 @@ import { Check } from 'lucide-react-native';
 export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
   const desplazamiento = useRef(new Animated.Value(0)).current;
   const opacidad = useRef(new Animated.Value(1)).current;
-  const claveAnterior = useRef(clave);
 
   useLayoutEffect(() => {
-    if (claveAnterior.current === clave) return undefined;
-    claveAnterior.current = clave;
     desplazamiento.stopAnimation();
     opacidad.stopAnimation();
     desplazamiento.setValue(sentido * 12);
@@ -18,13 +15,13 @@ export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
     const transicion = Animated.parallel([
       Animated.timing(desplazamiento, {
         toValue: 0,
-        duration: 620,
+        duration: 360,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true
       }),
       Animated.timing(opacidad, {
         toValue: 1,
-        duration: 560,
+        duration: 330,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true
       })

@@ -34,19 +34,25 @@ El archivo se genera en `release/`. Se puede abrir desde el administrador de arc
 ## Funciones
 
 - Una pantalla principal con estadísticas por año, mes, semana y día; proyectos y tareas siguientes; calendario, timeline y mapa de calor.
+- Cuatro áreas: Inicio, Calendario, Universidad y Proyectos, con navegación en el panel lateral.
 - Semestres con asignaturas editables, navegación tipo diapositiva y registro de tiempo por materia.
 - El timeline se abre en el día actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
 - Bloques de uno o varios días, con opción para habilitar su arrastre.
+- Semana de lunes a domingo: agenda legible en ventanas estrechas y opción de cuadrícula interactiva para arrastrar eventos.
 - Cronómetro y temporizador regresivo con pausa, reanudación y parada.
 - Temporizadores individuales en tareas y subtareas.
+- Proyectos universitarios asociados a asignaturas, con sus bloques, sesiones y notas independientes.
+- Apuntes enriquecidos con fórmulas, tablas, imágenes y mapas mentales editables.
+- Nota breve de reanudación por actividad, conservada al pausar o cerrar una sesión.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
+- Métricas superiores configurables, comparación semanal entre lo planificado y lo estudiado, y meta semanal opcional.
 - Doce paletas de color, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
 - Respaldo automático opcional de proyectos, calendario, tareas, sesiones y apuntes en `study-on-data/respaldo.json` del repositorio privado conectado.
 - Migración de los datos locales de la versión anterior.
 
 ## Sincronización con GitHub
 
-En la parte inferior del tablero, abre **Sincronización con GitHub**. La app escribe un único respaldo JSON en `DammerungEthan/study_on`, en la rama predeterminada del repositorio. La sincronización automática está activada por defecto y puede pausarse desde esa tarjeta. También se puede subir manualmente o restaurar el respaldo remoto, que reemplaza los datos locales tras confirmación.
+En el panel lateral, abre **Configuración y temas** y luego **Sincronización con GitHub**. La app escribe un único respaldo JSON en `DammerungEthan/study_on`, en la rama predeterminada del repositorio. La sincronización automática está activada por defecto y puede pausarse desde esa tarjeta. También se puede subir manualmente o restaurar el respaldo remoto, que reemplaza los datos locales tras confirmación.
 
 Para conectar la cuenta, crea un token personal **fine-grained** limitado al repositorio `study_on` y concede únicamente el permiso de repositorio **Contents: Read and write**. Pégalo en la tarjeta de configuración. Study On valida que el repositorio sea privado y almacena el token mediante Electron `safeStorage`; en Linux se requiere GNOME Keyring, KWallet o Secret Service disponible. El token no se guarda en los datos de la app ni se sube al repositorio.
 
@@ -72,4 +78,4 @@ Cada actualización aceptada crea un commit en el historial Git del repositorio.
 
 ## Calidad del código
 
-`npm run lint` comprueba la sintaxis de las fuentes CommonJS de Node/Electron. `npm run check` ejecuta lint y una exportación web de Expo. El workflow de GitHub Actions corre estas verificaciones en cada push y pull request.
+`npm run lint` analiza todos los archivos JS/JSX con Babel y bloquea `debugger` y llamadas directas a `eval`; todavía no reemplaza un ESLint completo. `npm test` cubre fechas civiles, normalización, tiempo real del cronómetro, exportación Markdown, centrado del timeline y ancho adaptable de las métricas universitarias. `npm run check` ejecuta lint y una exportación web de Expo. El workflow de GitHub Actions ejecuta check y tests en cada push y pull request. Las pruebas de interacción Electron y los flujos de restauración/sincronización siguen pendientes.

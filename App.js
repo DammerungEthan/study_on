@@ -1,2 +1,8 @@
-// Punto de entrada Expo. La pantalla principal vive en src/pantallas/Inicio.js.
-export { default } from './src/pantallas/Inicio';
+// Punto de entrada Expo protegido por un fallback visible ante errores de render.
+import React from 'react';
+import Inicio from './src/pantallas/Inicio';
+import { ErrorGlobal } from './src/componentes/ErrorGlobal';
+
+export default function App() {
+  return <ErrorGlobal><Inicio /></ErrorGlobal>;
+}

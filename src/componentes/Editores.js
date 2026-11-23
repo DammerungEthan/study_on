@@ -2,8 +2,9 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { GripVertical, Plus, Timer, Trash2, X } from 'lucide-react-native';
-import { COLORES_PROYECTO } from '../datos/constantes';
+import { COLORES_PROYECTO, fechaValida } from '../datos/constantes';
 import { CasillaVerificacion, estiloEtiqueta, Etiqueta } from './ElementosBase';
+import { CampoFecha } from './CampoFecha';
 
 function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
   if (!asignaturas.length) return null;
@@ -78,6 +79,7 @@ export function EditorProyecto({
 
 export function EditorEventoSemana({
   value,
+  asignaturas,
   T,
   C,
   onSave,
@@ -87,15 +89,13 @@ export function EditorEventoSemana({
   const [v, setV] = useState({
     ...value
   });
+  const cambiarFecha = fecha => setV(actual => ({ ...actual, fecha, ...(fechaValida(fecha) ? { fechaOriginalInvalida: undefined } : {}) }));
   return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>Nombre del evento</Text><TextInput value={v.titulo || ''} onChangeText={titulo => setV({
       ...v,
       titulo
     })} placeholder="Ej. Estudiar cálculo" placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
-    }]}>Fecha (AAAA-MM-DD)</Text><TextInput value={v.fecha || ''} onChangeText={fecha => setV({
-      ...v,
-      fecha
-    })} placeholder="AAAA-MM-DD" placeholderTextColor={T.muted} style={C.input} /><View style={{
+    }]}>Fecha (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orange, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><View style={{
       flexDirection: 'row',
       gap: 10,
       marginTop: 14
@@ -109,7 +109,7 @@ export function EditorEventoSemana({
       }}><Text style={estiloEtiqueta(T)}>Fin</Text><TextInput value={v.horaFin || ''} onChangeText={horaFin => setV({
           ...v,
           horaFin
-        })} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View></View><Pressable onPress={() => onSave(v)} style={[C.button, {
+        })} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View></View><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Pressable onPress={() => onSave(v)} style={[C.button, {
       marginTop: 20
     }]}><Text style={{
         color: 'white',
@@ -140,6 +140,7 @@ export function EditorBloque({
   const [v, setV] = useState({
     ...value
   });
+  const cambiarFecha = fecha => setV(actual => ({ ...actual, fecha, ...(fechaValida(fecha) ? { fechaOriginalInvalida: undefined } : {}) }));
   return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>Proyecto</Text><View style={{
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -162,10 +163,7 @@ export function EditorBloque({
       titulo
     })} placeholder="Ej. Repasar capítulo 2" placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
-    }]}>Día de inicio (AAAA-MM-DD)</Text><TextInput value={v.fecha || ''} onChangeText={fecha => setV({
-      ...v,
-      fecha
-    })} placeholder="AAAA-MM-DD" placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    }]}>Día de inicio (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orange, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
     }]}>Duración (días)</Text><TextInput value={String(v.dias || 1)} onChangeText={dias => setV({
       ...v,
@@ -214,13 +212,14 @@ export function EditorTarea({
   const [v, setV] = useState({
     ...value
   });
+  const cambiarFecha = fecha => setV(actual => ({ ...actual, fecha, ...(fechaValida(fecha) ? { fechaOriginalInvalida: undefined } : {}) }));
   return <View><Text style={estiloEtiqueta(T)}>Tarea</Text><TextInput value={v.texto || ''} onChangeText={texto => setV({
       ...v,
       texto
     })} placeholder="¿Qué necesitas hacer?" placeholderTextColor={T.muted} style={[C.input, {
       height: 80,
       textAlignVertical: 'top'
-    }]} multiline /><Text style={[estiloEtiqueta(T), {
+    }]} multiline /><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Fecha (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orange, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
     }]}>Tiempo estimado (minutos)</Text><View style={{
       flexDirection: 'row',

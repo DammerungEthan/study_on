@@ -1,10 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Palette, Redo2, Sigma, Table2, Trash2, Type, Underline, Undo2 } from 'lucide-react-native';
+import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Network, Palette, Redo2, Sigma, Table2, Trash2, Type, Underline, Undo2 } from 'lucide-react-native';
 import { DialogoFormula } from './DialogoFormula';
+import { DialogoMapaMental, crearHtmlMapaMental, leerModeloMapaMental, mapaMentalVacio } from './DialogoMapaMental';
 import { DialogoTabla, DialogoEnlace, DialogoExportar } from './DialogosEditorNotas';
 import { escaparHtml, vistaPreviaFormula, htmlFormula, obtenerCssKatex } from '../datos/formulas';
 import { nombreArchivoNota, descargarArchivo, htmlANotaMarkdown } from '../datos/exportacionNotas';
+import { CLAVE_ALMACENAMIENTO, id } from '../datos/constantes';
+import { guardarImagenNota, leerImagenNota, incluirImagenesEnHtml } from '../datos/almacenamiento';
+import { sanitizarHtmlNotas } from '../datos/seguridad';
 class LimiteErroresEditor extends React.Component {
   state = {
     error: null
@@ -122,6 +126,8 @@ function ContenidoEditorNotas({
 }) {
   const contenedorRef = useRef(null);
   const editorRef = useRef(null);
+  const temporizadorSerializacionRef = useRef(null);
+  const urlsImagenRef = useRef(new Set());
   const hojaScrollRef = useRef(null);
   const posicionScrollHojaRef = useRef(0);
   const posicionVentanaRef = useRef({
@@ -136,6 +142,8 @@ function ContenidoEditorNotas({
   const formulaActivaRef = useRef(null);
   const formulaSeleccionadaRef = useRef(null);
   const formulaArrastradaRef = useRef(null);
+  const mapaMentalActivoRef = useRef(null);
+  const mapaMentalSeleccionadoRef = useRef(null);
   const temporizadorTooltipRef = useRef(null);
   const [medida, setMedida] = useState(ancho);
   const [tooltip, setTooltip] = useState(null);
@@ -144,6 +152,9 @@ function ContenidoEditorNotas({
   const [urlEnlace, setUrlEnlace] = useState('');
   const [textoEnlace, setTextoEnlace] = useState('');
   const [dialogoFormula, setDialogoFormula] = useState(false);
+  const [dialogoMapaMental, setDialogoMapaMental] = useState(false);
+  const [mapaMentalInicial, setMapaMentalInicial] = useState(mapaMentalVacio);
+  const [versionDialogoMapa, setVersionDialogoMapa] = useState(0);
   const [formula, setFormula] = useState('');
   const [menuColorHoja, setMenuColorHoja] = useState(false);
   const [menuExportar, setMenuExportar] = useState(false);
@@ -159,15 +170,41 @@ function ContenidoEditorNotas({
   const paginaAncho = Math.max(360, Math.min(816, medida - (compacto ? 28 : 48)));
   const paginaAlto = Math.round(paginaAncho * 11 / 8.5);
   const margenPagina = Math.round(paginaAncho * 0.088);
-  const htmlSeguro = esHtml ? valor || '' : escaparHtml(valor || '');
+  const htmlSeguro = useMemo(() => sanitizarHtmlNotas(esHtml ? valor || '' : escaparHtml(valor || '')), [esHtml, valor]);
   const temaHoja = COLORES_HOJA.find(color => color.id === colorHoja) || COLORES_HOJA[0];
-  const contenidoHtml = () => {
-    const copia = editorRef.current?.cloneNode(true);
+  const contenidoHtml = (nodoEditor = editorRef.current) => {
+    const copia = nodoEditor?.cloneNode(true);
     if (!copia) return '';
-    copia.querySelectorAll('img, .formula-matematica').forEach(elemento => {
+    copia.querySelectorAll('img').forEach(imagen => {
+      const imagenId = imagen.getAttribute('data-study-media');
+      if (imagenId) imagen.setAttribute('src', `study-on-media:${imagenId}`);
+      imagen.style.outline = '';
+    });
+    copia.querySelectorAll('.formula-matematica').forEach(elemento => {
       elemento.style.outline = '';
     });
+    copia.querySelectorAll('.study-mindmap').forEach(elemento => {
+      elemento.style.outline = '';
+      elemento.style.outlineOffset = '';
+    });
     return copia.innerHTML;
+  };
+  const guardarContenidoEditor = (nodoEditor = editorRef.current) => {
+    clearTimeout(temporizadorSerializacionRef.current);
+    temporizadorSerializacionRef.current = null;
+    onChange(contenidoHtml(nodoEditor));
+  };
+  const programarGuardadoEditor = () => {
+    clearTimeout(temporizadorSerializacionRef.current);
+    temporizadorSerializacionRef.current = setTimeout(guardarContenidoEditor, 450);
+  };
+  const pegarContenidoSeguro = evento => {
+    evento.preventDefault();
+    const portapapeles = evento.clipboardData;
+    const html = portapapeles?.getData('text/html');
+    if (html) document.execCommand('insertHTML', false, sanitizarHtmlNotas(html));
+    else document.execCommand('insertText', false, portapapeles?.getData('text/plain') || '');
+    guardarContenidoEditor();
   };
   const mostrarTooltip = (etiqueta, evento) => {
     clearTimeout(temporizadorTooltipRef.current);
@@ -184,18 +221,50 @@ function ContenidoEditorNotas({
   };
   useEffect(() => {
     if (Platform.OS !== 'web' || !editorRef.current) return;
-    editorRef.current.innerHTML = htmlSeguro;
+    const editor = editorRef.current;
+    let cancelado = false;
+    const urlsLocales = [];
+    urlsImagenRef.current.forEach(url => URL.revokeObjectURL(url));
+    urlsImagenRef.current.clear();
+    editor.innerHTML = htmlSeguro;
     let cambioFormula = false;
-    editorRef.current.querySelectorAll('.formula-matematica[data-latex]').forEach(nodo => {
+    editor.querySelectorAll('.formula-matematica[data-latex]').forEach(nodo => {
       const latex = nodo.getAttribute('data-latex');
       if (!latex) return;
       nodo.outerHTML = htmlFormula(latex);
       cambioFormula = true;
     });
-    if (cambioFormula) onChange(contenidoHtml());
+    if (cambioFormula) guardarContenidoEditor();
+    const cargarImagenes = async () => {
+      for (const imagen of editor.querySelectorAll('img[src^="study-on-media:"]')) {
+        const imagenId = imagen.getAttribute('data-study-media') || imagen.getAttribute('src').slice('study-on-media:'.length);
+        const blob = await leerImagenNota(CLAVE_ALMACENAMIENTO, imagenId);
+        if (cancelado) return;
+        if (!(blob instanceof Blob)) continue;
+        const url = URL.createObjectURL(blob);
+        urlsLocales.push(url);
+        urlsImagenRef.current.add(url);
+        imagen.setAttribute('data-study-media', imagenId);
+        imagen.src = url;
+      }
+    };
+    cargarImagenes().catch(error => console.error('No se pudo cargar una imagen de la nota:', error));
     imagenActivaRef.current = null;
     setImagenActiva(false);
+    return () => {
+      cancelado = true;
+      if (temporizadorSerializacionRef.current) guardarContenidoEditor(editor);
+      urlsLocales.forEach(url => {
+        URL.revokeObjectURL(url);
+        urlsImagenRef.current.delete(url);
+      });
+    };
   }, [notaId]);
+  useEffect(() => () => {
+    clearTimeout(temporizadorSerializacionRef.current);
+    urlsImagenRef.current.forEach(url => URL.revokeObjectURL(url));
+    urlsImagenRef.current.clear();
+  }, []);
   const guardarSeleccion = () => {
     const seleccion = window.getSelection();
     if (seleccion?.rangeCount && editorRef.current?.contains(seleccion.anchorNode)) {
@@ -269,6 +338,87 @@ function ContenidoEditorNotas({
     setFormula('');
     setDialogoFormula(true);
   };
+  const abrirDialogoMapaMental = () => {
+    guardarSeleccion();
+    guardarPosicionFormula();
+    mapaMentalActivoRef.current = null;
+    setMapaMentalInicial(mapaMentalVacio());
+    setVersionDialogoMapa(version => version + 1);
+    setDialogoMapaMental(true);
+  };
+  const cerrarDialogoMapaMental = () => {
+    setDialogoMapaMental(false);
+    mapaMentalActivoRef.current = null;
+    seleccionGuardadaRef.current = null;
+    restaurarPosicionHoja();
+  };
+  const guardarMapaMental = modelo => {
+    const html = crearHtmlMapaMental(modelo);
+    const editor = editorRef.current;
+    const anterior = mapaMentalActivoRef.current;
+    if (anterior && editor?.contains(anterior)) {
+      const temporal = document.createElement('div');
+      temporal.innerHTML = html;
+      const nuevo = temporal.firstElementChild;
+      anterior.replaceWith(nuevo);
+      nuevo.style.outline = `2px solid ${T.accent}`;
+      nuevo.style.outlineOffset = '2px';
+      mapaMentalSeleccionadoRef.current = nuevo;
+      mapaMentalActivoRef.current = null;
+      guardarContenidoEditor();
+    } else if (editor) {
+      restaurarSeleccion();
+      const seleccion = window.getSelection();
+      let rango = seleccion?.rangeCount ? seleccion.getRangeAt(0) : null;
+      if (!rango || !editor.contains(rango.commonAncestorContainer)) {
+        rango = document.createRange();
+        rango.selectNodeContents(editor);
+        rango.collapse(false);
+      }
+      rango.deleteContents();
+      const temporal = document.createElement('div');
+      temporal.innerHTML = `${html}<p><br></p>`;
+      const mapaNuevo = temporal.firstElementChild;
+      const parrafoFinal = temporal.lastElementChild;
+      const fragmento = document.createDocumentFragment();
+      while (temporal.firstChild) fragmento.appendChild(temporal.firstChild);
+      rango.insertNode(fragmento);
+      mapaNuevo.style.outline = `2px solid ${T.accent}`;
+      mapaNuevo.style.outlineOffset = '2px';
+      seleccion?.removeAllRanges();
+      const cursor = document.createRange();
+      cursor.selectNodeContents(parrafoFinal);
+      cursor.collapse(true);
+      seleccion?.addRange(cursor);
+      mapaMentalSeleccionadoRef.current = mapaNuevo;
+      guardarContenidoEditor();
+    }
+    setDialogoMapaMental(false);
+    mapaMentalActivoRef.current = null;
+    seleccionGuardadaRef.current = null;
+    restaurarPosicionHoja();
+  };
+  const editarMapaMental = evento => {
+    const mapa = evento.target.closest?.('.study-mindmap[data-mindmap-json]');
+    if (!mapa || !editorRef.current?.contains(mapa)) return;
+    evento.preventDefault();
+    guardarPosicionFormula();
+    mapaMentalActivoRef.current = mapa;
+    mapaMentalSeleccionadoRef.current = mapa;
+    setMapaMentalInicial(leerModeloMapaMental(mapa));
+    setVersionDialogoMapa(version => version + 1);
+    setDialogoMapaMental(true);
+  };
+  const manejarClicMapaMental = evento => {
+    const mapa = evento.target.closest?.('.study-mindmap[data-mindmap-json]');
+    const anterior = mapaMentalSeleccionadoRef.current;
+    if (anterior && anterior !== mapa) anterior.style.outline = '';
+    mapaMentalSeleccionadoRef.current = mapa && editorRef.current?.contains(mapa) ? mapa : null;
+    if (mapaMentalSeleccionadoRef.current) {
+      mapaMentalSeleccionadoRef.current.style.outline = `2px solid ${T.accent}`;
+      mapaMentalSeleccionadoRef.current.style.outlineOffset = '2px';
+    }
+  };
   const cerrarDialogoFormula = () => {
     setDialogoFormula(false);
     formulaActivaRef.current = null;
@@ -281,7 +431,7 @@ function ContenidoEditorNotas({
     editor.focus();
     restaurarSeleccion();
     document.execCommand(comando, false, argumento);
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const abrirSelectorColor = () => {
     guardarSeleccion();
@@ -294,7 +444,7 @@ function ContenidoEditorNotas({
     restaurarSeleccion();
     document.execCommand('styleWithCSS', false, true);
     document.execCommand('foreColor', false, evento.target.value);
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
     onColorTextoChange?.(evento.target.value);
   };
   const boton = (etiqueta, Icono, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({
@@ -340,13 +490,27 @@ function ContenidoEditorNotas({
         restaurarSeleccion();
         const seleccion = window.getSelection();
         const rango = seleccion?.rangeCount ? seleccion.getRangeAt(0) : null;
-        const nuevaImagen = document.createElement('img');
-        nuevaImagen.src = lienzo.toDataURL('image/jpeg', 0.82);
-        nuevaImagen.alt = 'Imagen de apuntes';
-        nuevaImagen.style.cssText = 'display:block;width:75%;max-width:100%;height:auto;margin:14px auto;border-radius:5px;cursor:pointer';
-        if (rango && editor.contains(rango.commonAncestorContainer)) rango.insertNode(nuevaImagen);else editor.appendChild(nuevaImagen);
-        seleccionarImagen(nuevaImagen);
-        onChange(contenidoHtml());
+        const insertarBlob = async blob => {
+          const nuevaImagen = document.createElement('img');
+          nuevaImagen.alt = 'Imagen de apuntes';
+          nuevaImagen.style.cssText = 'display:block;width:75%;max-width:100%;height:auto;margin:14px auto;border-radius:5px;cursor:pointer';
+          if (blob) {
+            const imagenId = `${notaId}-${id()}`;
+            if (await guardarImagenNota(CLAVE_ALMACENAMIENTO, imagenId, blob, notaId)) {
+              const url = URL.createObjectURL(blob);
+              urlsImagenRef.current.add(url);
+              nuevaImagen.dataset.studyMedia = imagenId;
+              nuevaImagen.src = url;
+            }
+          }
+          if (!nuevaImagen.src) nuevaImagen.src = lienzo.toDataURL('image/jpeg', 0.82);
+          if (rango && editor.contains(rango.commonAncestorContainer)) rango.insertNode(nuevaImagen);else editor.appendChild(nuevaImagen);
+          seleccionarImagen(nuevaImagen);
+          guardarContenidoEditor();
+        };
+        if (typeof lienzo.toBlob === 'function') {
+          lienzo.toBlob(blob => insertarBlob(blob).catch(error => console.error('No se pudo guardar la imagen:', error)), 'image/jpeg', 0.82);
+        } else insertarBlob(null);
       };
       imagen.src = String(lector.result);
     };
@@ -377,7 +541,7 @@ function ContenidoEditorNotas({
     imagen.style.maxWidth = '100%';
     imagen.style.height = 'auto';
     setAnchoImagen(anchoSeguro);
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const alinearImagen = alineacion => {
     const imagen = imagenActivaRef.current;
@@ -386,13 +550,13 @@ function ContenidoEditorNotas({
     imagen.style.display = alineacion === 'center' ? 'block' : 'inline';
     imagen.style.margin = alineacion === 'left' ? '4px 16px 12px 0' : alineacion === 'right' ? '4px 0 12px 16px' : '14px auto';
     setAlineacionImagen(alineacion);
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const eliminarImagen = () => {
     imagenActivaRef.current?.remove();
     imagenActivaRef.current = null;
     setImagenActiva(false);
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const abrirEnlace = () => {
     guardarSeleccion();
@@ -416,7 +580,7 @@ function ContenidoEditorNotas({
       const texto = (textoEnlace.trim() || url).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       document.execCommand('insertHTML', false, `<a href="${url.replace(/"/g, '%22')}" target="_blank" rel="noopener noreferrer">${texto}</a>`);
     }
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
     setDialogoEnlace(false);
   };
   const aplicarTamano = valorTamano => {
@@ -433,7 +597,7 @@ function ContenidoEditorNotas({
       span.innerHTML = nodo.innerHTML;
       nodo.replaceWith(span);
     });
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const insertarFormula = () => {
     if (!formula.trim()) return;
@@ -443,7 +607,7 @@ function ContenidoEditorNotas({
       anterior.outerHTML = html;
       formulaActivaRef.current = null;
       formulaSeleccionadaRef.current = null;
-      onChange(contenidoHtml());
+      guardarContenidoEditor();
     } else {
       const editor = editorRef.current;
       if (!editor) return;
@@ -468,7 +632,7 @@ function ContenidoEditorNotas({
       cursor.collapse(true);
       seleccion.addRange(cursor);
       formulaSeleccionadaRef.current = null;
-      onChange(contenidoHtml());
+      guardarContenidoEditor();
     }
     setDialogoFormula(false);
     formulaActivaRef.current = null;
@@ -498,12 +662,20 @@ function ContenidoEditorNotas({
   };
   const manejarTeclaEditor = evento => {
     if (!['Backspace', 'Delete'].includes(evento.key)) return;
+    const mapa = mapaMentalSeleccionadoRef.current;
+    if (mapa && editorRef.current?.contains(mapa)) {
+      evento.preventDefault();
+      mapa.remove();
+      mapaMentalSeleccionadoRef.current = null;
+      guardarContenidoEditor();
+      return;
+    }
     const bloque = formulaSeleccionadaRef.current;
     if (!bloque || !editorRef.current?.contains(bloque)) return;
     evento.preventDefault();
     bloque.remove();
     formulaSeleccionadaRef.current = null;
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const iniciarArrastreFormula = evento => {
     const bloque = evento.target.closest?.('.formula-matematica[data-latex]');
@@ -521,13 +693,13 @@ function ContenidoEditorNotas({
     const rango = punto.cloneRange();
     rango.insertNode(bloque);
     formulaArrastradaRef.current = null;
-    onChange(contenidoHtml());
+    guardarContenidoEditor();
   };
   const exportarNota = async formato => {
     if (!formato) return;
     setMenuExportar(false);
     try {
-      const html = contenidoHtml();
+      const html = await incluirImagenesEnHtml(contenidoHtml(), CLAVE_ALMACENAMIENTO);
       const temporal = document.createElement('div');
       temporal.innerHTML = html;
       let contenido, extension;
@@ -555,6 +727,13 @@ function ContenidoEditorNotas({
     a { color: #2456a6 }
     .formula-matematica { overflow: visible !important; page-break-inside: avoid }
     .katex-display { margin: 0.6em 0 }
+    .study-mindmap { margin: 18px auto; padding: 18px; border: 1px solid ${T.accent}88; border-radius: 14px; text-align: center; page-break-inside: avoid }
+    .study-mindmap-center { display: inline-block; max-width: 90%; padding: 10px 18px; border-radius: 12px; background: ${T.accent}; color: #fff; font-weight: 700 }
+    .study-mindmap-branches { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid ${T.accent}88 }
+    .study-mindmap-branch { flex: 1 1 120px; min-width: 100px; max-width: 220px; padding: 9px 12px; border: 1px solid #cbd3df; border-radius: 10px; background: #f1f4f8; color: #202838 }
+    .study-mindmap-label { display: block; font-weight: 700; overflow-wrap: anywhere }
+    .study-mindmap-children { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #d5dbe5 }
+    .study-mindmap-child { padding: 5px 7px; border-radius: 7px; background: #fff; color: #536071; font-size: .88em; overflow-wrap: anywhere }
   </style>
 </head>
 <body>
@@ -570,19 +749,21 @@ function ContenidoEditorNotas({
       // En Electron (escritorio Linux) usamos el diálogo de guardar y el IPC.
       if (typeof window !== 'undefined' && window.electronAPI) {
         try {
-          const result = await window.electronAPI.showSaveDialog({
+          const opciones = {
             defaultPath: nombreSugerido,
             filters: [{
               name: formato.toUpperCase(),
               extensions: [extension]
             }]
-          });
-          if (result.canceled || !result.filePath) return;
-          const guardado = formato === 'pdf' ? await window.electronAPI.exportPdf(contenido, result.filePath) : await window.electronAPI.saveFile(result.filePath, contenido);
+          };
+          const guardado = formato === 'pdf'
+            ? await window.electronAPI.exportPdf(contenido, opciones)
+            : await window.electronAPI.saveFile(opciones, contenido);
+          if (guardado?.canceled) return;
           if (guardado && guardado.success === false) {
             throw new Error(guardado.error || 'No se pudo guardar el archivo.');
           }
-          setAvisoExportar(`Nota exportada: ${result.filePath}`);
+          setAvisoExportar(`Nota exportada: ${guardado.filePath || nombreSugerido}`);
           setTimeout(() => setAvisoExportar(''), 5000);
           return;
         } catch (electronError) {
@@ -691,7 +872,7 @@ function ContenidoEditorNotas({
           backgroundColor: T.line,
           marginVertical: 3
         }} />
-        {boton('Insertar enlace', Link2, abrirEnlace)}{boton('Insertar fórmula matemática', Sigma, abrirDialogoFormula)}{boton('Insertar tabla', Table2, abrirDialogoTabla)}{boton('Insertar imagen', ImagePlus, abrirSelectorImagen)}
+        {boton('Insertar enlace', Link2, abrirEnlace)}{boton('Insertar fórmula matemática', Sigma, abrirDialogoFormula)}{boton('Insertar mapa mental', Network, abrirDialogoMapaMental)}{boton('Insertar tabla', Table2, abrirDialogoTabla)}{boton('Insertar imagen', ImagePlus, abrirSelectorImagen)}
         {boton('Color del texto seleccionado', Palette, abrirSelectorColor)}
         <input ref={entradaColorRef} type="color" value={colorTexto} onChange={aplicarColorTexto} aria-label="Elegir color del texto" title="Color del texto" onMouseEnter={evento => mostrarTooltip('Elegir color del texto', evento)} onMouseLeave={ocultarTooltip} style={{
           width: 25,
@@ -812,6 +993,7 @@ function ContenidoEditorNotas({
           elevation: 5
         }}>
         <div ref={editorRef} contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-label="Editor de apuntes" onClick={evento => {
+            manejarClicMapaMental(evento);
             manejarClicFormula(evento);
             const imagen = evento.target.closest?.('img');
             if (imagen && editorRef.current?.contains(imagen)) seleccionarImagen(imagen);else if (!evento.target.closest?.('.formula-matematica') && imagenActivaRef.current) {
@@ -819,11 +1001,11 @@ function ContenidoEditorNotas({
               imagenActivaRef.current = null;
               setImagenActiva(false);
             }
-          }} onDoubleClick={editarFormula} onKeyDown={manejarTeclaEditor} onDragStart={iniciarArrastreFormula} onDragOver={evento => {
+          }} onDoubleClick={evento => { editarFormula(evento); editarMapaMental(evento); }} onPaste={pegarContenidoSeguro} onKeyDown={manejarTeclaEditor} onDragStart={iniciarArrastreFormula} onDragOver={evento => {
             if (formulaArrastradaRef.current) evento.preventDefault();
           }} onDrop={moverFormula} onDragEnd={() => {
             formulaArrastradaRef.current = null;
-          }} onInput={() => onChange(contenidoHtml())} style={{
+          }} onInput={programarGuardadoEditor} onBlur={guardarContenidoEditor} style={{
             outline: 'none',
             minHeight: paginaAlto - margenPagina * 2,
             color: temaHoja.tinta,
@@ -900,6 +1082,7 @@ function ContenidoEditorNotas({
     <DialogoEnlace {...propsDialogoEnlace} />
     <DialogoExportar {...propsDialogoExportar} />
     <DialogoFormula visible={dialogoFormula} formula={formula} onChange={setFormula} editando={Boolean(formulaActivaRef.current)} alCerrar={cerrarDialogoFormula} alInsertar={insertarFormula} T={T} temaHoja={temaHoja} renderizarFormula={vistaPreviaFormula} />
+    <DialogoMapaMental key={versionDialogoMapa} visible={dialogoMapaMental} T={T} compacto={compacto} mapaInicial={mapaMentalInicial} editando={Boolean(mapaMentalActivoRef.current)} alCerrar={cerrarDialogoMapaMental} alGuardar={guardarMapaMental} />
     {avisoExportar ? <View pointerEvents="none" style={{
       position: 'absolute',
       left: 0,

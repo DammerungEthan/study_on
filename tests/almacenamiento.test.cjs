@@ -1,0 +1,178 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { cargarModulo } = require('./cargarModulo.cjs');
+
+const almacen = new Map();
+let fallarLectura = false;
+let fallarEscritura = false;
+const asyncStorage = {
+  async getItem(clave) { if (fallarLectura) throw new Error('cuota/lectura denegada'); return almacen.get(clave) ?? null; },
+  async getAllKeys() { return [...almacen.keys()]; },
+  async setItem(clave, valor) { if (fallarEscritura) throw new Error('cuota agotada'); almacen.set(clave, valor); },
+  async removeItem(clave) { almacen.delete(clave); }
+};
+const storage = cargarModulo('src/datos/almacenamiento.js', { '@react-native-async-storage/async-storage': asyncStorage });
+
+test('restaura cuerpos de notas antes de devolver el estado recuperado', async () => {
+  const guardados = new Map();
+  const paquete = { proyectos: [{ id: 'p', notas: [{ titulo: 'Proyecto', contenido: '<p>Texto</p>' }] }], semestres: [{ asignaturas: [{ notas: [{ id: 'n', titulo: 'Integral', contenido: '<span data-latex="x">x</span>' }] }] }] };
+  const resultado = await storage.restaurarContenidosRespaldo(paquete, {
+    clave: 'restaurar', sanitizar: contenido => contenido,
+    separarImagenes: async contenido => contenido,
+    guardarContenidos: async (_clave, contenidos) => { Object.entries(contenidos).forEach(([notaId, contenido]) => guardados.set(notaId, contenido)); return true; },
+    generarId: () => 'id-generado'
+  });
+  assert.equal(guardados.get(resultado.datos.proyectos[0].notas[0].id), '<p>Texto</p>');
+  assert.equal(resultado.contenidos.n, '<span data-latex="x">x</span>');
+  assert.deepEqual(paquete.proyectos[0].notas[0].contenido, '<p>Texto</p>');
+});
+
+test('no entrega un estado para instalar si falla guardar una nota restaurada', async () => {
+  await assert.rejects(storage.restaurarContenidosRespaldo({ semestres: [{ asignaturas: [{ notas: [{ id: 'n', contenido: '<p>nota</p>' }] }] }] }, {
+    clave: 'restaurar', sanitizar: html => html, separarImagenes: async html => html,
+    guardarContenidos: async () => false, generarId: () => 'id'
+  }), /No se pudieron guardar todos los apuntes/);
+});
+
+test('guarda, carga y respalda el cuerpo de una nota con fórmula e imagen referenciada', async () => {
+  almacen.clear();
+  const datos = { proyectos: [], semestres: [{ asignaturas: [{ notas: [{ id: 'n-1', titulo: 'Cálculo' }] }] }] };
+  const cuerpo = '<p>Integral</p><span class="formula-matematica" data-latex="\\int_0^1 x dx"></span><img src="study-on-media:img-1">';
+  assert.equal(await storage.guardarContenidoNota('test', 'n-1', cuerpo), true);
+  assert.equal(await storage.leerContenidoNota('test', 'n-1'), cuerpo);
+  const respaldo = await storage.incluirContenidosNotas(datos, 'test');
+  assert.equal(respaldo.semestres[0].asignaturas[0].notas[0].contenido, cuerpo);
+  assert.equal((await storage.importarRespaldo(storage.exportarRespaldo(respaldo))).semestres[0].asignaturas[0].notas[0].contenido, cuerpo);
+});
+
+test('distingue datos válidos, vacío y JSON corrupto sin reemplazar datos válidos', async () => {
+  almacen.clear();
+  const clave = 'app-state';
+  almacen.set(clave, storage.envolverDatos({ tareas: [{ id: 'conservada' }] }, 2));
+  const valido = await storage.cargarDatos(clave);
+  assert.equal(valido.datos.tareas[0].id, 'conservada');
+  assert.equal(valido.origen, 'AsyncStorage');
+  almacen.set(clave, '{ roto');
+  const corrupto = await storage.cargarDatos(clave);
+  assert.equal(corrupto.datos, null);
+  assert.equal(corrupto.corruptos, 1);
+  assert.throws(() => storage.importarRespaldo('{ roto'));
+  assert.throws(() => storage.importarRespaldo(JSON.stringify({ formato: 'study-on-respaldo', version: 1, datos: { tareas: 'no es una lista' } })), /debe ser una lista/);
+  assert.throws(() => storage.importarRespaldo(JSON.stringify({ formato: 'study-on-respaldo', version: 1, datos: { semestres: [{ asignaturas: [null] }] } })), /no es válida/);
+});
+
+test('elimina el cuerpo guardado de forma idempotente', async () => {
+  almacen.clear();
+  await storage.guardarContenidoNota('test', 'borrar', '<p>Nota</p>');
+  await storage.borrarContenidoNota('test', 'borrar');
+  assert.equal(await storage.leerContenidoNota('test', 'borrar'), null);
+});
+
+test('un almacenamiento vacío no se confunde con una lectura fallida', async () => {
+  almacen.clear();
+  fallarLectura = false;
+  assert.equal((await storage.cargarDatos('vacio')).datos, null);
+  fallarLectura = true;
+  const resultado = await storage.cargarDatos('ilegible');
+  assert.equal(resultado.datos, null);
+  assert.match(resultado.error, /AsyncStorage/);
+  fallarLectura = false;
+});
+
+test('informa el fallo de escritura cuando se agota la cuota del fallback', async () => {
+  almacen.clear();
+  fallarEscritura = true;
+  const resultado = await storage.guardarDatos('cuota', { notas: [] });
+  assert.equal(resultado.ok, false);
+  assert.match(resultado.error, /cuota agotada/);
+  fallarEscritura = false;
+});
+
+test('migra imagen base64 a Blob y cambia el HTML solo tras guardar con éxito', async () => {
+  const atributos = { src: 'data:image/png;base64,iVBORw==' };
+  const imagen = { getAttribute: clave => atributos[clave] || null, setAttribute: (clave, valor) => { atributos[clave] = valor; } };
+  let blobGuardado;
+  await storage.migrarNodosImagenBase64([imagen], 'img-test', 'n1', async (_clave, id, blob, notaId) => {
+    assert.equal(id, 'imagen-1'); assert.equal(notaId, 'n1'); blobGuardado = blob; return true;
+  }, () => 'imagen-1');
+  assert.equal(blobGuardado.type, 'image/png');
+  assert.deepEqual([...new Uint8Array(await blobGuardado.arrayBuffer())], [137, 80, 78, 71]);
+  assert.equal(atributos.src, 'study-on-media:imagen-1');
+  assert.equal(atributos['data-study-media'], 'imagen-1');
+});
+
+test('conserva la imagen base64 en HTML si no pudo persistir el Blob', async () => {
+  const src = 'data:image/png;base64,iVBORw==';
+  const atributos = { src };
+  const imagen = { getAttribute: clave => atributos[clave] || null, setAttribute: (clave, valor) => { atributos[clave] = valor; } };
+  await storage.migrarNodosImagenBase64([imagen], 'img-test', 'n1', async () => false, () => 'no-guardar');
+  assert.equal(atributos.src, src);
+  assert.equal(atributos['data-study-media'], undefined);
+});
+
+test('lee el fallback nuevo en lugar del valor viejo si falla una escritura de IndexedDB', async t => {
+  const registros = new Map();
+  let fallarPut = false;
+  const base = {
+    objectStoreNames: { contains: () => true },
+    transaction() {
+      const transaccion = {};
+      transaccion.objectStore = () => ({
+        put(valor, clave) {
+          if (fallarPut) throw new Error('cuota IndexedDB agotada');
+          registros.set(clave, valor);
+          setTimeout(() => transaccion.oncomplete?.(), 0);
+          return { result: clave };
+        },
+        get(clave) {
+          const solicitud = { result: registros.get(clave) };
+          setTimeout(() => transaccion.oncomplete?.(), 0);
+          return solicitud;
+        },
+        delete(clave) {
+          registros.delete(clave);
+          setTimeout(() => transaccion.oncomplete?.(), 0);
+          return { result: undefined };
+        },
+        getAllKeys() {
+          const solicitud = { result: [...registros.keys()] };
+          setTimeout(() => { solicitud.onsuccess?.(); transaccion.oncomplete?.(); }, 0);
+          return solicitud;
+        }
+      });
+      return transaccion;
+    }
+  };
+  global.indexedDB = {
+    open() {
+      const solicitud = {};
+      setTimeout(() => {
+        solicitud.result = base;
+        solicitud.onsuccess?.();
+      }, 0);
+      return solicitud;
+    }
+  };
+  t.after(() => { delete global.indexedDB; });
+
+  almacen.clear();
+  assert.equal(await storage.escribirClave('fallback-coherente', 'versión anterior'), true);
+  fallarPut = true;
+  assert.equal(await storage.escribirClave('fallback-coherente', 'versión nueva'), true);
+  assert.equal(await storage.leerClave('fallback-coherente'), 'versión nueva');
+
+  fallarPut = false;
+  assert.equal(await storage.guardarImagenNota('lote', 'img-1', new Blob(['imagen']), 'n1'), true);
+  fallarPut = true;
+  assert.equal(await storage.guardarContenidosNotasEnLote('lote', { n1: '<p>uno</p><img src="study-on-media:img-1">', n2: '<p>dos</p>' }), true);
+  assert.equal(await storage.leerContenidoNota('lote', 'n1'), '<p>uno</p><img src="study-on-media:img-1">');
+  assert.equal(await storage.leerContenidoNota('lote', 'n2'), '<p>dos</p>');
+  assert.ok(await storage.leerImagenNota('lote', 'img-1'), 'la limpieza debe conservar el medio usado desde AsyncStorage');
+
+  fallarPut = false;
+  assert.equal(await storage.guardarImagenNota('lote', 'img-huerfana', new Blob(['sin uso']), 'nota-huerfana'), true);
+  assert.equal(await storage.guardarContenidoNota('lote', 'nota-huerfana', '<p>sin imagen</p>'), true);
+  assert.equal(await storage.leerImagenNota('lote', 'img-huerfana'), null, 'la limpieza debe retirar medios realmente huérfanos');
+  assert.equal(await storage.guardarContenidosNotasEnLote('lote', { n3: '<p>tres</p>' }), true);
+  assert.equal(await storage.leerContenidoNota('lote', 'n3'), '<p>tres</p>');
+});

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { BookOpen, Folder, GripVertical, X } from 'lucide-react-native';
-import { id } from '../datos/constantes';
+import { fechaValida, id } from '../datos/constantes';
 import { COLORES_HOJA } from './EditorNotas';
 import { BotonIcono } from './ElementosBase';
 import { DetalleBloque, EditorBloque, EditorEventoSemana, EditorProyecto, EditorTarea } from './Editores';
@@ -215,8 +215,12 @@ export function ModalesInicio(props) {
               }}>Se sincroniza con tus estadísticas</Text></View><BotonIcono onPress={() => setModal('')} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
  {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
  {modal === 'bloque' && <EditorBloque value={edicion || {}} proyectos={proyectos} T={T} C={C} onSave={guardarBloque} onDelete={eliminarBloque} onClose={() => setModal('')} />}
- {modal === 'eventoSemana' && <EditorEventoSemana value={edicion || {}} T={T} C={C} onSave={guardarEventoSemanal} onDelete={eliminarEventoSemanal} onClose={() => setModal('')} />}
+ {modal === 'eventoSemana' && <EditorEventoSemana value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarEventoSemanal} onDelete={eliminarEventoSemanal} onClose={() => setModal('')} />}
  {(modal === 'tarea' || modal === 'editarTarea') && <EditorTarea value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={modal === 'editarTarea' ? v => {
+            if (!fechaValida(v.fecha)) {
+              setAviso('La tarea necesita una fecha válida (AAAA-MM-DD).');
+              return;
+            }
             actualizarDato('tareas', datos.tareas.map(t => t.id === edicion.id ? {
               ...t,
               ...v

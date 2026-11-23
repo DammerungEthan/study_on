@@ -1,7 +1,8 @@
 // Ajustes persistentes de colores, respaldos locales y sincronización remota.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Check, Columns2, Download, LayoutDashboard, Rows3, Upload } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Check, Download, Upload } from 'lucide-react-native';
+import { TIPOGRAFIAS, ESTILOS_CONTROLES } from '../datos/presentacion';
 
 const NOMBRES_TEMA = {
   'Violeta nocturno': 'Violeta profundo',
@@ -49,27 +50,79 @@ function SelectorTemas({ T, paletas, tema, alCambiarTema }) {
   return <>{lista('Temas claros', false)}{lista('Temas oscuros', true)}</>;
 }
 
-const DISTRIBUCIONES = [
-  { id: 'clasica', nombre: 'Clásica', descripcion: 'Timeline amplio y panel lateral', Icono: Columns2, preview: ['62%', '38%'] },
-  { id: 'agenda', nombre: 'Agenda', descripcion: 'Timeline arriba y tres columnas', Icono: Rows3, preview: ['100%', '32%', '32%', '32%'] },
-  { id: 'enfoque', nombre: 'Enfoque', descripcion: 'Temporizador junto a tareas', Icono: LayoutDashboard, preview: ['40%', '60%'] }
-];
-
-function SelectorDistribucion({ T, distribucion, alCambiarDistribucion }) {
-  return <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: T.line, gap: 8 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><LayoutDashboard size={14} color={T.accent} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Distribución del tablero</Text></View>
-    <Text style={{ color: T.muted, fontSize: 9 }}>Elige cómo organizar los bloques principales de estudio.</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {DISTRIBUCIONES.map(opcion => {
-        const activa = distribucion === opcion.id;
-        return <Pressable key={opcion.id} onPress={() => alCambiarDistribucion(opcion.id)} accessibilityRole="button" accessibilityLabel={`Usar distribución ${opcion.nombre}`} style={{ width: 184, maxWidth: '100%', padding: 10, borderRadius: 12, borderWidth: activa ? 2 : 1, borderColor: activa ? T.accent : T.line, backgroundColor: activa ? T.accent + '12' : T.panel2, gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><opcion.Icono size={13} color={activa ? T.accent : T.muted} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>{opcion.nombre}</Text></View>{activa && <Check size={13} color={T.accent} />}</View>
-          <View style={{ height: 34, flexDirection: opcion.id === 'agenda' ? 'column' : 'row', gap: 3 }}>
-            {opcion.preview.map((ancho, indice) => <View key={`${ancho}-${indice}`} style={{ width: opcion.id === 'agenda' ? '100%' : ancho, height: opcion.id === 'agenda' ? (indice === 0 ? 11 : 6) : '100%', borderRadius: 3, backgroundColor: indice === 0 ? T.accent + '70' : T.line }} />)}
-          </View>
-          <Text style={{ color: T.muted, fontSize: 9 }}>{opcion.descripcion}</Text>
+function SelectorPresentacion({ T, titulo, opciones, valor, alCambiar, tipo }) {
+  return <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderColor: T.line, gap: 7 }}>
+    <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{titulo}</Text>
+    <Text style={{ color: T.muted, fontSize: 9 }}>Elige una de las cinco opciones predeterminadas.</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+      {opciones.map(opcion => {
+        const seleccionada = valor === opcion.id;
+        return <Pressable key={opcion.id} className={tipo === 'controles' ? `study-style-preview-${opcion.id}` : undefined} onPress={() => alCambiar(opcion.id)} accessibilityRole="button" accessibilityState={{ selected: seleccionada }} accessibilityLabel={`${titulo}: ${opcion.nombre}`} style={{ flexGrow: 1, flexBasis: 105, minWidth: 100, padding: 9, borderRadius: tipo === 'controles' ? opcion.radioControl : 10, borderWidth: seleccionada ? 2 : 1, borderColor: seleccionada ? T.accent : T.line, backgroundColor: seleccionada ? T.accent + '12' : T.panel2, gap: 7 }}>
+          {tipo === 'tipografia' ? <Text style={{ color: T.text, fontFamily: opcion.familia, fontSize: 17, fontWeight: '700' }}>Ag</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View className="study-style-sample-panel" style={{ flex: 1, height: 25, borderRadius: opcion.radioPanel, backgroundColor: T.panel, borderWidth: opcion.anchoBorde, borderColor: opcion.bordeAcento ? T.accent : T.line, shadowColor: '#000', shadowOpacity: opcion.sombra, shadowRadius: opcion.radioSombra, elevation: opcion.elevacion }} /><View className="study-style-sample-button" style={{ minWidth: 42, height: 24, borderRadius: opcion.radioControl, borderWidth: opcion.anchoBorde, borderColor: opcion.bordeAcento ? T.accent : T.line, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent, shadowColor: '#000', shadowOpacity: opcion.sombra, shadowRadius: Math.min(opcion.radioSombra, 8), elevation: Math.min(opcion.elevacion, 4) }}><Text style={{ color: '#fff', fontSize: 8, fontWeight: '700' }}>Botón</Text></View></View>}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5 }}><View><Text style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>{opcion.nombre}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 8, marginTop: 2 }}>{opcion.descripcion}</Text></View>{seleccionada && <Check size={13} color={T.accent} />}</View>
         </Pressable>;
       })}
+    </View>
+  </View>;
+}
+
+const METRICAS = [
+  ['anio', 'Tiempo acumulado año'],
+  ['mes', 'Tiempo acumulado mes'],
+  ['semana', 'Tiempo acumulado semana'],
+  ['dia', 'Tiempo acumulado día'],
+  ['racha', 'Racha']
+];
+
+function PreferenciasMetricas({ T, preferencias = {}, alCambiar }) {
+  const orden = preferencias.orden?.length ? preferencias.orden : METRICAS.map(([id]) => id);
+  const visibles = preferencias.visibles || METRICAS.map(([id]) => id);
+  const cambiarVisibilidad = id => {
+    const siguiente = visibles.includes(id) ? visibles.filter(item => item !== id) : [...visibles, id];
+    if (!siguiente.length) return;
+    alCambiar({ ...preferencias, orden, visibles: siguiente });
+  };
+  const mover = (id, desplazamiento) => {
+    const indice = orden.indexOf(id);
+    const destino = indice + desplazamiento;
+    if (indice < 0 || destino < 0 || destino >= orden.length) return;
+    const siguiente = [...orden];
+    [siguiente[indice], siguiente[destino]] = [siguiente[destino], siguiente[indice]];
+    alCambiar({ ...preferencias, orden: siguiente, visibles });
+  };
+  return <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderColor: T.line, gap: 7 }}>
+    <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Métricas de la portada</Text>
+    <Text style={{ color: T.muted, fontSize: 9 }}>Activa, oculta o cambia el orden de las tarjetas superiores.</Text>
+    {orden.map((id, indice) => {
+      const etiqueta = METRICAS.find(([clave]) => clave === id)?.[1];
+      if (!etiqueta) return null;
+      const visible = visibles.includes(id);
+      return <View key={id} style={{ minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Pressable onPress={() => cambiarVisibilidad(id)} accessibilityRole="checkbox" accessibilityState={{ checked: visible }} accessibilityLabel={`${visible ? 'Ocultar' : 'Mostrar'} ${etiqueta}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 5 }}>
+          <View style={{ width: 15, height: 15, borderRadius: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: visible ? T.accent : T.muted, backgroundColor: visible ? T.accent : 'transparent' }}>{visible && <Check size={10} color="#fff" />}</View>
+          <Text style={{ color: visible ? T.text : T.muted, fontSize: 10 }}>{etiqueta}</Text>
+        </Pressable>
+        <Pressable disabled={indice === 0} onPress={() => mover(id, -1)} accessibilityLabel={`Subir ${etiqueta}`} style={{ padding: 5, opacity: indice === 0 ? .35 : 1 }}><ArrowUp size={13} color={T.muted} /></Pressable>
+        <Pressable disabled={indice === orden.length - 1} onPress={() => mover(id, 1)} accessibilityLabel={`Bajar ${etiqueta}`} style={{ padding: 5, opacity: indice === orden.length - 1 ? .35 : 1 }}><ArrowDown size={13} color={T.muted} /></Pressable>
+      </View>;
+    })}
+  </View>;
+}
+
+function MetaSemanal({ T, metaMinutos, alCambiar }) {
+  const [horas, setHoras] = useState(metaMinutos ? String(Math.round(metaMinutos / 6) / 10) : '');
+  useEffect(() => setHoras(metaMinutos ? String(Math.round(metaMinutos / 6) / 10) : ''), [metaMinutos]);
+  const guardar = () => {
+    const numero = Number(horas.replace(',', '.'));
+    alCambiar(Number.isFinite(numero) ? Math.max(0, Math.min(168, Math.round(numero * 60))) : 0);
+  };
+  return <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderColor: T.line, gap: 7 }}>
+    <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Meta semanal de estudio</Text>
+    <Text style={{ color: T.muted, fontSize: 9 }}>Opcional. Se compara con el tiempo real registrado; usa 0 para desactivarla.</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+      <TextInput value={horas} onChangeText={setHoras} onBlur={guardar} onSubmitEditing={guardar} keyboardType="decimal-pad" accessibilityLabel="Meta semanal en horas" placeholder="0" placeholderTextColor={T.muted} style={{ width: 90, color: T.text, fontSize: 11, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 }} />
+      <Text style={{ color: T.muted, fontSize: 10 }}>horas por semana</Text>
+      <Pressable onPress={() => { setHoras(''); alCambiar(0); }} style={{ marginLeft: 'auto', padding: 7 }}><Text style={{ color: T.accent, fontSize: 9, fontWeight: '700' }}>Desactivar</Text></Pressable>
     </View>
   </View>;
 }
@@ -149,14 +202,17 @@ function PanelGitHub({
 }
 
 export function PanelConfiguracion({
-  T, C, paletas, tema, distribucion, respaldoRef, alCambiarTema, alCambiarDistribucion, alExportarRespaldo,
+  T, C, paletas, tema, tipografia, estiloControles, metaSemanalMinutos = 0, preferenciasMetricas, respaldoRef, alCambiarTema, alCambiarTipografia, alCambiarEstiloControles, alCambiarMetaSemanal, alCambiarPreferenciasMetricas, alExportarRespaldo,
   alImportarRespaldo, github
 }) {
   return <View style={{ gap: 12 }}>
     <View style={[C.panel, { padding: 15 }]}>
       <Text style={{ fontSize: 13, fontWeight: '800', color: T.text }}>Apariencia</Text>
       <SelectorTemas T={T} paletas={paletas} tema={tema} alCambiarTema={alCambiarTema} />
-      <SelectorDistribucion T={T} distribucion={distribucion || 'clasica'} alCambiarDistribucion={alCambiarDistribucion} />
+      <SelectorPresentacion T={T} titulo="Tipografía" opciones={TIPOGRAFIAS} valor={tipografia} alCambiar={alCambiarTipografia} tipo="tipografia" />
+      <SelectorPresentacion T={T} titulo="Bordes y botones" opciones={ESTILOS_CONTROLES} valor={estiloControles} alCambiar={alCambiarEstiloControles} tipo="controles" />
+      <PreferenciasMetricas T={T} preferencias={preferenciasMetricas} alCambiar={alCambiarPreferenciasMetricas} />
+      <MetaSemanal T={T} metaMinutos={metaSemanalMinutos} alCambiar={alCambiarMetaSemanal} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
         <Pressable onPress={alExportarRespaldo} style={[C.button, { backgroundColor: T.panel2, paddingVertical: 8 }]}>
           <Download size={13} color={T.accent} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>Exportar respaldo JSON</Text>

@@ -73,8 +73,42 @@ export const diaInicial = () => {
 export const fechaValida = valor => {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const [anio, mes, dia] = valor.split('-').map(Number);
-  const fecha = new Date(anio, mes - 1, dia);
-  return fecha.getFullYear() === anio && fecha.getMonth() === mes - 1 && fecha.getDate() === dia;
+  const fecha = new Date(0);
+  fecha.setUTCHours(0, 0, 0, 0);
+  fecha.setUTCFullYear(anio, mes - 1, dia);
+  return fecha.getUTCFullYear() === anio && fecha.getUTCMonth() === mes - 1 && fecha.getUTCDate() === dia;
+};
+
+const fechaCivilUtc = valor => {
+  if (!fechaValida(valor)) return null;
+  const [anio, mes, dia] = valor.split('-').map(Number);
+  const fecha = new Date(0);
+  fecha.setUTCHours(0, 0, 0, 0);
+  fecha.setUTCFullYear(anio, mes - 1, dia);
+  return fecha;
+};
+
+export const diaDelAnio = (valor, anioDestino) => {
+  const fecha = fechaCivilUtc(valor);
+  if (!fecha) return 0;
+  const anio = Number.isInteger(anioDestino) ? anioDestino : fecha.getUTCFullYear();
+  const reemplazada = new Date(0);
+  reemplazada.setUTCHours(0, 0, 0, 0);
+  reemplazada.setUTCFullYear(anio, fecha.getUTCMonth(), fecha.getUTCDate());
+  const inicio = new Date(0);
+  inicio.setUTCHours(0, 0, 0, 0);
+  inicio.setUTCFullYear(anio, 0, 1);
+  return Math.floor((reemplazada.getTime() - inicio.getTime()) / 86400000);
+};
+
+export const diasEnAnio = anio => {
+  const inicio = new Date(0);
+  inicio.setUTCHours(0, 0, 0, 0);
+  inicio.setUTCFullYear(anio, 0, 1);
+  const siguiente = new Date(0);
+  siguiente.setUTCHours(0, 0, 0, 0);
+  siguiente.setUTCFullYear(anio + 1, 0, 1);
+  return (siguiente.getTime() - inicio.getTime()) / 86400000;
 };
 
 export const pad = n => String(n).padStart(2, '0');
@@ -86,7 +120,11 @@ export const parseFecha = s => {
   return new Date(y, m - 1, d);
 };
 
-export const diasEntre = (a, b) => Math.max(1, Math.round((parseFecha(b) - parseFecha(a)) / 86400000) + 1);
+export const diasEntre = (a, b) => {
+  const inicio = fechaCivilUtc(a);
+  const fin = fechaCivilUtc(b);
+  return inicio && fin ? Math.max(1, Math.round((fin - inicio) / 86400000) + 1) : 1;
+};
 
 export const horaTexto = m => `${pad(Math.floor(Math.min(1439, Math.max(0, m)) / 60))}:${pad(Math.min(59, Math.max(0, m) % 60))}`;
 
@@ -100,12 +138,23 @@ export const inicial = {
   registros: [],
   semestres: [],
   semestreActivoId: null,
+  metaMateriasTotal: 0,
+  evaluaciones: [],
   eventosSemana: [],
   tema: 'Violeta nocturno',
+  tipografia: 'lato',
+  estiloControles: 'clasico',
+  espacioTrabajo: 'ahora',
   distribucion: 'clasica',
   pantalla: 'Inicio',
   arrastrarHabilitado: false,
-  sincronizacionGithub: true
+  sincronizacionGithub: true,
+  metaSemanalMinutos: 0,
+  preferenciasMetricas: {
+    orden: ['anio', 'mes', 'semana', 'dia', 'racha'],
+    visibles: ['anio', 'mes', 'semana', 'dia', 'racha']
+  },
+  notasReanudacion: {}
 };
 
 export const colorProyecto = (key, T) => T[key] || T.accent;

@@ -1,0 +1,232 @@
+// Panel académico: semestres, avance, apuntes, evaluaciones y proyectos.
+import React, { useMemo, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Archive, ArchiveRestore, BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, ExternalLink, Link2, ListTodo, Pencil, Plus, Timer, Trash2, X, Activity } from 'lucide-react-native';
+import { fechaKey, parseFecha } from '../datos/constantes';
+import { ContenidoDeslizable } from './ElementosBase';
+import { DetalleProyectoUniversitario } from './DetalleProyectoUniversitario';
+import { calcularAnchoTarjetaUniversidad } from '../datos/presentacion';
+import { CuadriculaCalendario } from './Calendario';
+import { CampoFecha } from './CampoFecha';
+import { TIPOS_EVALUACION, validarEvaluacion } from '../datos/validacionesUniversidad';
+
+function TarjetaResumen({ titulo, valor, detalle, Icono, color, C, T, compacto, anchoTarjeta, children }) {
+  return <View style={[C.panel, { width: anchoTarjeta, minWidth: anchoTarjeta, maxWidth: anchoTarjeta, flexGrow: 0, flexShrink: 0, minHeight: 92, padding: 8, gap: 3 }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icono size={13} color={color} /><Text style={{ color: T.muted, fontSize: 9, fontWeight: '700' }}>{titulo}</Text></View>
+    <Text style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>{valor}</Text>
+    <Text style={{ color: T.muted, fontSize: 8 }}>{detalle}</Text>{children}
+  </View>;
+}
+
+export function PanelUniversidad({
+  T, C, compacto, semestres, materiasTotal, materiasCompletadas, cantidadNotas,
+  tareas, eventos, evaluaciones, proyectos, asignaturas, panelSemestres,
+  colorProyecto, onCambiarMetaMaterias,
+  onNuevaTarea, onNuevoEvento, onNuevoProyecto, onAlternarTarea, onIniciarTarea,
+  onEditarTarea, onEliminarTarea, onEditarEvento, onGuardarEvaluacion,
+  onCambiarEstadoEvaluacion, onEliminarEvaluacion, onEditarProyecto, onAgregarBloque, onArchivarProyecto,
+  onAgregarEnlace, onEliminarEnlace, registros, contenidosNotas,
+  onGuardarNotasProyecto, onCambiarContenidoNota, onEliminarNotaProyecto, ancho,
+  asignaturaMasAtencion, asignaturaMenosAtencion
+}) {
+  const [editarMeta, setEditarMeta] = useState(false);
+  const [borradorMeta, setBorradorMeta] = useState(String(materiasTotal || ''));
+  const [mostrarEvaluacion, setMostrarEvaluacion] = useState(false);
+  const [evaluacion, setEvaluacion] = useState({ titulo: '', fecha: fechaKey(new Date()), asignaturaId: '', estudiar: '', tipo: 'Parcial' });
+  const [errorEvaluacion, setErrorEvaluacion] = useState('');
+  const [idEvaluacionEditando, setIdEvaluacionEditando] = useState(null);
+  const [mostrarHistorialEvaluaciones, setMostrarHistorialEvaluaciones] = useState(false);
+  const [verArchivados, setVerArchivados] = useState(false);
+  const [enlacesAbiertos, setEnlacesAbiertos] = useState({});
+  const [nuevoEnlace, setNuevoEnlace] = useState({});
+  const [proyectoAbiertoId, setProyectoAbiertoId] = useState(null);
+  const [anchoMetricas, setAnchoMetricas] = useState(ancho || 0);
+  const [mesCalendarioEvaluaciones, setMesCalendarioEvaluaciones] = useState(() => new Date());
+  const [fechaEvaluacionSeleccionada, setFechaEvaluacionSeleccionada] = useState('');
+  const semestreActual = semestres[semestres.length - 1] || null;
+  const asignaturasActivas = semestreActual?.asignaturas || [];
+  const asignaturasEnTodosLosSemestres = semestres.flatMap(semestre => semestre.asignaturas || []);
+  const anchoTarjeta = calcularAnchoTarjetaUniversidad(anchoMetricas || ancho || 1120);
+  const materiasPendientes = materiasTotal ? Math.max(0, materiasTotal - materiasCompletadas) : null;
+  const proyectosVisibles = proyectos.filter(proyecto => Boolean(proyecto.archivado) === verArchivados);
+  const proyectoAbierto = proyectos.find(proyecto => proyecto.id === proyectoAbiertoId);
+  const hoy = fechaKey(new Date());
+  const evaluacionesOrdenadas = useMemo(() => [...evaluaciones].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.titulo).localeCompare(String(b.titulo))), [evaluaciones]);
+  const evaluacionesProximas = useMemo(() => evaluacionesOrdenadas.filter(item => !item.hecha && item.fecha >= hoy), [evaluacionesOrdenadas, hoy]);
+  const evaluacionesDelDia = fechaEvaluacionSeleccionada
+    ? evaluacionesOrdenadas.filter(item => item.fecha === fechaEvaluacionSeleccionada)
+    : mostrarHistorialEvaluaciones
+      ? evaluacionesOrdenadas.filter(item => item.hecha || item.fecha < hoy).reverse()
+      : evaluacionesProximas;
+  const desplazarMesEvaluaciones = cantidad => {
+    setMesCalendarioEvaluaciones(actual => new Date(actual.getFullYear(), actual.getMonth() + cantidad, 1));
+    setFechaEvaluacionSeleccionada('');
+  };
+  const acciones = [['Tarea', onNuevaTarea, ListTodo, T.orange], ['Evento', onNuevoEvento, CalendarDays, T.accent], ['Proyecto', onNuevoProyecto, Plus, T.accent2]];
+  const guardarMeta = () => {
+    const total = Math.max(materiasCompletadas, Math.min(500, Math.round(Number(borradorMeta) || 0)));
+    onCambiarMetaMaterias(total);
+    setBorradorMeta(String(total));
+    setEditarMeta(false);
+  };
+  const guardarEvaluacion = () => {
+    const evaluacionOriginal = idEvaluacionEditando ? evaluaciones.find(item => item.id === idEvaluacionEditando) : null;
+    const asignaturasValidas = evaluacionOriginal?.asignaturaId && !asignaturasActivas.some(item => item.id === evaluacionOriginal.asignaturaId)
+      ? [...asignaturasActivas, { id: evaluacionOriginal.asignaturaId }]
+      : asignaturasActivas;
+    const error = validarEvaluacion({
+      evaluacion,
+      asignaturas: asignaturasValidas,
+      evaluaciones,
+      hoy,
+      idEditando: idEvaluacionEditando
+    });
+    if (error) return setErrorEvaluacion(error);
+    const actual = evaluacionOriginal;
+    onGuardarEvaluacion({
+      ...actual,
+      ...evaluacion,
+      titulo: evaluacion.titulo.trim(),
+      estudiar: evaluacion.estudiar.trim(),
+      id: idEvaluacionEditando || `eval-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      hecha: Boolean(actual?.hecha)
+    });
+    setEvaluacion({ titulo: '', fecha: fechaEvaluacionSeleccionada || hoy, asignaturaId: asignaturasActivas[0]?.id || '', estudiar: '', tipo: 'Parcial' });
+    setIdEvaluacionEditando(null);
+    setErrorEvaluacion('');
+    setMostrarEvaluacion(false);
+  };
+  const abrirFormularioEvaluacion = (fecha = fechaEvaluacionSeleccionada || hoy) => {
+    setIdEvaluacionEditando(null);
+    setEvaluacion({ titulo: '', fecha, asignaturaId: asignaturasActivas[0]?.id || '', estudiar: '', tipo: 'Parcial' });
+    setErrorEvaluacion('');
+    setMostrarHistorialEvaluaciones(false);
+    setMostrarEvaluacion(true);
+    const fechaFormulario = parseFecha(fecha);
+    if (fechaFormulario) setMesCalendarioEvaluaciones(new Date(fechaFormulario.getFullYear(), fechaFormulario.getMonth(), 1));
+  };
+  const editarEvaluacion = item => {
+    setIdEvaluacionEditando(item.id);
+    setEvaluacion({ titulo: item.titulo || '', fecha: item.fecha || hoy, asignaturaId: item.asignaturaId || '', estudiar: item.estudiar || '', tipo: item.tipo || 'Otro' });
+    setErrorEvaluacion('');
+    setMostrarEvaluacion(true);
+    const fecha = parseFecha(item.fecha);
+    if (fecha) setMesCalendarioEvaluaciones(new Date(fecha.getFullYear(), fecha.getMonth(), 1));
+  };
+  const guardarEnlace = proyecto => {
+    const enlace = nuevoEnlace[proyecto.id] || {};
+    const url = String(enlace.url || '').trim();
+    if (!url) return;
+    const urlCompleta = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    if (!/^https?:\/\/[^\s.]+\.[^\s]+/i.test(urlCompleta)) return;
+    onAgregarEnlace(proyecto.id, { id: `link-${Date.now()}`, titulo: String(enlace.titulo || '').trim() || 'Enlace', url: urlCompleta });
+    setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { titulo: '', url: '' } }));
+  };
+
+  if (proyectoAbierto) {
+    const asignaturaProyecto = asignaturas.find(asignatura => asignatura.id === proyectoAbierto.asignaturaId);
+    return <ContenidoDeslizable clave={`proyecto-${proyectoAbierto.id}`} style={{ width: '100%' }}><DetalleProyectoUniversitario
+      proyecto={proyectoAbierto}
+      asignaturaNombre={asignaturaProyecto?.nombre}
+      registros={registros || []}
+      T={T}
+      C={C}
+      compacto={compacto}
+      ancho={ancho}
+      contenidosNotas={contenidosNotas || {}}
+      onBack={() => setProyectoAbiertoId(null)}
+      onEditar={() => onEditarProyecto(proyectoAbierto)}
+      onAgregarBloque={() => onAgregarBloque(proyectoAbierto)}
+      onGuardarNotas={onGuardarNotasProyecto}
+      onCambiarContenido={onCambiarContenidoNota}
+      onEliminarNota={onEliminarNotaProyecto}
+    /></ContenidoDeslizable>;
+  }
+
+  return <View style={{ gap: 12 }}>
+    <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: compacto ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 10 }}>
+      <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Universidad</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Semestre más reciente, materias, apuntes y evaluaciones.</Text></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{acciones.map(([titulo, onPress, Icono, color]) => <Pressable key={titulo} onPress={onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line }}><Icono size={14} color={color} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}</View>
+    </View>
+
+    <ScrollView horizontal onLayout={evento => setAnchoMetricas(actual => Math.abs(actual - evento.nativeEvent.layout.width) > 1 ? evento.nativeEvent.layout.width : actual)} showsHorizontalScrollIndicator contentContainerStyle={{ flexDirection: 'row', flexWrap: 'nowrap', gap: 7 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'nowrap', gap: 7 }}>
+      <TarjetaResumen titulo="Materias completadas" valor={`${materiasCompletadas}/${materiasTotal || '—'}`} detalle={materiasPendientes === null ? 'Define el total de tu carrera' : `${materiasPendientes} pendientes para completar el plan`} Icono={BookOpen} color={T.accent2} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta}>
+        {editarMeta ? <View style={{ flexDirection: 'row', gap: 4 }}><TextInput value={borradorMeta} onChangeText={setBorradorMeta} keyboardType="number-pad" placeholder="Total de materias" placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 50, color: T.text, fontSize: 10, borderWidth: 1, borderColor: T.line, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 4 }} /><Pressable onPress={guardarMeta} accessibilityLabel="Guardar total de materias"><Check size={15} color={T.accent2} /></Pressable></View> : <Pressable onPress={() => { setBorradorMeta(String(materiasTotal || '')); setEditarMeta(true); }} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}><Text style={{ color: T.accent, fontSize: 8, fontWeight: '800' }}>Definir total de la carrera</Text></Pressable>}
+      </TarjetaResumen>
+      <TarjetaResumen titulo="Apuntes · último semestre" valor={cantidadNotas} detalle={semestreActual?.nombre || 'Sin semestre registrado'} Icono={Pencil} color={T.pink} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta} />
+      <TarjetaResumen titulo="Pendientes" valor={tareas.filter(tarea => !tarea.hecha).length} detalle="Tareas académicas" Icono={ListTodo} color={T.orange} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta} />
+      <TarjetaResumen titulo="Evaluaciones próximas" valor={evaluacionesProximas.length} detalle="Pendientes de hoy en adelante" Icono={CalendarDays} color={T.accent} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta} />
+      <TarjetaResumen titulo="Más tiempo registrado" valor={asignaturaMasAtencion?.nombre || 'Sin datos'} detalle={asignaturaMasAtencion?.segundos ? `${Math.floor(asignaturaMasAtencion.segundos / 3600)}h ${Math.floor(asignaturaMasAtencion.segundos % 3600 / 60)}m estudiados` : 'Sin tiempo registrado'} Icono={Activity} color={T.accent} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta} />
+      <TarjetaResumen titulo="Menos tiempo registrado" valor={asignaturaMenosAtencion?.nombre || 'Sin asignaturas'} detalle={asignaturaMenosAtencion?.segundos ? `${Math.floor(asignaturaMenosAtencion.segundos / 3600)}h ${Math.floor(asignaturaMenosAtencion.segundos % 3600 / 60)}m estudiados` : 'Sin sesiones aún'} Icono={Activity} color={T.pink} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta} />
+      </View>
+    </ScrollView>
+
+    <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'flex-start', gap: 10 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+        {panelSemestres}
+      </View>
+      <View style={{ flex: 1.25, minWidth: 0, gap: 10 }}>
+        <View style={[C.panel, { padding: 13 }]}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}><View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Tareas académicas</Text><Text style={{ color: T.muted, fontSize: 9 }}>Vinculadas a una materia</Text></View><Pressable onPress={onNuevaTarea} accessibilityLabel="Crear tarea universitaria"><Plus size={16} color={T.accent} /></Pressable></View>
+          <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ gap: 4 }} nestedScrollEnabled>{tareas.slice(0, 12).map(tarea => <View key={tarea.id} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 7, borderRadius: 8, backgroundColor: T.panel2 }}><Pressable onPress={() => onAlternarTarea(tarea)} style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={11} color="white" />}</Pressable><View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: tarea.hecha ? T.muted : T.text, fontSize: 9, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{asignaturas.find(asignatura => asignatura.id === tarea.asignaturaId)?.nombre || 'Materia'} · {tarea.fecha}</Text></View><Pressable onPress={() => onIniciarTarea(tarea)} accessibilityLabel={`Iniciar temporizador: ${tarea.texto}`}><Timer size={13} color={T.accent} /></Pressable><Pressable onPress={() => onEditarTarea(tarea)}><Pencil size={12} color={T.muted} /></Pressable><Pressable onPress={() => onEliminarTarea(tarea)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}{!tareas.length && <Text style={{ color: T.muted, fontSize: 9, paddingVertical: 8 }}>No hay tareas vinculadas a materias.</Text>}</ScrollView>
+        </View>
+
+        <View style={[C.panel, { padding: 13 }]}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
+            <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Evaluaciones</Text><Text style={{ color: T.muted, fontSize: 9 }}>{evaluacionesProximas.length} próximas · vinculadas al semestre activo</Text></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Pressable onPress={() => { setMostrarHistorialEvaluaciones(actual => !actual); setFechaEvaluacionSeleccionada(''); }} accessibilityRole="button" accessibilityLabel={mostrarHistorialEvaluaciones ? 'Ver evaluaciones próximas' : 'Ver historial de evaluaciones'} style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: T.panel2 }}><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{mostrarHistorialEvaluaciones ? 'Próximas' : 'Historial'}</Text></Pressable>
+              <Pressable onPress={() => mostrarEvaluacion ? setMostrarEvaluacion(false) : abrirFormularioEvaluacion()} accessibilityLabel={mostrarEvaluacion ? 'Cerrar formulario de evaluación' : 'Agregar evaluación'} style={{ padding: 3 }}><Plus size={16} color={T.accent} /></Pressable>
+            </View>
+          </View>
+          <View style={{ flexDirection: compacto ? 'column-reverse' : 'row', gap: 12, alignItems: 'stretch' }}>
+            <ScrollView style={{ flex: 1, minWidth: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 5 }} nestedScrollEnabled>
+              {mostrarEvaluacion && <View style={{ gap: 7, padding: 9, marginBottom: 6, borderRadius: 9, backgroundColor: T.panel2 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>{idEvaluacionEditando ? 'Editar evaluación' : 'Nueva evaluación'}</Text><Pressable onPress={() => { setMostrarEvaluacion(false); setIdEvaluacionEditando(null); setErrorEvaluacion(''); }} accessibilityLabel="Cancelar edición de evaluación"><X size={13} color={T.muted} /></Pressable></View>
+                <View style={{ flexDirection: 'row', gap: 5 }}>
+                  {TIPOS_EVALUACION.map(tipo => <Pressable key={tipo} onPress={() => setEvaluacion(actual => ({ ...actual, tipo }))} accessibilityRole="button" accessibilityState={{ selected: evaluacion.tipo === tipo }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: evaluacion.tipo === tipo ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: evaluacion.tipo === tipo ? T.accent : T.line }}><Text style={{ color: evaluacion.tipo === tipo ? T.accent : T.muted, fontSize: 8, fontWeight: '700' }}>{tipo}</Text></Pressable>)}
+                </View>
+                <TextInput value={evaluacion.titulo} onChangeText={titulo => setEvaluacion(actual => ({ ...actual, titulo }))} maxLength={120} placeholder="Qué se evaluará (ej. Parcial 2)" placeholderTextColor={T.muted} style={{ color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10 }} />
+                <CampoFecha value={evaluacion.fecha} onChange={fecha => setEvaluacion(actual => ({ ...actual, fecha }))} T={T} compact style={{ color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10 }} />
+                <Text style={{ color: T.muted, fontSize: 8 }}>Asignatura del {semestreActual?.nombre || 'semestre activo'}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{asignaturasActivas.map(asignatura => <Pressable key={asignatura.id} onPress={() => setEvaluacion(actual => ({ ...actual, asignaturaId: asignatura.id }))} accessibilityRole="button" accessibilityState={{ selected: evaluacion.asignaturaId === asignatura.id }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: evaluacion.asignaturaId === asignatura.id ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: evaluacion.asignaturaId === asignatura.id ? T.accent : T.line }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre}</Text></Pressable>)}</View>
+                <TextInput value={evaluacion.estudiar} onChangeText={estudiar => setEvaluacion(actual => ({ ...actual, estudiar }))} maxLength={2000} placeholder="Qué debes estudiar o preparar" placeholderTextColor={T.muted} multiline style={{ minHeight: 55, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10, textAlignVertical: 'top' }} />
+                <Text style={{ color: T.muted, fontSize: 8, textAlign: 'right' }}>{evaluacion.estudiar.length}/2000</Text>
+                {!asignaturasActivas.length && <Text style={{ color: T.orange, fontSize: 9 }}>Agrega una asignatura al semestre activo antes de registrar una evaluación.</Text>}
+                {errorEvaluacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 9 }}>{errorEvaluacion}</Text> : null}
+                <Pressable onPress={guardarEvaluacion} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 7 }]}><Text style={{ color: 'white', fontWeight: '700', fontSize: 9 }}>{idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}</Text></Pressable>
+              </View>}
+              {fechaEvaluacionSeleccionada && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 8 }}>Día: {parseFecha(fechaEvaluacionSeleccionada)?.toLocaleDateString('es-CO')}</Text><Pressable onPress={() => setFechaEvaluacionSeleccionada('')} accessibilityLabel="Quitar filtro de fecha"><Text style={{ color: T.accent, fontSize: 8 }}>Limpiar</Text></Pressable></View>}
+              {evaluacionesDelDia.map(item => {
+                const asignatura = asignaturasEnTodosLosSemestres.find(actual => actual.id === item.asignaturaId);
+                const fechaBonita = parseFecha(item.fecha)?.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) || item.fecha;
+                return <View key={item.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 8, borderRadius: 8, backgroundColor: T.panel2, opacity: item.hecha ? 0.72 : 1 }}>
+                  <CalendarDays size={13} color={item.hecha ? T.accent2 : T.orange} />
+                  <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>{item.tipo || 'Evaluación'} · {item.titulo}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{fechaBonita} · {asignatura?.nombre || 'Asignatura archivada'}</Text><Text numberOfLines={2} style={{ color: T.muted, fontSize: 8, marginTop: 2 }}>{item.estudiar || 'Sin temas de estudio definidos'}</Text></View>
+                  <Pressable onPress={() => onCambiarEstadoEvaluacion?.({ ...item, hecha: !item.hecha })} accessibilityLabel={item.hecha ? 'Marcar evaluación pendiente' : 'Marcar evaluación completada'}>{item.hecha ? <CheckCircle2 size={13} color={T.accent2} /> : <Circle size={13} color={T.muted} />}</Pressable>
+                  <Pressable onPress={() => editarEvaluacion(item)} accessibilityLabel={`Editar ${item.titulo}`}><Pencil size={12} color={T.muted} /></Pressable>
+                  <Pressable onPress={() => onEliminarEvaluacion(item)} accessibilityLabel={`Eliminar ${item.titulo}`}><X size={12} color={T.danger} /></Pressable>
+                </View>;
+              })}
+              {!evaluacionesDelDia.length && <View style={{ alignItems: 'flex-start', gap: 6, paddingVertical: 7 }}><Text style={{ color: T.muted, fontSize: 9 }}>{fechaEvaluacionSeleccionada ? 'No hay evaluación este día.' : mostrarHistorialEvaluaciones ? 'Todavía no hay evaluaciones en el historial.' : 'No hay evaluaciones próximas.'}</Text>{fechaEvaluacionSeleccionada && fechaEvaluacionSeleccionada >= hoy && !mostrarHistorialEvaluaciones && <Pressable onPress={() => abrirFormularioEvaluacion(fechaEvaluacionSeleccionada)} style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, backgroundColor: T.accent + '20' }}><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>Programar para este día</Text></Pressable>}</View>}
+            </ScrollView>
+            <View style={{ width: compacto ? '100%' : 224, padding: 8, borderRadius: 9, backgroundColor: T.panel2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}><Pressable onPress={() => desplazarMesEvaluaciones(-1)} accessibilityLabel="Mes anterior"><ChevronLeft size={15} color={T.muted} /></Pressable><Text style={{ color: T.text, fontSize: 9, fontWeight: '700', textTransform: 'capitalize' }}>{mesCalendarioEvaluaciones.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</Text><Pressable onPress={() => desplazarMesEvaluaciones(1)} accessibilityLabel="Mes siguiente"><ChevronRight size={15} color={T.muted} /></Pressable></View>
+              <View style={{ flexDirection: 'row', marginBottom: 2 }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((dia, indice) => <Text key={`${dia}-${indice}`} style={{ width: '14.285%', textAlign: 'center', color: T.muted, fontSize: 8 }}>{dia}</Text>)}</View>
+              <CuadriculaCalendario dia={mesCalendarioEvaluaciones} selectedDate={fechaEvaluacionSeleccionada ? parseFecha(fechaEvaluacionSeleccionada) : null} T={T} datos={{ proyectos: [] }} evaluaciones={evaluacionesOrdenadas} compacto onSelect={dia => { if (!dia) return; const seleccion = fechaKey(dia); setFechaEvaluacionSeleccionada(seleccion); if (mostrarEvaluacion && !idEvaluacionEditando) setEvaluacion(actual => ({ ...actual, fecha: seleccion })); }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}><Text style={{ color: T.muted, fontSize: 8 }}>● Fechas con evaluaciones</Text><Pressable onPress={() => { const ahora = new Date(); setMesCalendarioEvaluaciones(new Date(ahora.getFullYear(), ahora.getMonth(), 1)); setFechaEvaluacionSeleccionada(fechaKey(ahora)); }} accessibilityLabel="Ir al día de hoy"><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>Hoy</Text></Pressable></View>
+            </View>
+          </View>
+        </View>
+
+        <View style={[C.panel, { padding: 13 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}><View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Proyectos universitarios</Text><Text style={{ color: T.muted, fontSize: 9 }}>{verArchivados ? 'Completados y archivados' : 'En curso asociados a materias'}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Pressable onPress={() => setVerArchivados(actual => !actual)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 7, backgroundColor: T.panel2 }}><Archive size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{verArchivados ? 'Activos' : 'Archivados'}</Text></Pressable><Pressable onPress={onNuevoProyecto} accessibilityLabel="Crear proyecto universitario"><Plus size={16} color={T.accent} /></Pressable></View></View>
+          <View style={{ gap: 7 }}>{proyectosVisibles.map(proyecto => <View key={proyecto.id} className="study-project-card" style={{ padding: 9, borderRadius: 9, backgroundColor: T.panel2 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 5, height: 26, borderRadius: 3, backgroundColor: colorProyecto(proyecto.color, T) }} /><Pressable onPress={() => setProyectoAbiertoId(proyecto.id)} style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{asignaturas.find(asignatura => asignatura.id === proyecto.asignaturaId)?.nombre || 'Sin materia'} · {(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).length} notas</Text></Pressable><Pressable onPress={() => onEditarProyecto(proyecto)} accessibilityLabel={`Editar ${proyecto.nombre}`}><Pencil size={13} color={T.muted} /></Pressable>{!verArchivados && <Pressable onPress={() => onAgregarBloque(proyecto)} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`}><Plus size={13} color={T.accent} /></Pressable>}<Pressable onPress={() => setEnlacesAbiertos(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityLabel="Mostrar enlaces del proyecto"><Link2 size={14} color={T.accent} /></Pressable><Pressable onPress={() => onArchivarProyecto(proyecto, !verArchivados)} accessibilityLabel={verArchivados ? 'Restaurar proyecto' : 'Completar y archivar proyecto'}>{verArchivados ? <ArchiveRestore size={14} color={T.accent2} /> : <Archive size={14} color={T.muted} />}</Pressable></View>
+            {enlacesAbiertos[proyecto.id] && <View style={{ marginTop: 8, gap: 6 }}>{(proyecto.enlaces || []).map(enlace => <View key={enlace.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Pressable onPress={() => Linking.openURL(enlace.url).catch(() => {})} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 }}><ExternalLink size={11} color={T.accent} /><Text numberOfLines={1} style={{ color: T.accent, fontSize: 9, textDecorationLine: 'underline' }}>{enlace.titulo}: {enlace.url}</Text></Pressable><Pressable onPress={() => onEliminarEnlace(proyecto, enlace)}><X size={11} color={T.danger} /></Pressable></View>)}<View style={{ flexDirection: 'row', gap: 5 }}><TextInput value={nuevoEnlace[proyecto.id]?.titulo || ''} onChangeText={titulo => setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { ...actual[proyecto.id], titulo } }))} placeholder="GitHub, Wokwi…" placeholderTextColor={T.muted} style={{ width: 95, color: T.text, fontSize: 9, padding: 6, borderWidth: 1, borderColor: T.line, borderRadius: 6 }} /><TextInput value={nuevoEnlace[proyecto.id]?.url || ''} onChangeText={url => setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { ...actual[proyecto.id], url } }))} placeholder="https://…" placeholderTextColor={T.muted} autoCapitalize="none" keyboardType="url" style={{ flex: 1, minWidth: 80, color: T.text, fontSize: 9, padding: 6, borderWidth: 1, borderColor: T.line, borderRadius: 6 }} /><Pressable onPress={() => guardarEnlace(proyecto)} accessibilityLabel="Guardar enlace del proyecto"><Plus size={15} color={T.accent} /></Pressable></View></View>}
+          </View>)}{!proyectosVisibles.length && <Text style={{ color: T.muted, fontSize: 9 }}>{verArchivados ? 'No hay proyectos archivados.' : 'Vincula un proyecto a una materia para verlo aquí.'}</Text>}</View>
+        </View>
+      </View>
+    </View>
+  </View>;
+}

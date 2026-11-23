@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { validarDatosRespaldo, validarTamanoRespaldo } from './validacionRespaldo';
 
 // Almacenamiento principal sobre IndexedDB (sin límite práctico de 5 MB),
 // con AsyncStorage como respaldo para datos antiguos o entornos sin IndexedDB.
@@ -6,16 +7,30 @@ const NOMBRE_BASE = 'study-on';
 const VERSION_BASE = 1;
 const ALMACEN = 'claves';
 const CLAVE_ESPEJO = 'study-on-espejo-temporal';
+const PREFIJO_ASYNC_FALLBACK = 'study-on-async-fallback-v1:';
 const CLAVE_INDICE_VERSIONES = 'study-on-versiones-indice';
 const PREFIJO_VERSION = 'study-on-version:';
 const MAX_VERSIONES = 8;
 
 let promesaBase = null;
+const mediosPendientes = new Map();
+const colasContenidoNota = new Map();
+
+const encolarOperacionNota = (clave, operacion) => {
+  const anterior = colasContenidoNota.get(clave) || Promise.resolve();
+  const actual = anterior.catch(() => {}).then(operacion);
+  colasContenidoNota.set(clave, actual);
+  const limpiar = () => {
+    if (colasContenidoNota.get(clave) === actual) colasContenidoNota.delete(clave);
+  };
+  actual.then(limpiar, limpiar);
+  return actual;
+};
 
 const abrirBase = () => {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   if (!promesaBase) {
-    promesaBase = new Promise(resolve => {
+    promesaBase = new Promise((resolve, reject) => {
       try {
         const solicitud = indexedDB.open(NOMBRE_BASE, VERSION_BASE);
         solicitud.onupgradeneeded = () => {
@@ -23,11 +38,14 @@ const abrirBase = () => {
           if (!base.objectStoreNames.contains(ALMACEN)) base.createObjectStore(ALMACEN);
         };
         solicitud.onsuccess = () => resolve(solicitud.result);
-        solicitud.onerror = () => resolve(null);
-        solicitud.onblocked = () => resolve(null);
-      } catch {
-        resolve(null);
+        solicitud.onerror = () => reject(solicitud.error || new Error('No se pudo abrir IndexedDB.'));
+        solicitud.onblocked = () => reject(new Error('IndexedDB está bloqueado por otra conexión.'));
+      } catch (error) {
+        reject(error);
       }
+    }).catch(error => {
+      promesaBase = null;
+      throw error;
     });
   }
   return promesaBase;
@@ -50,12 +68,54 @@ const ejecutar = async (modo, operacion) => {
   });
 };
 
+const leerEntradasRelevantes = async clave => {
+  const base = await abrirBase();
+  if (!base) return null;
+  return new Promise((resolve, reject) => {
+    try {
+      const transaccion = base.transaction(ALMACEN, 'readonly');
+      const almacen = transaccion.objectStore(ALMACEN);
+      const claves = almacen.getAllKeys();
+      let lecturas = [];
+      claves.onsuccess = () => {
+        const relevantes = claves.result.filter(llave => llave === CLAVE_INDICE_VERSIONES || (typeof llave === 'string'
+          && (llave.startsWith(`${clave}:nota:`) || llave.startsWith(`${clave}:imagen:`))));
+        lecturas = relevantes.map(llave => [llave, almacen.get(llave)]);
+      };
+      transaccion.oncomplete = async () => {
+        try {
+          const resultado = new Map(lecturas.map(([llave, solicitud]) => [llave, solicitud.result]));
+          const prefijoNota = `${clave}:nota:`;
+          const prefijoImagen = `${clave}:imagen:`;
+          const clavesAsync = await AsyncStorage.getAllKeys();
+          for (const llave of clavesAsync) {
+            if (llave !== CLAVE_INDICE_VERSIONES && !llave.startsWith(prefijoNota) && !llave.startsWith(prefijoImagen)) continue;
+            const valor = await AsyncStorage.getItem(llave);
+            if (valor === null) continue;
+            const esFallback = typeof valor === 'string' && valor.startsWith(PREFIJO_ASYNC_FALLBACK);
+            if (esFallback || !resultado.has(llave)) {
+              resultado.set(llave, esFallback ? valor.slice(PREFIJO_ASYNC_FALLBACK.length) : valor);
+            }
+          }
+          resolve([...resultado]);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      transaccion.onerror = () => reject(transaccion.error || new Error('No se pudo revisar IndexedDB.'));
+      transaccion.onabort = () => reject(transaccion.error || new Error('Lectura de IndexedDB cancelada.'));
+    } catch (error) {
+      reject(error);
+    }
+  });
+};
+
 const leerDeBase = async clave => {
   try {
     const valor = await ejecutar('readonly', almacen => almacen.get(clave));
-    return valor === undefined ? null : valor;
-  } catch {
-    return null;
+    return { ok: true, valor: valor === undefined ? null : valor };
+  } catch (error) {
+    return { ok: false, error };
   }
 };
 
@@ -69,23 +129,67 @@ const escribirEnBase = async (clave, valor) => {
   }
 };
 
-export const leerClave = async clave => {
-  const deBase = await leerDeBase(clave);
-  if (deBase !== null) return deBase;
+const escribirLoteEnBase = async entradas => {
   try {
-    return await AsyncStorage.getItem(clave);
+    const base = await abrirBase();
+    if (!base) return false;
+    await new Promise((resolve, reject) => {
+      let transaccion;
+      try {
+        transaccion = base.transaction(ALMACEN, 'readwrite');
+        const almacen = transaccion.objectStore(ALMACEN);
+        entradas.forEach(([clave, valor]) => almacen.put(valor, clave));
+        transaccion.oncomplete = resolve;
+        transaccion.onerror = () => reject(transaccion.error || new Error('Falló la transacción de notas.'));
+        transaccion.onabort = () => reject(transaccion.error || new Error('Se canceló la transacción de notas.'));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    return true;
   } catch {
-    return null;
+    return false;
   }
+};
+
+export const leerClave = async clave => {
+  let deAsync = null;
+  let errorAsync = null;
+  try {
+    deAsync = await AsyncStorage.getItem(clave);
+    if (typeof deAsync === 'string' && deAsync.startsWith(PREFIJO_ASYNC_FALLBACK)) {
+      return deAsync.slice(PREFIJO_ASYNC_FALLBACK.length);
+    }
+  } catch (error) {
+    errorAsync = error;
+  }
+  const lecturaBase = await leerDeBase(clave);
+  if (lecturaBase.ok && lecturaBase.valor !== null) return lecturaBase.valor;
+  if (deAsync !== null) return deAsync;
+  if (errorAsync) {
+    if (!lecturaBase.ok) throw new Error(`No se pudo leer «${clave}» de IndexedDB ni de AsyncStorage: ${errorAsync.message || errorAsync}`);
+    throw new Error(`No se pudo leer «${clave}» de AsyncStorage: ${errorAsync.message || errorAsync}`);
+  }
+  if (!lecturaBase.ok) throw lecturaBase.error;
+  return null;
 };
 
 export const escribirClave = async (clave, valor) => {
   const guardado = await escribirEnBase(clave, valor);
   // escribirEnBase devuelve `true` o `{ ok: false, error }`. Un objeto de error
   // es truthy, así que comprobar solo su existencia ocultaba fallos de cuota.
-  if (guardado === true) return true;
+  if (guardado === true) {
+    try {
+      await AsyncStorage.removeItem(clave);
+    } catch {
+      // Si no podemos quitar un fallback antiguo, actualizamos su copia para
+      // que leerClave no prefiera un valor obsoleto al de IndexedDB.
+      try { await AsyncStorage.setItem(clave, `${PREFIJO_ASYNC_FALLBACK}${valor}`); } catch {}
+    }
+    return true;
+  }
   try {
-    await AsyncStorage.setItem(clave, valor);
+    await AsyncStorage.setItem(clave, `${PREFIJO_ASYNC_FALLBACK}${valor}`);
     return true;
   } catch {
     return false;
@@ -93,22 +197,197 @@ export const escribirClave = async (clave, valor) => {
 };
 
 const claveContenidoNota = (clave, notaId) => `${clave}:nota:${encodeURIComponent(notaId)}`;
+const claveImagenNota = (clave, imagenId) => `${clave}:imagen:${encodeURIComponent(imagenId)}`;
 export const leerContenidoNota = (clave, notaId) => leerClave(claveContenidoNota(clave, notaId));
-export const guardarContenidoNota = (clave, notaId, contenido) => escribirClave(claveContenidoNota(clave, notaId), contenido);
-export const borrarContenidoNota = (clave, notaId) => borrarClave(claveContenidoNota(clave, notaId));
+export const leerImagenNota = (clave, imagenId) => leerClave(claveImagenNota(clave, imagenId));
+export const guardarImagenNota = async (clave, imagenId, blob, notaId = '') => {
+  const guardado = (await escribirEnBase(claveImagenNota(clave, imagenId), blob)) === true;
+  if (guardado) mediosPendientes.set(imagenId, notaId);
+  return guardado;
+};
+export const borrarImagenNota = (clave, imagenId) => borrarClave(claveImagenNota(clave, imagenId));
+
+const referenciasImagen = html => [...String(html || '').matchAll(/study-on-media:([\w.-]+)/g)].map(coincidencia => coincidencia[1]);
+
+export const recolectarImagenesHuerfanas = async clave => {
+  try {
+    const entradas = await leerEntradasRelevantes(clave);
+    if (!entradas) return;
+    const usadas = new Set(mediosPendientes.keys());
+    for (const [llave, valor] of entradas) {
+      if (llave === CLAVE_INDICE_VERSIONES && typeof valor === 'string') {
+        try {
+          JSON.parse(valor).forEach(version => (version.mediaIds || []).forEach(imagenId => usadas.add(imagenId)));
+        } catch {}
+      } else if (typeof valor === 'string') {
+        referenciasImagen(valor).forEach(imagenId => usadas.add(imagenId));
+      }
+    }
+    const prefijo = `${clave}:imagen:`;
+    for (const [claveGuardada] of entradas) {
+      if (typeof claveGuardada !== 'string' || !claveGuardada.startsWith(prefijo)) continue;
+      const imagenId = decodeURIComponent(claveGuardada.slice(prefijo.length));
+      if (!usadas.has(imagenId)) await borrarImagenNota(clave, imagenId);
+    }
+  } catch (error) {
+    console.warn('No se pudieron limpiar imágenes sin referencia:', error);
+  }
+};
+
+export const guardarContenidoNota = async (clave, notaId, contenido) => {
+  const llave = claveContenidoNota(clave, notaId);
+  return encolarOperacionNota(llave, async () => {
+    const anterior = await leerContenidoNota(clave, notaId);
+    const guardado = await escribirClave(llave, contenido);
+    if (guardado) {
+      const nuevas = new Set(referenciasImagen(contenido));
+      let necesitaLimpieza = [...new Set(referenciasImagen(anterior))].some(imagenId => !nuevas.has(imagenId));
+      for (const [imagenId, notaPendiente] of mediosPendientes) {
+        if (notaPendiente !== notaId) continue;
+        mediosPendientes.delete(imagenId);
+        necesitaLimpieza = true;
+      }
+      if (necesitaLimpieza) await recolectarImagenesHuerfanas(clave);
+    }
+    return guardado;
+  });
+};
+
+// Guarda un conjunto de cuerpos de nota en una única transacción IndexedDB.
+// El fallback guarda copias marcadas y compensa escrituras parciales si falla.
+export const guardarContenidosNotasEnLote = async (clave, contenidos) => {
+  const entradas = Object.entries(contenidos || {}).map(([notaId, contenido]) => [
+    claveContenidoNota(clave, notaId), String(contenido || '')
+  ]);
+  if (!entradas.length) return true;
+
+  const ejecutarConCola = indice => encolarOperacionNota(entradas[indice][0], async () => {
+    if (indice + 1 < entradas.length) return ejecutarConCola(indice + 1);
+    const anteriores = await Promise.all(entradas.map(([llave]) => leerClave(llave)));
+    if (await escribirLoteEnBase(entradas)) {
+      for (let i = 0; i < entradas.length; i++) {
+        try { await AsyncStorage.removeItem(entradas[i][0]); } catch {
+          try { await AsyncStorage.setItem(entradas[i][0], `${PREFIJO_ASYNC_FALLBACK}${entradas[i][1]}`); } catch {}
+        }
+      }
+    } else {
+      let escritas = 0;
+      try {
+        for (const [llave, contenido] of entradas) {
+          await AsyncStorage.setItem(llave, `${PREFIJO_ASYNC_FALLBACK}${contenido}`);
+          escritas++;
+        }
+      } catch {
+        for (let indiceRollback = escritas - 1; indiceRollback >= 0; indiceRollback--) {
+          const llave = entradas[indiceRollback][0];
+          try {
+            if (anteriores[indiceRollback] === null) await AsyncStorage.removeItem(llave);
+            else await AsyncStorage.setItem(llave, `${PREFIJO_ASYNC_FALLBACK}${anteriores[indiceRollback]}`);
+          } catch {}
+        }
+        return false;
+      }
+    }
+
+    const notas = new Set(entradas.map(([llave]) => decodeURIComponent(llave.slice(`${clave}:nota:`.length))));
+    for (const [imagenId, notaId] of mediosPendientes) {
+      if (notas.has(notaId)) mediosPendientes.delete(imagenId);
+    }
+    await recolectarImagenesHuerfanas(clave);
+    return true;
+  });
+
+  try {
+    return await ejecutarConCola(0);
+  } catch {
+    return false;
+  }
+};
+
+export const borrarContenidoNota = async (clave, notaId) => {
+  const llave = claveContenidoNota(clave, notaId);
+  return encolarOperacionNota(llave, async () => {
+    await borrarClave(llave);
+    await recolectarImagenesHuerfanas(clave);
+  });
+};
+
+const blobDesdeDataUrl = dataUrl => {
+  const [cabecera, datos] = String(dataUrl).split(',', 2);
+  const tipo = cabecera.match(/^data:([^;]+)/i)?.[1] || 'image/jpeg';
+  const binario = atob(datos || '');
+  const bytes = new Uint8Array(binario.length);
+  for (let indice = 0; indice < binario.length; indice++) bytes[indice] = binario.charCodeAt(indice);
+  return new Blob([bytes], { type: tipo });
+};
+
+const dataUrlDesdeBlob = blob => new Promise((resolve, reject) => {
+  const lector = new FileReader();
+  lector.onload = () => resolve(String(lector.result || ''));
+  lector.onerror = () => reject(lector.error || new Error('No se pudo leer una imagen.'));
+  lector.readAsDataURL(blob);
+});
+
+export const migrarNodosImagenBase64 = async (imagenes, clave, notaId, guardar = guardarImagenNota, generarId = () => `${notaId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`) => {
+  for (const [indice, imagen] of imagenes.entries()) {
+    const src = imagen.getAttribute('src') || '';
+    if (!/^data:image\//i.test(src)) continue;
+    const blob = blobDesdeDataUrl(src);
+    const imagenId = generarId(indice);
+    if (!await guardar(clave, imagenId, blob, notaId)) continue;
+    imagen.setAttribute('src', `study-on-media:${imagenId}`);
+    imagen.setAttribute('data-study-media', imagenId);
+  }
+  return imagenes;
+};
+
+// Migra imágenes antiguas o importadas a Blob en IndexedDB y deja una referencia pequeña en el HTML.
+export const separarImagenesDeNota = async (html, clave, notaId) => {
+  if (typeof document === 'undefined' || !String(html || '').includes('data:image/')) return html || '';
+  const contenedor = document.createElement('div');
+  contenedor.innerHTML = html || '';
+  await migrarNodosImagenBase64([...contenedor.querySelectorAll('img')], clave, notaId, guardarImagenNota,
+    indice => `${notaId}-${Date.now().toString(36)}-${indice}-${Math.random().toString(36).slice(2, 7)}`);
+  return contenedor.innerHTML;
+};
+
+// Los respaldos portables materializan los Blob como Data URL; el guardado normal conserva solo referencias.
+export const incluirImagenesEnHtml = async (html, clave) => {
+  if (typeof document === 'undefined' || !String(html || '').includes('study-on-media:')) return html || '';
+  const contenedor = document.createElement('div');
+  contenedor.innerHTML = html || '';
+  for (const imagen of contenedor.querySelectorAll('img')) {
+    const imagenId = imagen.getAttribute('data-study-media') || imagen.getAttribute('src')?.match(/^study-on-media:([\w.-]+)/)?.[1];
+    if (!imagenId) continue;
+    const blob = await leerImagenNota(clave, imagenId);
+    if (!(blob instanceof Blob)) throw new Error(`No se encontró la imagen guardada (${imagen.alt || 'imagen'}).`);
+    imagen.setAttribute('src', await dataUrlDesdeBlob(blob));
+    imagen.removeAttribute('data-study-media');
+  }
+  return contenedor.innerHTML;
+};
 
 // Las copias de respaldo sí incluyen los cuerpos de las notas, aunque el estado
 // frecuente de la app los mantenga fuera para evitar serializarlo al teclear.
-export const incluirContenidosNotas = async (datos, clave, pendientes = {}) => ({
+export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incluirMedios = false) => ({
   ...datos,
+  proyectos: await Promise.all((datos.proyectos || []).map(async proyecto => ({
+    ...proyecto,
+    notas: await Promise.all((proyecto.notas || []).map(async nota => {
+      let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
+      if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
+      return { ...nota, contenido };
+    }))
+  }))),
   semestres: await Promise.all((datos.semestres || []).map(async semestre => ({
     ...semestre,
     asignaturas: await Promise.all((semestre.asignaturas || []).map(async asignatura => ({
       ...asignatura,
-      notas: await Promise.all((asignatura.notas || []).map(async nota => ({
-        ...nota,
-        contenido: pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? ''
-      })))
+      notas: await Promise.all((asignatura.notas || []).map(async nota => {
+        let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
+        if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
+        return { ...nota, contenido };
+      }))
     })))
   })))
 });
@@ -165,12 +444,16 @@ export const limpiarEspejo = () => {
 // constancia del contenido bruto para que el usuario pueda recuperarlo.
 export const cargarDatos = async clave => {
   const candidatos = [];
-  const deBase = await leerDeBase(clave);
-  if (deBase) candidatos.push({ bruto: deBase, origen: 'IndexedDB' });
+  const erroresLectura = [];
+  const lecturaBase = await leerDeBase(clave);
+  if (lecturaBase.ok && lecturaBase.valor) candidatos.push({ bruto: lecturaBase.valor, origen: 'IndexedDB' });
+  else if (!lecturaBase.ok) erroresLectura.push(`IndexedDB: ${lecturaBase.error.message || lecturaBase.error}`);
   try {
     const deAsync = await AsyncStorage.getItem(clave);
     if (deAsync) candidatos.push({ bruto: deAsync, origen: 'AsyncStorage' });
-  } catch {}
+  } catch (error) {
+    erroresLectura.push(`AsyncStorage: ${error.message || error}`);
+  }
   const espejo = leerEspejo(clave);
   if (espejo) candidatos.push({ bruto: espejo, origen: 'espejo' });
 
@@ -200,7 +483,9 @@ export const cargarDatos = async clave => {
     guardadoEn: mejor?.guardadoEn || 0,
     origen: mejor?.origen || null,
     corruptos: corruptos.length,
-    candidatos: candidatos.length
+    candidatos: candidatos.length,
+    error: !mejor && erroresLectura.length ? erroresLectura.join(' · ') : null,
+    avisosLectura: mejor && erroresLectura.length ? erroresLectura : []
   };
 };
 
@@ -224,10 +509,49 @@ export const guardarDatos = async (clave, datos, { inmediato = false } = {}) => 
 export const exportarRespaldo = datos => JSON.stringify({ formato: 'study-on-respaldo', version: 1, exportadoEn: new Date().toISOString(), datos }, null, 2);
 
 export const importarRespaldo = bruto => {
+  validarTamanoRespaldo(bruto);
   const paquete = JSON.parse(bruto);
   const datos = paquete?.formato === 'study-on-respaldo' ? paquete.datos : paquete?.datos || paquete;
-  if (!datos || typeof datos !== 'object' || Array.isArray(datos)) throw new Error('El archivo no contiene un respaldo válido de Study On.');
-  return datos;
+  return validarDatosRespaldo(datos);
+};
+
+// Hidrata y persiste los cuerpos de una copia antes de instalar su estado principal.
+export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, separarImagenes, guardarContenidos, generarId }) => {
+  validarDatosRespaldo(paquete);
+  const contenidos = {};
+  const pendientesRestauracion = [];
+  const restaurarNotas = async notas => Promise.all((notas || []).map(async nota => {
+    if (!nota || typeof nota.contenido !== 'string') return nota;
+    const idNota = nota.id || generarId();
+    const cuerpo = await separarImagenes(sanitizar(nota.contenido), clave, idNota);
+    contenidos[idNota] = cuerpo;
+    pendientesRestauracion.push([idNota, cuerpo]);
+    return { ...nota, id: idNota };
+  }));
+  const proyectos = await Promise.all((paquete.proyectos || []).map(async proyecto => ({
+    ...proyecto,
+    notas: await restaurarNotas(proyecto.notas)
+  })));
+  const semestres = await Promise.all((paquete.semestres || []).map(async semestre => ({
+    ...semestre,
+    asignaturas: await Promise.all((semestre.asignaturas || []).map(async asignatura => {
+      const idAsignatura = asignatura.id || generarId();
+      let notas = await restaurarNotas(asignatura.notas);
+      if (!notas.length && typeof asignatura.apuntes === 'string') {
+        const idNota = `nota-anterior-${idAsignatura}`;
+        const cuerpo = await separarImagenes(sanitizar(asignatura.apuntes), clave, idNota);
+        contenidos[idNota] = cuerpo;
+        pendientesRestauracion.push([idNota, cuerpo]);
+      }
+      return { ...asignatura, id: idAsignatura, notas };
+    }))
+  })));
+  if (pendientesRestauracion.length) {
+    if (typeof guardarContenidos !== 'function') throw new Error('No se configuró el guardado por lote para restaurar los apuntes.');
+    const guardados = await guardarContenidos(clave, Object.fromEntries(pendientesRestauracion));
+    if (!guardados) throw new Error('No se pudieron guardar todos los apuntes del respaldo. No se aplicó el resto de los datos.');
+  }
+  return { datos: { ...paquete, proyectos, semestres }, contenidos };
 };
 
 export const listarVersiones = async () => {
@@ -241,7 +565,7 @@ export const listarVersiones = async () => {
   }
 };
 
-export const guardarVersion = async (datos, etiqueta = 'Automática') => {
+export const guardarVersion = async (datos, etiqueta = 'Automática', clave = 'study-on-local-v2') => {
   const lista = await listarVersiones();
   const id = `v-${Date.now()}`;
   let bruto;
@@ -250,7 +574,7 @@ export const guardarVersion = async (datos, etiqueta = 'Automática') => {
   } catch {
     return null;
   }
-  const entrada = { id, fecha: Date.now(), etiqueta, bytes: bruto.length };
+  const entrada = { id, fecha: Date.now(), etiqueta, bytes: bruto.length, mediaIds: [...new Set(referenciasImagen(bruto))] };
   const guardado = await escribirClave(`${PREFIJO_VERSION}${id}`, bruto);
   if (!guardado) return null;
   const nueva = [entrada, ...lista].slice(0, MAX_VERSIONES);
@@ -258,6 +582,7 @@ export const guardarVersion = async (datos, etiqueta = 'Automática') => {
   for (const vieja of lista.slice(MAX_VERSIONES - 1)) {
     await borrarClave(`${PREFIJO_VERSION}${vieja.id}`);
   }
+  if (lista.length >= MAX_VERSIONES) await recolectarImagenesHuerfanas(clave);
   return entrada;
 };
 

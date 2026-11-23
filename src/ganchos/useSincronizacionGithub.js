@@ -40,7 +40,7 @@ export function useSincronizacionGithub({
     setSincronizando(true);
     setMensaje('Subiendo el respaldo privado…');
     try {
-      const datosCompletos = await incluirContenidosNotas(datosActualesRef.current, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current);
+      const datosCompletos = await incluirContenidosNotas(datosActualesRef.current, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true);
       const contenido = JSON.stringify({
         formato: 'study-on-respaldo',
         version: 1,

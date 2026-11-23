@@ -1,62 +1,78 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { crearDiasDelAnio, formatearAcumulado, normalizarDatos } from '../datos/normalizacion';
 import { crearEstilosGlobales } from '../datos/estilosWeb';
-import { Dimensions, Modal, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
+import { calcularDesplazamientoTimeline } from '../datos/navegacion';
+import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
+import { obtenerEstiloControles } from '../datos/presentacion';
+import { Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
 import { Activity, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
-import { colorProyecto, diaInicial, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
-import { cargarDatos, guardarDatos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, borrarContenidoNota, incluirContenidosNotas } from '../datos/almacenamiento';
+import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
+import { cargarDatos, guardarDatos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
 import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../datos/estadisticas';
+import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { ESTILOS_BASE } from '../datos/estilos';
 import { CasillaVerificacion, BotonNavegacion, ContenidoDeslizable } from '../componentes/ElementosBase';
 import { CuadriculaCalendario } from '../componentes/Calendario';
 import { BloqueTimelineArrastrable, EventoSemanalArrastrable } from '../componentes/BloquesArrastrables';
-import { PanelTemporizador, RelojEnVivo } from '../componentes/Temporizador';
+import { TemporizadorEncabezado } from '../componentes/Temporizador';
 import { PanelSemestres } from '../componentes/Semestres';
 import { PanelConfiguracion } from '../componentes/PanelConfiguracion';
+import { PanelSeguimientoSemanal } from '../componentes/PanelSeguimientoSemanal';
 import { useTemporizador } from '../ganchos/useTemporizador';
 import { useSincronizacionGithub } from '../ganchos/useSincronizacionGithub';
 import { useResumenEstudio } from '../ganchos/useResumenEstudio';
 import { ModalesInicio } from '../componentes/ModalesInicio';
-import { PanelResumenEstudio } from '../componentes/PanelResumenEstudio';
+import { PanelEstadisticas, PanelResumenEstudio } from '../componentes/PanelResumenEstudio';
 import { PantallaApuntes } from '../componentes/PantallaApuntes';
+import { PanelUniversidad } from '../componentes/PanelUniversidad';
+import { CampoFecha } from '../componentes/CampoFecha';
+import { obtenerFestivosColombia } from '../datos/festivosColombia';
 export default function Inicio() {
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
+  const fechaInicialApp = useRef(new Date()).current;
   const [datos, setDatos] = useState(inicial),
     [cargando, setCargando] = useState(true),
     [cargaSegura, setCargaSegura] = useState(false),
-    [dia, setDia] = useState(diaInicial),
-    [anioTimeline, setAnioTimeline] = useState(() => diaInicial().getFullYear()),
-    [anioMapa, setAnioMapa] = useState(() => diaInicial().getFullYear()),
-    [mesCalendario, setMesCalendario] = useState(diaInicial),
-    [semanaVisible, setSemanaVisible] = useState(() => lunesDeSemana(diaInicial()));
+    [dia, setDia] = useState(() => new Date(fechaInicialApp)),
+    [anioTimeline, setAnioTimeline] = useState(() => fechaInicialApp.getFullYear()),
+    [anioMapa, setAnioMapa] = useState(() => fechaInicialApp.getFullYear()),
+    [mesCalendario, setMesCalendario] = useState(() => new Date(fechaInicialApp)),
+    [semanaVisible, setSemanaVisible] = useState(() => lunesDeSemana(fechaInicialApp));
   const [modal, setModal] = useState(''),
     [edicion, setEdicion] = useState(null),
     [seleccion, setSeleccion] = useState(null),
-    [ancho, setAncho] = useState(Dimensions.get('window').width);
-  const [configuracionAbierta, setConfiguracionAbierta] = useState(false);
+    [ancho, setAncho] = useState(Dimensions.get('window').width),
+    [altoPantalla, setAltoPantalla] = useState(Dimensions.get('window').height);
+  const [registroAsignaturaAbierta, setRegistroAsignaturaAbierta] = useState(null);
+  const [paginaActiva, setPaginaActiva] = useState('inicio');
+  const [panelLateralAbierto, setPanelLateralAbierto] = useState(true);
+  const [anchoVistaSemanal, setAnchoVistaSemanal] = useState(0);
+  const [configuracionEnPanel, setConfiguracionEnPanel] = useState(false);
+  const anchoPanelLateralAnimado = useRef(new Animated.Value(0)).current;
+  const [vistaSemanaCompacta, setVistaSemanaCompacta] = useState('cuadricula');
+  const [revisionDetallada, setRevisionDetallada] = useState(false);
+  const [fechaSemanaSeleccionada, setFechaSemanaSeleccionada] = useState(() => fechaKey(fechaInicialApp));
   const [borradorNota, setBorradorNota] = useState({
     titulo: '',
     colorHoja: 'blanco',
     carpetaId: null
   });
   const [estadoGuardado, setEstadoGuardado] = useState('Guardado');
+  const [cerrandoApp, setCerrandoApp] = useState(false);
   const [contenidosNotas, setContenidosNotas] = useState({});
   const [confirmacion, setConfirmacion] = useState(null);
-  const avisoCuentaAtrasRef = useRef(false);
   const [aviso, setAviso] = useState('');
   const entradaRespaldoRef = useRef(null);
   const {
     temporizador,
     setTemporizador,
-    temporizadorVisible,
-    segundosEnCurso,
-    actualizarReloj,
     iniciarTemporizador,
     pausarTemporizador,
     reanudarTemporizador
   } = useTemporizador();
   const [asignaturaAbierta, setAsignaturaAbierta] = useState(null);
+  const [notaPendienteAsignatura, setNotaPendienteAsignatura] = useState(null);
   const [carpetasAbiertas, setCarpetasAbiertas] = useState({});
   const arrastreArbol = useRef(null);
   const soltarArbolRef = useRef(null);
@@ -65,6 +81,8 @@ export default function Inicio() {
   const [vistaArrastre, setVistaArrastre] = useState(null);
   const [elementoAnimado, setElementoAnimado] = useState(null);
   const referenciaTimeline = useRef(null);
+  const [anchoTimeline, setAnchoTimeline] = useState(0);
+  const [revisionTimeline, setRevisionTimeline] = useState(0);
   const direccionAnioTimeline = useRef(1);
   const direccionAnioMapa = useRef(1);
   const direccionMes = useRef(1);
@@ -73,6 +91,12 @@ export default function Inicio() {
   const temporizadorGuardadoRef = useRef(null);
   const temporizadoresNotasRef = useRef({});
   const contenidosPendientesRef = useRef({});
+  const datosActualesRef = useRef(datos);
+  const temporizadorActualRef = useRef(temporizador);
+  const prepararCierreRef = useRef(null);
+  const bloquearPersistenciaTemporizadorRef = useRef(false);
+  datosActualesRef.current = datos;
+  temporizadorActualRef.current = temporizador;
   const {
     estado: estadoGithub,
     token: tokenGithub,
@@ -95,7 +119,16 @@ export default function Inicio() {
   });
   const ultimoRespaldoRef = useRef(0);
   const compacto = ancho < 820;
+  const anchoPanelLateral = ancho < 760 ? ancho * 0.58 : Math.min(270, Math.max(225, ancho * 0.21));
+  useEffect(() => {
+    Animated.timing(anchoPanelLateralAnimado, {
+      toValue: panelLateralAbierto ? anchoPanelLateral : 0,
+      duration: 210,
+      useNativeDriver: false
+    }).start();
+  }, [panelLateralAbierto, anchoPanelLateral, anchoPanelLateralAnimado]);
   const T = PALETAS[datos.tema] || PALETAS['Violeta nocturno'];
+  const controles = obtenerEstiloControles(datos.estiloControles);
   const fecha = fechaKey(dia);
   const C = useMemo(() => ({
     root: [ESTILOS_BASE.raiz, {
@@ -103,20 +136,37 @@ export default function Inicio() {
     }],
     panel: [ESTILOS_BASE.panel, {
       backgroundColor: T.panel,
-      borderColor: T.line
+      borderColor: controles.bordeAcento ? T.accent : T.line,
+      borderRadius: controles.radioPanel,
+      borderWidth: controles.anchoBorde,
+      shadowOpacity: controles.sombra,
+      shadowRadius: controles.radioSombra,
+      elevation: controles.elevacion
     }],
     subtle: [ESTILOS_BASE.sutil, {
-      backgroundColor: T.panel2
+      backgroundColor: T.panel2,
+      borderRadius: controles.radioSutil,
+      borderWidth: controles.anchoBorde,
+      borderColor: controles.bordeAcento ? T.accent : T.line
     }],
     button: [ESTILOS_BASE.boton, {
-      backgroundColor: T.accent
+      backgroundColor: T.accent,
+      borderRadius: controles.radioControl,
+      borderWidth: controles.anchoBorde,
+      borderColor: controles.bordeAcento ? T.accent : T.line,
+      minHeight: controles.altoBoton,
+      shadowOpacity: controles.sombra,
+      shadowRadius: controles.radioSombra,
+      elevation: controles.elevacion
     }],
     input: [ESTILOS_BASE.entrada, {
       backgroundColor: T.input,
-      borderColor: T.line,
-      color: T.text
+      borderColor: controles.bordeAcento ? T.accent : T.line,
+      color: T.text,
+      borderRadius: controles.radioControl,
+      borderWidth: Math.max(1, controles.anchoBorde)
     }]
-  }), [T]);
+  }), [T, controles]);
   // Carga inicial y persistencia local en el orden de los cambios.
   useEffect(() => {
     (async () => {
@@ -127,6 +177,14 @@ export default function Inicio() {
           const contenidos = {};
           const contenidosSinMigrar = {};
           const semestres = Array.isArray(bruto.semestres) ? bruto.semestres : [];
+          const sanearContenidoGuardado = async (contenidoOriginal, notaId) => {
+            const contenido = sanitizarHtmlNotas(typeof contenidoOriginal === 'string' ? contenidoOriginal : '');
+            if (typeof contenidoOriginal === 'string' && contenido !== contenidoOriginal
+              && !(await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido))) {
+              setEstadoGuardado('Aviso: una nota se abrió saneada, pero no se pudo guardar la copia segura en el almacenamiento local.');
+            }
+            return contenido;
+          };
           for (const semestre of semestres) for (const asignatura of semestre.asignaturas || []) {
             asignatura.id ||= id();
             for (const nota of asignatura.notas || []) {
@@ -139,6 +197,14 @@ export default function Inicio() {
                 if (!migrado) {
                   contenidosSinMigrar[nota.id] = contenido;
                   setEstadoGuardado('Aviso: no se pudo migrar el contenido de una nota; se conserva en los datos principales.');
+                }
+              }
+              contenido = await sanearContenidoGuardado(contenido, nota.id);
+              if (typeof contenido === 'string' && contenido.includes('data:image/')) {
+                const separado = await separarImagenesDeNota(contenido, CLAVE_ALMACENAMIENTO, nota.id);
+                if (separado !== contenido) {
+                  if (await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, separado)) contenido = separado;
+                  else setEstadoGuardado('Aviso: no se pudo mover una imagen al almacenamiento local; se conserva dentro de la nota.');
                 }
               }
               contenidos[nota.id] = typeof contenido === 'string' ? contenido : '';
@@ -155,8 +221,34 @@ export default function Inicio() {
                   setEstadoGuardado('Aviso: no se pudo migrar una nota antigua; se conserva en los datos principales.');
                 }
               }
+              contenido = await sanearContenidoGuardado(contenido, notaId);
+              if (typeof contenido === 'string' && contenido.includes('data:image/')) {
+                const separado = await separarImagenesDeNota(contenido, CLAVE_ALMACENAMIENTO, notaId);
+                if (separado !== contenido) {
+                  if (await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, separado)) contenido = separado;
+                  else setEstadoGuardado('Aviso: no se pudo separar una imagen de una nota antigua; se conserva dentro de la nota.');
+                }
+              }
               contenidos[notaId] = contenido || '';
             }
+          }
+          for (const proyecto of bruto.proyectos || []) for (const nota of proyecto.notas || []) {
+            if (!nota) continue;
+            nota.id ||= id();
+            let contenido = await leerContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
+            if (contenido === null && typeof nota.contenido === 'string') {
+              contenido = sanitizarHtmlNotas(nota.contenido);
+              if (!await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, contenido)) {
+                contenidosSinMigrar[nota.id] = contenido;
+                setEstadoGuardado('Aviso: no se pudo migrar el contenido de una nota de proyecto.');
+              }
+            }
+            contenido = await sanearContenidoGuardado(contenido, nota.id);
+            if (typeof contenido === 'string' && contenido.includes('data:image/')) {
+              const separado = await separarImagenesDeNota(contenido, CLAVE_ALMACENAMIENTO, nota.id);
+              if (separado !== contenido && await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, separado)) contenido = separado;
+            }
+            contenidos[nota.id] = typeof contenido === 'string' ? contenido : '';
           }
           setContenidosNotas(contenidos);
           const datosCargados = normalizarDatos(bruto);
@@ -171,22 +263,51 @@ export default function Inicio() {
                 })
               }))
             }));
+            datosCargados.proyectos = datosCargados.proyectos.map(proyecto => ({
+              ...proyecto,
+              notas: (proyecto.notas || []).map(nota => contenidosSinMigrar[nota.id] === undefined ? nota : {
+                ...nota,
+                contenido: contenidosSinMigrar[nota.id]
+              })
+            }));
           }
           setDatos(datosCargados);
-          const temporizadorGuardado = await leerClave(`${CLAVE_ALMACENAMIENTO}:temporizador`);
-          if (temporizadorGuardado) setTemporizador(JSON.parse(temporizadorGuardado));
+          const claveTemporizador = `${CLAVE_ALMACENAMIENTO}:temporizador`;
+          try {
+            const temporizadorGuardado = await leerClave(claveTemporizador);
+            if (temporizadorGuardado) {
+              const temporizadorValido = normalizarTemporizadorPersistido(temporizadorGuardado);
+              if (temporizadorValido) {
+                setTemporizador(temporizadorValido);
+              } else {
+                const copiaTemporal = await escribirClave(`${claveTemporizador}:corrupto:${Date.now()}`, temporizadorGuardado);
+                if (copiaTemporal) await borrarClave(claveTemporizador);
+                else bloquearPersistenciaTemporizadorRef.current = true;
+                setAviso(copiaTemporal
+                  ? 'El temporizador guardado estaba dañado. Tus demás datos se cargaron y el valor dañado quedó guardado para diagnóstico.'
+                  : 'El temporizador guardado está dañado y no se pudo archivar. Tus demás datos se cargaron; no se modificará ese valor hasta que inicies otro temporizador.');
+              }
+            }
+          } catch (error) {
+            bloquearPersistenciaTemporizadorRef.current = true;
+            setAviso(`No se pudo leer el temporizador (${error.message || error}). El resto de tus datos se cargó sin modificar esa copia.`);
+          }
           if (resultado.corruptos) setEstadoGuardado('Datos recuperados; había una copia dañada');
+          else if (resultado.avisosLectura?.length) setEstadoGuardado(`Datos cargados desde ${resultado.origen}; otra copia no se pudo leer.`);
           setCargaSegura(true);
         } else if (resultado.candidatos) {
           const respaldo = await leerUltimaVersionValida();
           if (respaldo?.datos) {
-            setDatos(normalizarDatos(respaldo.datos));
-            setEstadoGuardado('Recuperado desde una versión anterior');
+            await aplicarDatosRespaldo(respaldo.datos);
+            setEstadoGuardado('Datos y notas recuperados desde una versión anterior');
             setCargaSegura(true);
           } else {
             setEstadoGuardado('No se pudieron leer los datos. La persistencia está pausada para proteger el contenido recuperable.');
             setCargaSegura(false);
           }
+        } else if (resultado.error) {
+          setEstadoGuardado(`No se pudo comprobar el almacenamiento local (${resultado.error}). La persistencia está pausada para proteger tus datos.`);
+          setCargaSegura(false);
         } else {
           setDatos(normalizarDatos(inicial));
           setCargaSegura(true);
@@ -217,7 +338,7 @@ export default function Inicio() {
           const unDia = 24 * 60 * 60 * 1000;
           if (Date.now() - ultimoRespaldoRef.current > unDia) {
             const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current);
-            const version = await guardarVersion(datosConNotas, 'Automática');
+            const version = await guardarVersion(datosConNotas, 'Automática', CLAVE_ALMACENAMIENTO);
             if (version) {
               ultimoRespaldoRef.current = Date.now();
             } else {
@@ -236,9 +357,70 @@ export default function Inicio() {
   }, [datos, cargando, cargaSegura]);
   useEffect(() => {
     if (cargando || !cargaSegura) return;
+    if (bloquearPersistenciaTemporizadorRef.current) {
+      if (!temporizador) return;
+      bloquearPersistenciaTemporizadorRef.current = false;
+    }
     const persistirTemporizador = temporizador ? escribirClave(`${CLAVE_ALMACENAMIENTO}:temporizador`, JSON.stringify(temporizador)) : borrarClave(`${CLAVE_ALMACENAMIENTO}:temporizador`);
     persistirTemporizador.catch(error => console.error('No se pudo guardar el temporizador:', error));
   }, [temporizador, cargando, cargaSegura]);
+  prepararCierreRef.current = async () => {
+    // Si la carga no pudo validarse, cerrar sin escribir el estado inicial vacío.
+    // La prioridad es conservar la copia recuperable y no sobrescribirla.
+    if (cargando || !cargaSegura) return;
+    clearTimeout(temporizadorGuardadoRef.current);
+    Object.values(temporizadoresNotasRef.current).forEach(clearTimeout);
+    temporizadoresNotasRef.current = {};
+    await colaGuardado.current.catch(() => {});
+
+    for (const [notaId, contenido] of Object.entries(contenidosPendientesRef.current)) {
+      const guardado = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido);
+      if (!guardado) throw new Error(`No se pudo guardar la nota «${notaId}».`);
+      if (contenidosPendientesRef.current[notaId] === contenido) delete contenidosPendientesRef.current[notaId];
+    }
+
+    const resultado = await guardarDatos(CLAVE_ALMACENAMIENTO, datosActualesRef.current, { inmediato: true });
+    if (!resultado?.ok) throw new Error(resultado?.error || 'No se pudo guardar el estado local.');
+
+    const timer = temporizadorActualRef.current;
+    if (timer) {
+      if (!await escribirClave(`${CLAVE_ALMACENAMIENTO}:temporizador`, JSON.stringify(timer))) {
+        throw new Error('No se pudo guardar el temporizador.');
+      }
+      bloquearPersistenciaTemporizadorRef.current = false;
+    } else if (!bloquearPersistenciaTemporizadorRef.current) {
+      await borrarClave(`${CLAVE_ALMACENAMIENTO}:temporizador`);
+    }
+    limpiarEspejo();
+  };
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.onPrepareClose) return undefined;
+    let activo = true;
+    const quitarPreparar = window.electronAPI.onPrepareClose(async () => {
+      if (!activo) return;
+      setCerrandoApp(true);
+      setEstadoGuardado('Guardando antes de cerrar…');
+      try {
+        await prepararCierreRef.current?.();
+        if (activo) await window.electronAPI.confirmClose(true);
+      } catch (error) {
+        console.error('No se pudieron guardar todos los cambios antes de cerrar:', error);
+        setEstadoGuardado(`No se pudo cerrar sin riesgo: ${error.message || error}`);
+        await window.electronAPI.confirmClose(false).catch(() => {});
+      }
+    });
+    const quitarFallo = window.electronAPI.onCloseFailed(() => {
+      setCerrandoApp(false);
+      setEstadoGuardado(actual => actual.startsWith('No se pudo cerrar sin riesgo:')
+        ? actual
+        : 'Guardado pendiente; vuelve a intentar cerrar la app.');
+    });
+    return () => {
+      activo = false;
+      quitarPreparar?.();
+      quitarFallo?.();
+    };
+  }, []);
   useEffect(() => () => {
     Object.entries(temporizadoresNotasRef.current).forEach(([notaId, temporizadorNota]) => {
       clearTimeout(temporizadorNota);
@@ -254,8 +436,8 @@ export default function Inicio() {
       style.id = 'study-on-scrollbars';
       document.head.appendChild(style);
     }
-    style.textContent = crearEstilosGlobales(T);
-  }, [T]);
+    style.textContent = crearEstilosGlobales(T, datos.tipografia, datos.estiloControles);
+  }, [T, datos.tipografia, datos.estiloControles]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
     const moverPuntero = e => {
@@ -288,32 +470,15 @@ export default function Inicio() {
     };
   }, []);
   useEffect(() => {
-    const fechaEnAnioVisible = new Date(anioTimeline, dia.getMonth(), dia.getDate());
-    const indiceDia = Math.floor((fechaEnAnioVisible - new Date(anioTimeline, 0, 1)) / 86400000);
-    const cantidadDias = (new Date(anioTimeline, 11, 31) - new Date(anioTimeline, 0, 1)) / 86400000 + 1;
-    const offset = 44 + Math.max(0, Math.min(cantidadDias - 1, indiceDia)) * 24;
-    const t = setTimeout(() => referenciaTimeline.current?.scrollTo({
-      x: Math.max(0, offset - 96),
-      animated: false
-    }), 180);
-    return () => clearTimeout(t);
-  }, [anioTimeline, fecha]);
-  useEffect(() => {
-    if (temporizadorVisible?.running && temporizadorVisible.mode === 'countdown' && temporizadorVisible.remainingSec === 0) guardarTiempoEstudio();
-  }, [temporizadorVisible?.remainingSec, temporizadorVisible?.running]);
-  useEffect(() => {
-    if (temporizadorVisible?.mode === 'countdown' && temporizadorVisible.remainingSec === 0 && !avisoCuentaAtrasRef.current) {
-      avisoCuentaAtrasRef.current = true;
-      setAviso('¡Terminó el temporizador! La sesión se guardó.');
-      if (Platform.OS === 'web' && typeof Notification !== 'undefined') {
-        if (Notification.permission === 'granted') new Notification('Study On', {
-          body: 'Terminó el temporizador. La sesión se guardó.'
-        });else if (Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-      }
-      setTimeout(() => setAviso(''), 6000);
-    }
-    if (temporizadorVisible?.remainingSec > 0 || !temporizadorVisible) avisoCuentaAtrasRef.current = false;
-  }, [temporizadorVisible?.remainingSec, temporizadorVisible?.mode]);
+    if (paginaActiva !== 'proyectos' || !anchoTimeline) return undefined;
+    const nodo = referenciaTimeline.current?.getScrollableNode?.() || referenciaTimeline.current;
+    if (!nodo) return undefined;
+    const anchoVisible = nodo.clientWidth || ancho;
+    const posicion = calcularDesplazamientoTimeline(fecha, anioTimeline, nodo.scrollWidth || anchoTimeline, anchoVisible);
+    referenciaTimeline.current?.scrollTo({ x: posicion, animated: true });
+    if (nodo.scrollLeft !== undefined) nodo.scrollLeft = posicion;
+    return undefined;
+  }, [anioTimeline, fecha, paginaActiva, revisionTimeline, anchoTimeline, ancho]);
   const pedirConfirmacion = (titulo, mensaje, accion) => setConfirmacion({
     titulo,
     mensaje,
@@ -324,9 +489,11 @@ export default function Inicio() {
     [key]: val
   }));
   const crearSemestre = () => {
+    const numeros = (datos.semestres || []).map(semestre => Number(String(semestre.nombre || '').match(/\d+/)?.[0]) || 0);
+    const siguienteNumero = Math.max((datos.semestres || []).length, ...numeros) + 1;
     const semestre = {
       id: id(),
-      nombre: `Semestre ${(datos.semestres || []).length + 1}`,
+      nombre: `Semestre ${siguienteNumero}`,
       asignaturas: []
     };
     setDatos(prev => ({
@@ -336,17 +503,55 @@ export default function Inicio() {
     }));
   };
   const seleccionarSemestre = semestreActivoId => actualizarDato('semestreActivoId', semestreActivoId);
-  const renombrarSemestre = (semestreId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? {
-    ...s,
-    nombre
-  } : s));
+  const eliminarSemestre = semestre => {
+    if (!semestre?.id || !semestres.some(actual => actual.id === semestre.id)) {
+      setAviso('No se encontró el semestre que intentas eliminar.');
+      return;
+    }
+    const asignaturasDelSemestre = semestre.asignaturas || [];
+    const idsAsignaturas = new Set(asignaturasDelSemestre.map(asignatura => asignatura.id));
+    const idsNotas = asignaturasDelSemestre.flatMap(asignatura => (asignatura.notas || []).map(nota => nota.id).filter(Boolean));
+    pedirConfirmacion('Eliminar semestre', `Se eliminará “${semestre.nombre}” y sus ${idsAsignaturas.size} materias con sus apuntes. Las tareas, evaluaciones, eventos, proyectos y sesiones vinculados se conservarán desvinculados. Esta acción no se puede deshacer.`, () => {
+      for (const notaId of idsNotas) {
+        clearTimeout(temporizadoresNotasRef.current[notaId]);
+        delete temporizadoresNotasRef.current[notaId];
+        delete contenidosPendientesRef.current[notaId];
+      }
+      setContenidosNotas(actual => {
+        const siguiente = { ...actual };
+        idsNotas.forEach(notaId => delete siguiente[notaId]);
+        return siguiente;
+      });
+      Promise.all(idsNotas.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
+        .catch(error => setEstadoGuardado(`Aviso: no se pudieron limpiar todos los apuntes eliminados: ${error.message || error}`));
+      setDatos(prev => {
+        const restantes = (prev.semestres || []).filter(actual => actual.id !== semestre.id);
+        return {
+          ...prev,
+          semestres: restantes,
+          semestreActivoId: restantes[restantes.length - 1]?.id || null,
+          proyectos: (prev.proyectos || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
+          tareas: (prev.tareas || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
+          eventosSemana: (prev.eventosSemana || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
+          evaluaciones: (prev.evaluaciones || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
+          registros: (prev.registros || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item)
+        };
+      });
+      setAsignaturaAbierta(actual => actual && idsAsignaturas.has(actual.asignaturaId) ? null : actual);
+    });
+  };
   const agregarAsignatura = (semestreId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? {
     ...s,
     asignaturas: [...(s.asignaturas || []), {
       id: id(),
-      nombre
+      nombre,
+      completada: false
     }]
   } : s));
+  const alternarAsignaturaCompletada = (semestreId, asignaturaId) => actualizarDato('semestres', (datos.semestres || []).map(semestre => semestre.id === semestreId ? {
+    ...semestre,
+    asignaturas: (semestre.asignaturas || []).map(asignatura => asignatura.id === asignaturaId ? { ...asignatura, completada: !asignatura.completada } : asignatura)
+  } : semestre));
   const renombrarAsignatura = (semestreId, asignaturaId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? {
     ...s,
     asignaturas: s.asignaturas.map(a => a.id === asignaturaId ? {
@@ -375,7 +580,23 @@ export default function Inicio() {
   }));
   const eliminarAsignatura = (semestreId, asignaturaId) => {
     const asignatura = semestres.flatMap(s => s.asignaturas || []).find(a => a.id === asignaturaId);
-    pedirConfirmacion('Eliminar asignatura', `Se eliminará “${asignatura?.nombre || 'esta asignatura'}” y se desvincularán sus proyectos, tareas y registros.`, () => ejecutarEliminarAsignatura(semestreId, asignaturaId));
+    const notaIds = (asignatura?.notas || []).map(nota => nota.id).filter(Boolean);
+    if (!notaIds.length && asignatura && typeof asignatura.apuntes === 'string') notaIds.push(`nota-anterior-${asignatura.id || 'sin-id'}`);
+    pedirConfirmacion('Eliminar asignatura', `Se eliminará “${asignatura?.nombre || 'esta asignatura'}”, sus notas y se desvincularán sus proyectos, tareas y registros.`, () => {
+      ejecutarEliminarAsignatura(semestreId, asignaturaId);
+      for (const notaId of notaIds) {
+        clearTimeout(temporizadoresNotasRef.current[notaId]);
+        delete temporizadoresNotasRef.current[notaId];
+        delete contenidosPendientesRef.current[notaId];
+      }
+      setContenidosNotas(actual => {
+        const siguiente = { ...actual };
+        notaIds.forEach(notaId => delete siguiente[notaId]);
+        return siguiente;
+      });
+      Promise.all(notaIds.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
+        .catch(error => setEstadoGuardado(`Aviso: no se pudieron limpiar todas las notas eliminadas: ${error.message || error}`));
+    });
   };
   // Datos derivados y estadísticas del tablero.
   const {
@@ -387,15 +608,16 @@ export default function Inicio() {
     asignaturas,
     hoy,
     segundosPorFecha,
-    tiemposAcumulados,
+    rangosEstudio,
     bloqueActivo,
     proyectoActual,
+    asignaturaEnCursoId,
     proyectoSiguiente,
     tareaSiguiente,
     asignaturasOrdenadas,
     asignaturaMasAtencion,
     asignaturaMenosAtencion
-  } = useResumenEstudio(datos, fecha, temporizador, segundosEnCurso);
+  } = useResumenEstudio(datos, fecha, temporizador);
   const sesionesPorSemana = useMemo(() => {
     const grupos = new Map();
     registros.forEach(registro => {
@@ -423,7 +645,7 @@ export default function Inicio() {
       bloques: (p.bloques || []).map(b => b.id === blockId ? fn(b) : b)
     }))
   }));
-  function guardarTiempoEstudio() {
+  const guardarTiempoEstudio = useCallback(() => {
     if (!temporizador) return;
     const tiempoMs = milisegundosTranscurridos(temporizador);
     const tiempoRegistrableMs = temporizador.mode === 'countdown' ? Math.min(tiempoMs, temporizador.durationSec * 1000) : tiempoMs;
@@ -446,7 +668,18 @@ export default function Inicio() {
       }));
     }
     setTemporizador(null);
-  }
+  }, [temporizador, setTemporizador]);
+  const completarCuentaAtras = useCallback(() => {
+    guardarTiempoEstudio();
+    setAviso('¡Terminó el temporizador! La sesión se guardó.');
+    if (Platform.OS === 'web' && typeof Notification !== 'undefined') {
+      if (Notification.permission === 'granted') new Notification('Study On', {
+        body: 'Terminó el temporizador. La sesión se guardó.'
+      });
+      else if (Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    }
+    setTimeout(() => setAviso(''), 6000);
+  }, [guardarTiempoEstudio]);
   const actualizarRegistro = (registroId, cambios) => setDatos(prev => ({
     ...prev,
     registros: (prev.registros || []).map(registro => registro.id === registroId ? {
@@ -460,19 +693,18 @@ export default function Inicio() {
   }));
   const exportarRespaldoLocal = async () => {
     try {
-      const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current);
+      const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true);
       const contenido = exportarRespaldo(datosConNotas);
       const nombre = `study-on-respaldo-${fechaKey(new Date())}.json`;
-      if (window.electronAPI?.showSaveDialog && window.electronAPI?.saveFile) {
-        const destino = await window.electronAPI.showSaveDialog({
+      if (window.electronAPI?.saveFile) {
+        const resultado = await window.electronAPI.saveFile({
           defaultPath: nombre,
           filters: [{
             name: 'Respaldo Study On',
             extensions: ['json']
           }]
-        });
-        if (destino.canceled || !destino.filePath) return;
-        const resultado = await window.electronAPI.saveFile(destino.filePath, contenido);
+        }, contenido);
+        if (resultado?.canceled) return;
         if (resultado?.success === false) throw new Error(resultado.error || 'No se pudo guardar el respaldo.');
       } else {
         const enlace = document.createElement('a');
@@ -492,23 +724,16 @@ export default function Inicio() {
     }
   };
   const aplicarDatosRespaldo = async paquete => {
-    const contenidos = {};
-    for (const semestre of paquete.semestres || []) for (const asignatura of semestre.asignaturas || []) {
-      asignatura.id ||= id();
-      for (const nota of asignatura.notas || []) if (nota && typeof nota.contenido === 'string') {
-        nota.id ||= id();
-        const contenido = sanitizarHtmlNotas(nota.contenido);
-        contenidos[nota.id] = contenido;
-        if (!(await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, contenido))) throw new Error(`No se pudo guardar el contenido de “${nota.titulo || 'una nota'}”.`);
-      }
-    }
-    for (const semestre of paquete.semestres || []) for (const asignatura of semestre.asignaturas || []) if (!(asignatura.notas || []).length && typeof asignatura.apuntes === 'string') {
-      const notaId = `nota-anterior-${asignatura.id || 'sin-id'}`;
-      contenidos[notaId] = sanitizarHtmlNotas(asignatura.apuntes);
-      if (!(await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenidos[notaId]))) throw new Error('No se pudo guardar el contenido de una nota antigua.');
-    }
-    setContenidosNotas(contenidos);
-    setDatos(normalizarDatos(paquete));
+    const restaurado = await restaurarContenidosRespaldo(paquete, {
+      clave: CLAVE_ALMACENAMIENTO,
+      sanitizar: sanitizarHtmlNotas,
+      separarImagenes: separarImagenesDeNota,
+      guardarContenido: guardarContenidoNota,
+      guardarContenidos: guardarContenidosNotasEnLote,
+      generarId: id
+    });
+    setContenidosNotas(restaurado.contenidos);
+    setDatos(normalizarDatos(restaurado.datos));
     setEstadoGuardado('Respaldo importado; guardando…');
   };
   const importarRespaldoLocal = async archivo => {
@@ -543,20 +768,66 @@ export default function Inicio() {
   };
   const guardarProyecto = v => {
     if (!v.nombre?.trim()) return;
+    if (v.requiereAsignatura && !v.asignaturaId) {
+      setAviso('Selecciona la asignatura a la que pertenece este proyecto universitario.');
+      return;
+    }
+    const { requiereAsignatura, ...proyectoGuardable } = v;
     if (v.id) actualizarDato('proyectos', datos.proyectos.map(p => p.id === v.id ? {
       ...p,
-      ...v
+      ...proyectoGuardable
     } : p));else actualizarDato('proyectos', [...datos.proyectos, {
-      ...v,
+      ...proyectoGuardable,
       id: id(),
-      bloques: []
+      archivado: false,
+      enlaces: [],
+      bloques: [],
+      notas: []
     }]);
     setModal('');
   };
-  const eliminarProyecto = proyecto => pedirConfirmacion('Eliminar proyecto', `¿Eliminar “${proyecto.nombre}” y sus bloques?`, () => setDatos(prev => ({
-    ...prev,
-    proyectos: prev.proyectos.filter(p => p.id !== proyecto.id)
-  })));
+  const eliminarProyecto = proyecto => pedirConfirmacion('Eliminar proyecto', `¿Eliminar “${proyecto.nombre}” y sus bloques? Los registros de estudio se conservarán, pero quedarán sin vincular al proyecto.`, () => {
+    const bloques = proyecto.bloques || [];
+    const bloquesIds = new Set(bloques.map(bloque => bloque.id));
+    const subtareasIds = new Set(bloques.flatMap(bloque => (bloque.subtareas || []).map(subtarea => subtarea.id)));
+    const eliminacionesNotasProyecto = (proyecto.notas || []).map(nota => {
+      clearTimeout(temporizadoresNotasRef.current[nota.id]);
+      delete contenidosPendientesRef.current[nota.id];
+      return borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
+    });
+    Promise.all(eliminacionesNotasProyecto).catch(error => setEstadoGuardado(`No se pudieron limpiar todos los apuntes del proyecto: ${error.message || error}`));
+    setContenidosNotas(actual => {
+      const siguiente = { ...actual };
+      (proyecto.notas || []).forEach(nota => delete siguiente[nota.id]);
+      return siguiente;
+    });
+    setDatos(prev => ({
+      ...prev,
+      proyectos: prev.proyectos.filter(p => p.id !== proyecto.id),
+      registros: (prev.registros || []).map(registro => {
+        if (registro.proyectoId !== proyecto.id && !bloquesIds.has(registro.bloqueId)) return registro;
+        const proyectoVinculado = registro.proyectoId === proyecto.id;
+        const actualizado = { ...registro, proyectoId: null };
+        if (proyectoVinculado || bloquesIds.has(registro.bloqueId)) actualizado.bloqueId = null;
+        if (proyectoVinculado || subtareasIds.has(registro.subtareaId) || bloquesIds.has(registro.bloqueId)) actualizado.subtareaId = null;
+        return actualizado;
+      })
+    }));
+    setTemporizador(actual => {
+      if (!actual) return actual;
+      const proyectoVinculado = actual.target?.proyectoId === proyecto.id;
+      const bloqueVinculado = bloquesIds.has(actual.target?.bloqueId);
+      if (!proyectoVinculado && !bloqueVinculado) return actual;
+      return {
+        ...actual,
+        target: {
+          ...actual.target,
+          proyectoId: null,
+          ...(proyectoVinculado || bloqueVinculado ? { bloqueId: null, subtareaId: null } : {})
+        }
+      };
+    });
+  });
   const agregarBloque = (proyecto = null, date = fecha) => {
     setEdicion({
       proyectoId: proyecto?.id || datos.proyectos[0]?.id || '',
@@ -609,10 +880,11 @@ export default function Inicio() {
     }]);
     setModal('');
   };
-  const agregarEventoSemanal = (date, hour) => {
+  const agregarEventoSemanal = (date, hour, asignaturaId = null) => {
     setEdicion({
       titulo: '',
       fecha: date,
+      asignaturaId,
       horaInicio: `${pad(hour)}:00`,
       horaFin: `${pad(hour + 1)}:00`
     });
@@ -679,26 +951,11 @@ export default function Inicio() {
       ...updates
     } : e)
   }));
-  const moverEventoSemanal = (event, dx, dy) => {
-    const d = parseFecha(event.fecha);
-    d.setDate(d.getDate() + Math.round(dx / 116));
-    const [hh, mm] = String(event.horaInicio || '09:00').split(':').map(Number);
-    const [eh, em] = String(event.horaFin || '10:00').split(':').map(Number);
-    const duration = Math.max(30, eh * 60 + em - (hh * 60 + mm));
-    const start = Math.max(0, Math.min(1380, Math.round((hh * 60 + mm + dy / 52 * 60) / 30) * 30));
-    const end = Math.min(1440, start + duration);
-    actualizarEventoSemanal(event.id, {
-      fecha: fechaKey(d),
-      horaInicio: horaTexto(start),
-      horaFin: horaTexto(end)
-    });
+  const moverEventoSemanal = (event, dx, dy, anchoDia = 116, pixelesPorHora = 52, inicioSemana = semanaVisible) => {
+    actualizarEventoSemanal(event.id, moverEventoConDesplazamiento(event, dx, dy, inicioSemana, anchoDia, pixelesPorHora));
   };
   const ajustarDuracionEventoSemanal = (event, minutes) => {
-    const [hh, mm] = String(event.horaInicio || '09:00').split(':').map(Number);
-    const end = Math.min(1440, hh * 60 + mm + minutes);
-    actualizarEventoSemanal(event.id, {
-      horaFin: horaTexto(end)
-    });
+    actualizarEventoSemanal(event.id, cambiarDuracionEvento(event, minutes));
   };
   const alternarTarea = t => actualizarDato('tareas', datos.tareas.map(x => x.id === t.id ? {
     ...x,
@@ -712,39 +969,30 @@ export default function Inicio() {
       return nueva;
     });
   };
+  const irAHoy = () => {
+    const hoy = new Date();
+    const claveHoy = fechaKey(hoy);
+    direccionAnioTimeline.current = 1;
+    direccionAnioMapa.current = 1;
+    direccionMes.current = 1;
+    direccionSemana.current = 1;
+    setDia(hoy);
+    setMesCalendario(new Date(hoy));
+    setSemanaVisible(lunesDeSemana(hoy));
+    setFechaSemanaSeleccionada(claveHoy);
+    setAnioTimeline(hoy.getFullYear());
+    setAnioMapa(hoy.getFullYear());
+    setRevisionTimeline(valor => valor + 1);
+  };
   // Cada resumen anual conserva su propio año visible.
   const diasMapa = useMemo(() => crearDiasDelAnio(anioMapa, registros), [registros, anioMapa]);
   const diasTimeline = useMemo(() => crearDiasDelAnio(anioTimeline, registros), [registros, anioTimeline]);
   const c = colorProyecto;
-  const diaDelAnio = (d, anio) => Math.floor((parseFecha(d) - new Date(anio, 0, 1)) / 86400000);
   // Paneles visibles de la pantalla principal.
-  const tarjetaEstadistica = (title, value, Icon, color) => <View style={[C.panel, {
-    flex: 1,
-    minWidth: compacto ? 96 : 110,
-    padding: compacto ? 8 : 10,
-    borderRadius: 14
-  }]}><View style={{
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5
-    }}><Icon size={12} color={color} /><Text numberOfLines={2} style={{
-        flexShrink: 1,
-        fontSize: 9,
-        lineHeight: 10,
-        color: T.muted,
-        fontWeight: '600'
-      }}>{title}</Text></View><Text numberOfLines={1} style={{
-      fontSize: compacto ? 14 : 15,
-      fontWeight: '800',
-      color: T.text,
-      marginTop: 5
-    }}>{value}</Text></View>;
-  const stats = <View style={{
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7
-  }}>{tarjetaEstadistica('Tiempo acumulado año', formatearAcumulado(tiemposAcumulados.anio), CalendarDays, T.accent)}{tarjetaEstadistica('Tiempo acumulado mes', formatearAcumulado(tiemposAcumulados.mes), CalendarDays, T.accent2)}{tarjetaEstadistica('Tiempo acumulado semana', formatearAcumulado(tiemposAcumulados.semana), Clock3, T.orange)}{tarjetaEstadistica('Tiempo acumulado día', formatearAcumulado(tiemposAcumulados.dia), Clock3, T.pink)}{tarjetaEstadistica('Racha', `${calcularRacha(registros)} días`, Flame, T.accent2)}</View>;
-  const resumenEstudio = <PanelResumenEstudio T={T} C={C} compacto={compacto} elementos={[{
+  const stats = <PanelEstadisticas registros={registros} rangos={rangosEstudio} temporizador={temporizador} racha={calcularRacha(registros)} T={T} C={C} compacto={compacto} preferenciasMetricas={datos.preferenciasMetricas} iconos={{ anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame }} />;
+  const seguimientoSemanal = <PanelSeguimientoSemanal registros={registros} tareas={datos.tareas || []} eventos={datos.eventosSemana || []} rango={rangosEstudio.semana} temporizador={temporizador} metaMinutos={datos.metaSemanalMinutos} T={T} C={C} />;
+  const fechasPorCorregir = [...(datos.proyectos || []).flatMap(proyecto => proyecto.bloques || []), ...(datos.tareas || []), ...(datos.eventosSemana || []), ...(datos.registros || [])].filter(elemento => elemento.fechaOriginalInvalida).length;
+  const resumenAhora = <PanelResumenEstudio T={T} C={C} compacto={compacto} temporizador={temporizador} asignaturasOrdenadas={asignaturasOrdenadas} asignaturaEnCursoId={asignaturaEnCursoId} elementos={[{
     titulo: 'Proyecto actual',
     valor: proyectoActual?.nombre || 'Sin proyecto activo',
     detalle: proyectoActual && temporizador?.running ? 'En sesión' : bloqueActivo ? 'En curso' : 'Ahora',
@@ -762,14 +1010,17 @@ export default function Inicio() {
     detalle: tareaSiguiente ? `Para ${tareaSiguiente.fecha}` : 'Agrega una tarea',
     color: T.orange,
     Icono: ListTodo
-  }, {
-    titulo: 'Asignatura que requiere más atención',
+  }]} />;
+  const resumenAsignaturas = <PanelResumenEstudio T={T} C={C} compacto={compacto} temporizador={temporizador} asignaturasOrdenadas={asignaturasOrdenadas} asignaturaEnCursoId={asignaturaEnCursoId} elementos={[{
+    tipo: 'masTiempo',
+    titulo: 'Más tiempo registrado',
     valor: asignaturaMasAtencion?.nombre || 'Sin datos',
     detalle: asignaturaMasAtencion?.segundos ? `${formatearAcumulado(asignaturaMasAtencion.segundos)} estudiados` : 'Sin tiempo registrado',
     color: T.pink,
     Icono: Activity
   }, {
-    titulo: 'Asignatura que requiere menos atención',
+    tipo: 'menosTiempo',
+    titulo: 'Menos tiempo registrado',
     valor: asignaturaMenosAtencion?.nombre || 'Sin asignaturas',
     detalle: asignaturaMenosAtencion?.segundos ? `${formatearAcumulado(asignaturaMenosAtencion.segundos)} estudiados` : 'Sin sesiones aún',
     color: T.muted,
@@ -938,7 +1189,7 @@ export default function Inicio() {
               fontWeight: '700'
             }}>{p.nombre}</Text></Pressable><Pressable hitSlop={6} onPress={() => agregarBloque(p)}><Plus size={12} color={T.muted} /></Pressable><Pressable hitSlop={6} accessibilityLabel={`Eliminar proyecto ${p.nombre}`} onPress={() => eliminarProyecto(p)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
-    }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View style={{
+    }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View onLayout={evento => setAnchoTimeline(evento.nativeEvent.layout.width)} style={{
           width: 44 + diasTimeline.length * 24
         }}><View style={{
             height: 37,
@@ -996,17 +1247,7 @@ export default function Inicio() {
                   borderColor: T.line + '99',
                   backgroundColor: fecha === d.key ? T.accent + '12' : 'transparent'
                 }} />;
-              })}{p.bloques.filter(b => String(b.fecha).startsWith(String(anioTimeline))).map(b => <BloqueTimelineArrastrable key={b.id} block={b} project={p} T={T} enabled={datos.arrastrarHabilitado} left={diaDelAnio(b.fecha, anioTimeline) * 24} width={Math.max(1, Number(b.dias) || 1) * 24} onPress={() => abrirDetalleBloque(b, p)} onMove={delta => actualizarBloque(b.id, x => {
-                const d = parseFecha(x.fecha);
-                d.setDate(d.getDate() + delta);
-                return {
-                  ...x,
-                  fecha: fechaKey(d)
-                };
-              })} onResize={delta => actualizarBloque(b.id, x => ({
-                ...x,
-                dias: Math.max(1, (Number(x.dias) || 1) + delta)
-              }))} />)}</View></View>)}</View></ContenidoDeslizable></ScrollView><View style={{
+              })}{p.bloques.filter(b => String(b.fecha).startsWith(String(anioTimeline))).map(b => <BloqueTimelineArrastrable key={b.id} block={b} project={p} T={T} enabled={datos.arrastrarHabilitado} left={diaDelAnio(b.fecha, anioTimeline) * 24} width={Math.max(1, Number(b.dias) || 1) * 24} onPress={() => abrirDetalleBloque(b, p)} onMove={delta => actualizarBloque(b.id, x => moverBloquePorDias(x, delta))} onResize={delta => actualizarBloque(b.id, x => alargarBloquePorDias(x, delta))} />)}</View></View>)}</View></ContenidoDeslizable></ScrollView><View style={{
       flexDirection: 'row',
       justifyContent: 'space-between',
       marginTop: 8
@@ -1036,18 +1277,19 @@ export default function Inicio() {
         color: T.muted,
         flex: 1
       }}>Toca un día vacío para crear un bloque. Los números muestran cada día.</Text></View></View>;
-  const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho={compacto ? '100%' : 252} T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onRenombrar={renombrarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
+  const crearNotaEnAsignatura = idAsignatura => {
+    if (!idAsignatura) {
+      setAviso('Agrega una asignatura para crear apuntes.');
+      return;
+    }
+    setPaginaActiva('universidad');
+    setAsignaturaAbierta({ asignaturaId: idAsignatura, notaId: null, carpetaId: null });
+    setNotaPendienteAsignatura(idAsignatura);
+  };
+  const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
     asignaturaId: idAsignatura,
     notaId: null
-  })} />;
-  const timelineConAsignaturas = <View style={{
-    flexDirection: compacto ? 'column' : 'row',
-    alignItems: 'stretch',
-    gap: 10
-  }}><View style={{
-      flex: 1,
-      minWidth: 0
-    }}>{timelineAnual}</View>{panelSemestres}</View>;
+  })} onCrearNota={crearNotaEnAsignatura} />;
   function abrirDetalleBloque(b, p) {
     setSeleccion({
       ...b,
@@ -1055,6 +1297,26 @@ export default function Inicio() {
     });
     setModal('detalle');
   }
+  const guardarFechaRegistro = (registro, fechaNueva) => {
+    if (!fechaValida(fechaNueva)) {
+      setAviso('La sesión necesita una fecha válida (AAAA-MM-DD).');
+      return;
+    }
+    actualizarRegistro(registro.id, { fecha: fechaNueva, fechaOriginalInvalida: undefined });
+  };
+  const asignaturasParaRegistros = (datos.semestres || []).flatMap(semestre => (semestre.asignaturas || []).map(asignatura => ({
+    ...asignatura,
+    semestreNombre: semestre.nombre
+  })));
+  const asignaturaRegistro = registro => asignaturasParaRegistros.find(asignatura => asignatura.id === registro.asignaturaId)
+    || asignaturasParaRegistros.find(asignatura => asignatura.id === proyectos.find(proyecto => proyecto.id === registro.proyectoId)?.asignaturaId)
+    || asignaturasParaRegistros.find(asignatura => asignatura.id === datos.tareas.find(tarea => tarea.id === registro.tareaId)?.asignaturaId);
+  const asignarMateriaRegistro = (registro, asignaturaId) => {
+    actualizarRegistro(registro.id, asignaturaId
+      ? { asignaturaId }
+      : { asignaturaId: null, proyectoId: null, bloqueId: null, tareaId: null, subtareaId: null });
+    setRegistroAsignaturaAbierta(null);
+  };
   const panelSesiones = <View style={[C.panel, {
     padding: 14
   }]}><View style={{
@@ -1085,24 +1347,10 @@ export default function Inicio() {
         borderTopWidth: 1,
         borderColor: T.line,
         paddingVertical: 6
-      }}><TextInput defaultValue={registro.fecha || ''} onSubmitEditing={e => actualizarRegistro(registro.id, {
-          fecha: e.nativeEvent.text
-        })} onBlur={e => {
-          if (e.nativeEvent.text !== registro.fecha) actualizarRegistro(registro.id, {
-            fecha: e.nativeEvent.text
-          });
-        }} placeholder="AAAA-MM-DD" style={{
-          width: 89,
-          color: T.muted,
-          fontSize: 9,
-          padding: 4,
-          backgroundColor: T.panel2,
-          borderRadius: 5
-        }} /><Text style={{
-          flex: 1,
+      }}><View style={{ width: 150 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orange, fontSize: 8 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 9, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text style={{
           color: T.text,
           fontSize: 9
-        }} numberOfLines={1}>{proyectos.find(p => p.id === registro.proyectoId)?.nombre || datos.tareas.find(t => t.id === registro.tareaId)?.texto || 'Sesión de estudio'}</Text><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
+        }} numberOfLines={1}>{proyectos.find(p => p.id === registro.proyectoId)?.nombre || datos.tareas.find(t => t.id === registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accent, fontSize: 8 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 8 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
           segundos: Math.max(1, Number(e.nativeEvent.text) || 1) * 60
         })} onBlur={e => {
           const segundos = Math.max(1, Number(e.nativeEvent.text) || 1) * 60;
@@ -1124,85 +1372,38 @@ export default function Inicio() {
           padding: 4
         }}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View>)}</ScrollView></View>;
 
-  const panelTareas = <View style={[C.panel, {
-    padding: 16
-  }]}><View style={{
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: 9
-    }}><View><Text style={{
-          fontSize: 14,
-          fontWeight: '700',
-          color: T.text
-        }}>Tareas · {new Intl.DateTimeFormat('es', {
-            day: 'numeric',
-            month: 'short'
-          }).format(dia)}</Text><Text style={{
-          fontSize: 10,
-          color: T.muted,
-          marginTop: 3
-        }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length} completadas</Text></View><Pressable onPress={() => {
-        setEdicion({
-          texto: '',
-          minutos: 25,
-          asignaturaId: null
-        });
-        setModal('tarea');
-      }} style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3
-      }}><Plus size={15} color={T.accent} /><Text style={{
-          fontSize: 11,
-          color: T.accent,
-          fontWeight: '700'
-        }}>Nueva</Text></Pressable></View>{tareasDia.map(t => <View key={t.id} style={{
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 10,
-      borderTopWidth: 1,
-      borderColor: T.line
-    }}><Pressable onPress={() => alternarTarea(t)} style={{
-        width: 18,
-        height: 18,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: t.hecha ? T.accent : T.line,
-        backgroundColor: t.hecha ? T.accent : 'transparent',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}>{t.hecha && <Check size={12} color="white" />}</Pressable><Text numberOfLines={2} style={{
-        flex: 1,
-        color: t.hecha ? T.muted : T.text,
-        fontSize: 11,
-        textDecorationLine: t.hecha ? 'line-through' : 'none'
-      }}>{t.texto}</Text><Pressable onPress={() => iniciarTemporizador({
-        tareaId: t.id,
-        asignaturaId: t.asignaturaId
-      }, 'countdown', t.minutos)}><Timer size={14} color={T.accent} /></Pressable><Text style={{
-        color: T.muted,
-        fontSize: 9
-      }}>{t.minutos}m</Text><Pressable onPress={() => {
-        setEdicion({
-          ...t
-        });
-        setModal('editarTarea');
-      }}><Pencil size={13} color={T.muted} /></Pressable><Pressable onPress={() => pedirConfirmacion('Eliminar tarea', `¿Eliminar “${t.texto}”?`, () => actualizarDato('tareas', datos.tareas.filter(x => x.id !== t.id)))}><X size={13} color={T.muted} /></Pressable></View>)}{!tareasDia.length && <Text style={{
-      color: T.muted,
-      fontSize: 11,
-      paddingVertical: 8
-    }}>Sin tareas para este día.</Text>}</View>;
-  const panelTemporizador = <RelojEnVivo temporizador={temporizador} onTick={actualizarReloj}><View><PanelTemporizador T={T} C={C} timer={temporizadorVisible} onStart={iniciarTemporizador} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} /><Pressable onPress={() => setModal('temporizador')} style={{
-        alignSelf: 'flex-end',
-        paddingHorizontal: 8,
-        paddingTop: 7
-      }}><Text style={{
-          color: T.accent,
-          fontSize: 9,
-          fontWeight: '700'
-        }}>Configurar cuenta atrás…</Text></Pressable></View></RelojEnVivo>;
+  const panelTareas = <View style={[C.panel, { flex: 1, minHeight: 0, padding: 14 }]}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
+      <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>Tareas · {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 10, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length} completadas</Text></View>
+      <Pressable onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 11, color: T.accent, fontWeight: '700' }}>Nueva</Text></Pressable>
+    </View>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled showsVerticalScrollIndicator>
+      {tareasDia.map(tarea => <View key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderColor: T.line }}>
+        <Pressable onPress={() => alternarTarea(tarea)} style={{ width: 18, height: 18, borderRadius: 6, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={12} color="white" />}</Pressable>
+        <Text numberOfLines={2} style={{ flex: 1, color: tarea.hecha ? T.muted : T.text, fontSize: 11, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text>
+        <Pressable onPress={() => iniciarTemporizador({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}><Timer size={14} color={T.accent} /></Pressable>
+        <Text style={{ color: T.muted, fontSize: 9 }}>{tarea.minutos}m</Text>
+        <Pressable onPress={() => { setEdicion({ ...tarea }); setModal('editarTarea'); }}><Pencil size={13} color={T.muted} /></Pressable>
+        <Pressable onPress={() => pedirConfirmacion('Eliminar tarea', `¿Eliminar “${tarea.texto}”?`, () => actualizarDato('tareas', datos.tareas.filter(item => item.id !== tarea.id)))}><X size={13} color={T.muted} /></Pressable>
+      </View>)}
+      {!tareasDia.length && <Text style={{ color: T.muted, fontSize: 11, paddingVertical: 8 }}>Sin tareas para este día.</Text>}
+    </ScrollView>
+  </View>;
+  const objetivoTimer = temporizador?.target || {};
+  const tareaTimer = datos.tareas.find(tarea => tarea.id === objetivoTimer.tareaId);
+  const proyectoTimer = datos.proyectos.find(proyecto => proyecto.id === objetivoTimer.proyectoId);
+  const asignaturaTimer = semestres.flatMap(semestre => semestre.asignaturas || []).find(asignatura => asignatura.id === objetivoTimer.asignaturaId);
+  const contextoTimer = tareaTimer?.texto || proyectoTimer?.nombre || asignaturaTimer?.nombre || '';
+  const claveNotaReanudacion = objetivoTimer.subtareaId ? `subtarea:${objetivoTimer.subtareaId}`
+    : objetivoTimer.tareaId ? `tarea:${objetivoTimer.tareaId}`
+      : objetivoTimer.bloqueId ? `bloque:${objetivoTimer.bloqueId}`
+        : objetivoTimer.proyectoId ? `proyecto:${objetivoTimer.proyectoId}`
+          : objetivoTimer.asignaturaId ? `asignatura:${objetivoTimer.asignaturaId}` : 'personal';
+  const notaReanudacionActual = datos.notasReanudacion?.[claveNotaReanudacion] || '';
+  const guardarNotaReanudacion = texto => actualizarDato('notasReanudacion', {
+    ...(datos.notasReanudacion || {}),
+    [claveNotaReanudacion]: texto.slice(0, 280)
+  });
   const calendarioPanel = <View style={[C.panel, {
     padding: 16
   }]}><View style={{
@@ -1233,15 +1434,15 @@ export default function Inicio() {
       flexDirection: 'row',
       justifyContent: 'space-around',
       marginBottom: 5
-    }}>{['D', 'L', 'M', 'X', 'J', 'V', 'S'].map((d, i) => <Text key={i} style={{
+    }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <Text key={i} style={{
         width: '14.285%',
         textAlign: 'center',
         color: T.muted,
         fontSize: 9,
         fontWeight: '700'
-      }}>{d}</Text>)}</View><ContenidoDeslizable clave={`${mesCalendario.getFullYear()}-${mesCalendario.getMonth()}`} sentido={direccionMes.current}><CuadriculaCalendario dia={mesCalendario} selectedDate={dia} T={T} datos={datos} onSelect={d => {
+      }}>{d}</Text>)}</View><ContenidoDeslizable clave={`${mesCalendario.getFullYear()}-${mesCalendario.getMonth()}`} sentido={direccionMes.current}><CuadriculaCalendario compacto dia={mesCalendario} selectedDate={dia} T={T} datos={datos} festivos={obtenerFestivosColombia(mesCalendario.getFullYear())} evaluaciones={datos.evaluaciones || []} onSelect={d => {
         setDia(d);
-      }} /></ContenidoDeslizable></View>;
+      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 8 }}>Festivos de Colombia</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 8 }}>Evaluaciones</Text></View></View></View>;
   // Preparación de la semana, de lunes a domingo.
   const semanaInicio = new Date(semanaVisible);
   const diasSemana = Array.from({
@@ -1254,8 +1455,12 @@ export default function Inicio() {
   const horasDia = Array.from({
     length: 24
   }, (_, i) => i);
+  const festivosSemana = new Map([...new Set(diasSemana.map(diaSemana => diaSemana.getFullYear()))].flatMap(anio => obtenerFestivosColombia(anio)).map(festivo => [festivo.fecha, festivo.nombre]));
+  const alturaHora = Math.max(16, Math.min(compacto ? 28 : 34, (Dimensions.get('window').height - 250) / 24));
+  const anchoColumnaSemana = Math.max(1, (anchoVistaSemanal - (compacto ? 38 : 46)) / 7);
+  const anchoGutterSemana = compacto ? 38 : 46;
   // Vista semanal independiente de los bloques del timeline anual.
-  const vistaSemanal = <View style={[C.panel, {
+  const vistaSemanalCuadricula = <View style={[C.panel, {
     padding: 16
   }]}><View style={{
       flexDirection: 'row',
@@ -1280,23 +1485,21 @@ export default function Inicio() {
           }).format(diasSemana[6])}</Text></View><View style={{
         flexDirection: 'row',
         gap: 12
-      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={18} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={18} color={T.text} /></BotonNavegacion></View></View><ScrollView horizontal showsHorizontalScrollIndicator><ContenidoDeslizable clave={fechaKey(semanaInicio)} sentido={direccionSemana.current}><View><View style={{
+        }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={18} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={18} color={T.text} /></BotonNavegacion></View></View><ContenidoDeslizable clave={fechaKey(semanaInicio)} sentido={direccionSemana.current} style={{ width: '100%' }}><View style={{ width: '100%' }} onLayout={evento => setAnchoVistaSemanal(evento.nativeEvent.layout.width)}><View style={{
             flexDirection: 'row',
-            paddingLeft: 46
-          }}>{diasSemana.map((d, i) => {
+            width: '100%'
+          }}><View style={{ width: anchoGutterSemana, flexShrink: 0 }} />{diasSemana.map((d, i) => {
               const key = fechaKey(d);
-              return <Pressable key={key} onPress={() => {
-                setDia(d);
-                setAnioTimeline(d.getFullYear());
-              }} style={{
-                width: 112,
+              return <Pressable key={key} className="study-calendar-cell" onPress={() => setFechaSemanaSeleccionada(key)} style={{
+                flex: 1,
+                minWidth: 0,
                 alignItems: 'center',
                 paddingVertical: 8,
                 borderBottomWidth: 2,
-                borderColor: fecha === key ? T.accent : T.line
+                borderColor: fechaSemanaSeleccionada === key ? T.accent : T.line
               }}><Text style={{
                   fontSize: 10,
-                  color: fecha === key ? T.accent : T.muted,
+                  color: fechaSemanaSeleccionada === key ? T.accent : T.muted,
                   fontWeight: '700'
                 }}>{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][i]}</Text><Text style={{
                   fontSize: 13,
@@ -1307,16 +1510,20 @@ export default function Inicio() {
             })}</View><View style={{
             flexDirection: 'row'
           }}><View style={{
-              width: 46
+              width: anchoGutterSemana,
+              flexShrink: 0
             }} /><View style={{
+              flex: 1,
+              minWidth: 0,
               flexDirection: 'row',
-              gap: 4,
+              gap: 0,
               paddingVertical: 6
             }}>{diasSemana.map(d => {
                 const key = fechaKey(d);
                 const list = (datos.eventosSemana || []).filter(e => e.fecha === key && !e.horaInicio);
                 return <View key={key} style={{
-                  width: 108,
+                  flex: 1,
+                  minWidth: 0,
                   minHeight: 30,
                   gap: 3
                 }}>{list.map(e => <Pressable key={e.id} onPress={() => {
@@ -1338,9 +1545,10 @@ export default function Inicio() {
               })}</View></View><View style={{
             flexDirection: 'row'
           }}><View style={{
-              width: 46
+              width: anchoGutterSemana,
+              flexShrink: 0
             }}>{horasDia.map(h => <View key={h} style={{
-                height: 52,
+                height: alturaHora,
                 justifyContent: 'flex-start'
               }}><Text style={{
                   fontSize: 9,
@@ -1350,44 +1558,80 @@ export default function Inicio() {
               const key = fechaKey(d);
               const eventos = (datos.eventosSemana || []).filter(e => e.fecha === key && e.horaInicio);
               return <View key={key} style={{
-                width: 112,
-                height: horasDia.length * 52,
+                flex: 1,
+                minWidth: 0,
+                height: horasDia.length * alturaHora,
                 position: 'relative',
                 borderLeftWidth: 1,
                 borderColor: T.line
               }}>{horasDia.map(h => <Pressable key={h} onPress={() => agregarEventoSemanal(key, h)} style={{
-                  height: 52,
+                  height: alturaHora,
                   borderTopWidth: 1,
                   borderColor: T.line + '99'
                 }} />)}{eventos.map(e => {
                   const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
                   const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
-                  const top = (sh + sm / 60) * 52;
-                  const height = Math.max(24, (eh + em / 60 - (sh + sm / 60)) * 52);
-                  if (top < 0 || top >= horasDia.length * 52) return null;
-                  return <EventoSemanalArrastrable key={e.id} evento={e} T={T} top={top} height={Math.min(height, horasDia.length * 52 - top)} onSelect={() => {
+                  const top = (sh + sm / 60) * alturaHora;
+                  const height = Math.max(24, (eh + em / 60 - (sh + sm / 60)) * alturaHora);
+                  if (top < 0 || top >= horasDia.length * alturaHora) return null;
+                  return <EventoSemanalArrastrable key={e.id} evento={e} T={T} anchoDia={anchoColumnaSemana} pixelesPorHora={alturaHora} fechaInicioSemana={fechaKey(semanaInicio)} top={top} height={Math.min(height, horasDia.length * alturaHora - top)} onSelect={() => {
                     setEdicion({
                       ...e
                     });
                     setModal('eventoSemana');
-                  }} onMove={(dx, dy) => moverEventoSemanal(e, dx, dy)} onResize={minutes => ajustarDuracionEventoSemanal(e, minutes)} />;
+                  }} onMove={(dx, dy) => moverEventoSemanal(e, dx, dy, anchoColumnaSemana, alturaHora, semanaInicio)} onResize={minutes => ajustarDuracionEventoSemanal(e, minutes)} />;
                 })}</View>;
-            })}</View></View></ContenidoDeslizable></ScrollView><Text style={{
+            })}</View></View></ContenidoDeslizable><Text style={{
       fontSize: 9,
       color: T.muted,
       marginTop: 8
     }}>Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.</Text></View>;
 
-  const distribucionActual = datos.distribucion || 'clasica';
+  const altoAgendaSemanal = Math.min(660, Math.max(450, Dimensions.get('window').height - 185));
+  const vistaSemanalAgenda = <View style={[C.panel, { padding: 12, gap: 6, height: altoAgendaSemanal }]}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Agenda semanal</Text><Text style={{ color: T.muted, fontSize: 9 }}>Lunes a domingo · ordenada por hora</Text></View>
+      <View style={{ flexDirection: 'row', gap: 5 }}>
+        <BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={16} color={T.text} /></BotonNavegacion>
+        <BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={16} color={T.text} /></BotonNavegacion>
+      </View>
+    </View>
+    <View style={{ flex: 1, minHeight: 0, gap: 4 }}>{diasSemana.map(diaSemana => {
+      const claveDia = fechaKey(diaSemana);
+      const eventosDia = (datos.eventosSemana || []).filter(evento => evento.fecha === claveDia).sort((a, b) => (a.horaInicio || '').localeCompare(b.horaInicio || ''));
+      const festivo = festivosSemana.get(claveDia);
+      return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: T.panel2, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: compacto ? 116 : 152 }}>
+          <Text numberOfLines={1} style={{ color: festivo ? T.danger : T.text, fontSize: 9, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
+        </View>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: T.panel, borderLeftWidth: 2, borderLeftColor: T.accent }}>
+          <Text numberOfLines={1} style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 9 }}>{evento.titulo}</Text>
+        </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 8 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 8 }}>Sin eventos</Text>}</View>
+        <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={`Agregar evento el ${claveDia}`} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: T.accent + '20' }}><Plus size={12} color={T.accent} /></Pressable>
+      </View>;
+    })}</View>
+  </View>;
+  const vistaSemanal = <View style={{ gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 5 }}>
+      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: vistaSemanaCompacta === modo ? T.accent + '24' : T.panel2, borderWidth: 1, borderColor: vistaSemanaCompacta === modo ? T.accent : T.line }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accent : T.muted, fontSize: 9, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+    </View>
+    <ContenidoDeslizable clave={vistaSemanaCompacta} style={{ width: '100%' }}>{vistaSemanaCompacta === 'agenda' ? vistaSemanalAgenda : vistaSemanalCuadricula}</ContenidoDeslizable>
+  </View>;
   const propiedadesConfiguracion = {
     T,
     C,
     paletas: PALETAS,
     tema: datos.tema,
-    distribucion: distribucionActual,
+    tipografia: datos.tipografia,
+    estiloControles: datos.estiloControles,
+    metaSemanalMinutos: datos.metaSemanalMinutos || 0,
+    preferenciasMetricas: datos.preferenciasMetricas,
     respaldoRef: entradaRespaldoRef,
     alCambiarTema: nombre => actualizarDato('tema', nombre),
-    alCambiarDistribucion: nombre => actualizarDato('distribucion', nombre),
+    alCambiarTipografia: nombre => actualizarDato('tipografia', nombre),
+    alCambiarEstiloControles: nombre => actualizarDato('estiloControles', nombre),
+    alCambiarMetaSemanal: minutos => actualizarDato('metaSemanalMinutos', minutos),
+    alCambiarPreferenciasMetricas: preferencias => actualizarDato('preferenciasMetricas', preferencias),
     alExportarRespaldo: exportarRespaldoLocal,
     alImportarRespaldo: importarRespaldoLocal,
     github: {
@@ -1406,36 +1650,121 @@ export default function Inicio() {
       alDesconectar: desconectarGithub
     }
   };
-  const contenidoDistribucion = distribucionActual === 'agenda'
-    ? <View style={{ gap: 12 }}>
-      {timelineConAsignaturas}
-      <View style={{ flexDirection: compacto ? 'column' : 'row', gap: 12, alignItems: 'stretch' }}>
-        <View style={{ flex: 1, minWidth: 0, gap: 12 }}>{mapaCalor}{vistaSemanal}</View>
-        <View style={{ flex: 1, minWidth: 0, gap: 12 }}>{panelTemporizador}{panelTareas}</View>
-        <View style={{ flex: 1, minWidth: 0, gap: 12 }}>{graficaSemanal}{calendarioPanel}{panelSesiones}</View>
+  const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
+    <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+      {stats}
+      {resumenAhora}
+      {mapaCalor}
+      <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
+        {paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{resumenAsignaturas}</View>}
       </View>
+      <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={[C.panel, { padding: 12 }]}>
+        <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
+      </Pressable>
+      {revisionDetallada && panelSesiones}
     </View>
-    : distribucionActual === 'enfoque'
-      ? <View style={{ flexDirection: compacto ? 'column' : 'row', gap: 12, alignItems: 'stretch' }}>
-        <View style={{ flex: compacto ? undefined : .82, minWidth: 0, gap: 12 }}>{panelTemporizador}{panelTareas}{calendarioPanel}</View>
-        <View style={{ flex: compacto ? undefined : 1.55, minWidth: 0, gap: 12 }}>{timelineConAsignaturas}{mapaCalor}{vistaSemanal}{graficaSemanal}{panelSesiones}</View>
-      </View>
-      : <View style={{ flexDirection: compacto ? 'column' : 'row', gap: 12 }}>
-        <View style={{ flex: 1.65, minWidth: 0, gap: 12 }}>{timelineConAsignaturas}{mapaCalor}{vistaSemanal}</View>
-        <View style={{ flex: compacto ? undefined : .72, minWidth: 0, gap: 12 }}>{panelTemporizador}{panelTareas}{graficaSemanal}{calendarioPanel}{panelSesiones}</View>
-      </View>;
+    <View style={{ width: compacto ? '100%' : Math.min(330, Math.max(270, ancho * 0.27)), height: compacto ? Math.min(520, Math.max(300, Dimensions.get('window').height * 0.58)) : Math.max(440, Dimensions.get('window').height - 112) }}>
+      {panelTareas}
+    </View>
+  </View>;
+  const contenidoCalendario = <View style={{ gap: 10 }}>
+    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Calendario</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Vista semanal y mensual en un mismo espacio.</Text></View>
+    <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'flex-start', gap: 10 }}>
+      <View style={{ flex: compacto ? undefined : 1, width: compacto ? '100%' : undefined, minWidth: 0, gap: 10 }}>{vistaSemanal}</View>
+      <View style={{ width: compacto ? '100%' : 280, gap: 8 }}>{calendarioPanel}{seguimientoSemanal}</View>
+    </View>
+  </View>;
+  const idsMaterias = new Set(semestres.flatMap(semestre => (semestre.asignaturas || []).map(asignatura => asignatura.id)));
+  const tareasUniversidad = (datos.tareas || []).filter(tarea => idsMaterias.has(tarea.asignaturaId)).sort((a, b) => Number(a.hecha) - Number(b.hecha) || String(a.fecha).localeCompare(String(b.fecha)));
+  const eventosUniversidad = (datos.eventosSemana || []).filter(evento => idsMaterias.has(evento.asignaturaId)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.horaInicio || '').localeCompare(String(b.horaInicio || '')));
+  const proyectosUniversidad = (datos.proyectos || []).filter(proyecto => idsMaterias.has(proyecto.asignaturaId));
+  const crearTareaUniversidad = () => {
+    setEdicion({ texto: '', minutos: 25, asignaturaId: semestreActual?.asignaturas?.[0]?.id || null, fecha });
+    setModal('tarea');
+  };
+  const crearEventoUniversidad = () => agregarEventoSemanal(fecha, 9, semestreActual?.asignaturas?.[0]?.id || null);
+  const crearProyectoUniversidad = () => {
+    if (!semestreActual?.asignaturas?.length) {
+      setAviso('Crea primero una asignatura para vincular el proyecto universitario.');
+      return;
+    }
+    setEdicion({ nombre: '', descripcion: '', color: 'accent', asignaturaId: semestreActual.asignaturas[0].id, requiereAsignatura: true });
+    setModal('proyecto');
+  };
+  const cantidadNotasUltimoSemestre = (semestres[semestres.length - 1]?.asignaturas || []).reduce((total, asignatura) => total + (asignatura.notas || []).length, 0);
+  const materiasCompletadas = semestres.flatMap(semestre => semestre.asignaturas || []).filter(asignatura => asignatura.completada).length;
+  const evaluacionesUniversidad = datos.evaluaciones || [];
+  const guardarEvaluacionUniversidad = evaluacion => setDatos(prev => {
+    const anteriores = prev.evaluaciones || [];
+    const existe = anteriores.some(actual => actual.id === evaluacion.id);
+    return {
+      ...prev,
+      evaluaciones: existe
+        ? anteriores.map(actual => actual.id === evaluacion.id ? evaluacion : actual)
+        : [...anteriores, evaluacion]
+    };
+  });
+  const eliminarEvaluacionUniversidad = evaluacion => pedirConfirmacion('Eliminar evaluación', `¿Eliminar “${evaluacion.titulo}”?`, () => actualizarDato('evaluaciones', (datos.evaluaciones || []).filter(actual => actual.id !== evaluacion.id)));
+  const cambiarMetaMaterias = total => {
+    if (total < materiasCompletadas) {
+      setAviso(`El total no puede ser menor que las ${materiasCompletadas} materias ya completadas.`);
+      return;
+    }
+    actualizarDato('metaMateriasTotal', total);
+  };
+  const archivarProyectoUniversidad = (proyecto, archivado) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, archivado } : actual));
+  const agregarEnlaceProyectoUniversidad = (proyectoId, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, enlaces: [...(actual.enlaces || []), enlace] } : actual));
+  const eliminarEnlaceProyectoUniversidad = (proyecto, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, enlaces: (actual.enlaces || []).filter(item => item.id !== enlace.id) } : actual));
+  const guardarNotasProyecto = (proyectoId, notas) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, notas } : actual));
+  const eliminarNotaProyecto = (proyectoId, nota) => pedirConfirmacion('Eliminar nota del proyecto', `¿Eliminar “${nota.titulo || 'esta nota'}”?`, () => {
+    const proyecto = datos.proyectos.find(actual => actual.id === proyectoId);
+    guardarNotasProyecto(proyectoId, (proyecto?.notas || []).filter(actual => actual.id !== nota.id));
+    clearTimeout(temporizadoresNotasRef.current[nota.id]);
+    delete contenidosPendientesRef.current[nota.id];
+    setContenidosNotas(actual => {
+      const siguiente = { ...actual };
+      delete siguiente[nota.id];
+      return siguiente;
+    });
+    borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => setEstadoGuardado(`No se pudo borrar el contenido de la nota: ${error.message || error}`));
+  });
+  const contenidoUniversidad = <PanelUniversidad
+    T={T} C={C} compacto={compacto} semestres={semestres} materiasTotal={datos.metaMateriasTotal || 0} materiasCompletadas={materiasCompletadas}
+    cantidadNotas={cantidadNotasUltimoSemestre} tareas={tareasUniversidad} eventos={eventosUniversidad}
+    evaluaciones={evaluacionesUniversidad} proyectos={proyectosUniversidad} asignaturas={asignaturas} panelSemestres={panelSemestres}
+    registros={datos.registros || []} contenidosNotas={contenidosNotas} ancho={ancho}
+    colorProyecto={colorProyecto}
+    asignaturaMasAtencion={asignaturaMasAtencion} asignaturaMenosAtencion={asignaturaMenosAtencion}
+    onCambiarMetaMaterias={cambiarMetaMaterias}
+    onNuevaTarea={crearTareaUniversidad} onNuevoEvento={crearEventoUniversidad}
+    onNuevoProyecto={crearProyectoUniversidad} onAlternarTarea={alternarTarea}
+    onIniciarTarea={tarea => iniciarTemporizador({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}
+    onEditarTarea={tarea => { setEdicion({ ...tarea }); setModal('editarTarea'); }}
+    onEliminarTarea={tarea => pedirConfirmacion('Eliminar tarea académica', `¿Eliminar “${tarea.texto}”?`, () => actualizarDato('tareas', datos.tareas.filter(actual => actual.id !== tarea.id)))}
+    onEditarEvento={evento => { setEdicion({ ...evento }); setModal('eventoSemana'); }}
+    onEditarProyecto={proyecto => { setEdicion({ ...proyecto }); setModal('proyecto'); }}
+    onAbrirProyecto={proyecto => setProyectoSeleccionadoId(proyecto.id)}
+    onGuardarEvaluacion={guardarEvaluacionUniversidad} onCambiarEstadoEvaluacion={guardarEvaluacionUniversidad} onEliminarEvaluacion={eliminarEvaluacionUniversidad}
+    onArchivarProyecto={archivarProyectoUniversidad} onAgregarEnlace={agregarEnlaceProyectoUniversidad} onEliminarEnlace={eliminarEnlaceProyectoUniversidad}
+    onGuardarNotasProyecto={guardarNotasProyecto} onCambiarContenidoNota={actualizarContenidoNotaPorId} onEliminarNotaProyecto={eliminarNotaProyecto}
+    onAgregarBloque={agregarBloque}
+  />;
+  const contenidoProyectos = <View style={{ gap: 10 }}>
+    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Proyectos</Text><Text style={{ color: T.muted, fontSize: 11, marginTop: 3 }}>Organiza tus espacios de estudio y bloques en el timeline anual.</Text></View>
+    {timelineAnual}
+  </View>;
+  const contenidoPagina = paginaActiva === 'universidad'
+    ? contenidoUniversidad
+    : paginaActiva === 'proyectos' ? contenidoProyectos
+      : paginaActiva === 'calendario' ? contenidoCalendario : contenidoInicio;
 
-  // El diseño seleccionado reordena los mismos paneles, sin duplicarlos.
+  // Inicio resume el estudio; Universidad y Proyectos tienen espacios propios.
   const tablero = <ScrollView contentContainerStyle={{
-    padding: compacto ? 12 : 20,
-    gap: 12,
+    padding: compacto ? 10 : 16,
+    gap: 10,
     paddingBottom: 32
-  }} showsVerticalScrollIndicator>{stats}<Text style={{
-      color: T.muted,
-      fontSize: 9,
-      alignSelf: 'flex-end',
-      marginTop: -7
-    }}>{estadoGuardado}</Text>{!cargaSegura && !cargando ? <View style={[C.panel, {
+    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orange, fontSize: 10, fontWeight: '800' }}>{fechasPorCorregir} elemento(s) tenían una fecha inválida</Text><Text style={{ color: T.muted, fontSize: 9, marginTop: 3 }}>Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
       padding: 14,
       borderColor: T.danger
     }]}><Text style={{
@@ -1451,12 +1780,16 @@ export default function Inicio() {
         gap: 8,
         marginTop: 10
       }}><Pressable onPress={async () => {
-          const respaldo = await leerUltimaVersionValida();
-          if (respaldo?.datos) {
-            setDatos(normalizarDatos(respaldo.datos));
+          try {
+            const respaldo = await leerUltimaVersionValida();
+            if (!respaldo?.datos) throw new Error('No hay una versión válida disponible.');
+            await aplicarDatosRespaldo(respaldo.datos);
             setCargaSegura(true);
-            setEstadoGuardado('Versión anterior recuperada');
-          } else setEstadoGuardado('No hay una versión válida disponible.');
+            setEstadoGuardado('Versión anterior y sus notas recuperadas');
+          } catch (error) {
+            setCargaSegura(false);
+            setEstadoGuardado(`No se pudo recuperar la versión: ${error.message || error}`);
+          }
         }} style={[C.button, {
           backgroundColor: T.panel2
         }]}><Text style={{
@@ -1473,7 +1806,7 @@ export default function Inicio() {
             color: '#fff',
             fontSize: 10,
             fontWeight: '700'
-          }}>Continuar vacío…</Text></Pressable></View></View> : null}{resumenEstudio}{contenidoDistribucion}</ScrollView>;
+          }}>Continuar vacío…</Text></Pressable></View></View> : null}{contenidoPagina}</ScrollView>;
   const asignaturaEnVista = asignaturaAbierta ? semestres.flatMap(s => (s.asignaturas || []).map(a => ({
     ...a,
     semestre: s
@@ -1651,6 +1984,11 @@ export default function Inicio() {
     });
     setModal('nuevaNota');
   };
+  useEffect(() => {
+    if (!notaPendienteAsignatura || asignaturaEnVista?.id !== notaPendienteAsignatura) return;
+    setNotaPendienteAsignatura(null);
+    abrirFormularioNota(null);
+  }, [notaPendienteAsignatura, asignaturaEnVista?.id]);
   const crearNotaAsignatura = () => {
     const destinoCarpeta = typeof borradorNota.carpetaId === 'string' && carpetasAsignatura.some(c => c.id === borradorNota.carpetaId) ? borradorNota.carpetaId : null;
     const titulo = borradorNota.titulo.trim();
@@ -1681,8 +2019,7 @@ export default function Inicio() {
     ...n,
     ...cambios
   } : n));
-  const actualizarContenidoNota = contenido => {
-    const notaId = notaActiva?.id;
+  function actualizarContenidoNotaPorId(notaId, contenido) {
     if (!notaId) return;
     contenidosPendientesRef.current[notaId] = contenido;
     clearTimeout(temporizadoresNotasRef.current[notaId]);
@@ -1703,7 +2040,8 @@ export default function Inicio() {
         setEstadoGuardado(`Error al guardar nota: ${error.message || error}`);
       }
     }, 350);
-  };
+  }
+  const actualizarContenidoNota = contenido => actualizarContenidoNotaPorId(notaActiva?.id, contenido);
   const eliminarNotaActiva = () => pedirConfirmacion('Eliminar nota', `¿Eliminar “${notaActiva?.titulo || 'esta nota'}” permanentemente?`, () => {
     const restantes = notasVisibles.filter(n => n.id !== notaActiva?.id);
     guardarNotasAsignatura(notasAsignatura.filter(n => n.id !== notaActiva?.id));
@@ -1753,7 +2091,7 @@ export default function Inicio() {
     setAsignaturaAbierta,
     setCarpetasAbiertas
   };
-  const pantalla = asignaturaEnVista ? <PantallaApuntes {...propsApuntes} /> : tablero;
+  const pantalla = <ContenidoDeslizable clave={asignaturaEnVista ? `apuntes-${asignaturaEnVista.id}` : paginaActiva} style={{ flex: 1, minWidth: 0 }}>{asignaturaEnVista ? <PantallaApuntes {...propsApuntes} /> : tablero}</ContenidoDeslizable>;
   // Marco de pantalla y formularios modales.
   const propsModales = {
     C,
@@ -1789,51 +2127,64 @@ export default function Inicio() {
     setSeleccion,
     vistaArrastre
   };
-  return <SafeAreaView style={C.root} onLayout={e => setAncho(e.nativeEvent.layout.width)}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} /><View style={{
-      height: 44,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      paddingHorizontal: 12,
-      backgroundColor: T.bg,
-      borderBottomWidth: 1,
-      borderColor: T.line
-    }}><Pressable onPress={() => setConfiguracionAbierta(true)} accessibilityRole="button" accessibilityLabel="Abrir configuración" title="Configuración" style={{
-      width: 38,
-      height: 38,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 12,
-      backgroundColor: T.panel,
-      borderWidth: 1,
-      borderColor: T.line,
-      shadowColor: '#000',
-      shadowOpacity: 0.16,
-      shadowRadius: 10,
-      elevation: 5
-    }}><Menu size={18} color={T.text} /></Pressable></View><View style={{ flex: 1, minWidth: 0 }}>{pantalla}</View><Modal transparent visible={configuracionAbierta} animationType="fade" onRequestClose={() => setConfiguracionAbierta(false)}>
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: '#0009' }}>
-        <Pressable onPress={() => setConfiguracionAbierta(false)} accessibilityLabel="Cerrar configuración" style={{ flex: 1 }} />
-        <Pressable className="study-settings-drawer" onPress={evento => evento.stopPropagation()} style={{
-          width: Math.min(440, Math.max(300, ancho * 0.92)),
-          maxWidth: '94%',
-          height: '100%',
-          backgroundColor: T.bg,
-          borderLeftWidth: 1,
-          borderColor: T.line,
-          shadowColor: '#000',
-          shadowOpacity: 0.3,
-          shadowRadius: 24,
-          elevation: 16
-        }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 15, backgroundColor: T.panel, borderBottomWidth: 1, borderColor: T.line }}>
-            <View><Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>Configuración</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Apariencia, distribución y sincronización</Text></View>
-            <Pressable onPress={() => setConfiguracionAbierta(false)} accessibilityRole="button" accessibilityLabel="Cerrar panel de configuración" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: T.panel2 }}><X size={16} color={T.text} /></Pressable>
-          </View>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 28 }} showsVerticalScrollIndicator>
-            <PanelConfiguracion {...propiedadesConfiguracion} />
-          </ScrollView>
-        </Pressable>
+  const abrirPanelLateral = () => {
+    if (panelLateralAbierto) {
+      setPanelLateralAbierto(false);
+      return;
+    }
+    setConfiguracionEnPanel(false);
+    setPanelLateralAbierto(true);
+  };
+  const cerrarPanelLateral = () => setPanelLateralAbierto(false);
+  const seleccionarPagina = pagina => {
+    if (pagina === 'proyectos') {
+      const hoy = new Date();
+      direccionAnioTimeline.current = 1;
+      setDia(hoy);
+      setAnioTimeline(hoy.getFullYear());
+      setRevisionTimeline(valor => valor + 1);
+    }
+    setPaginaActiva(pagina);
+    setAsignaturaAbierta(null);
+    setConfiguracionEnPanel(false);
+  };
+  const etiquetaPagina = paginaActiva === 'universidad' ? 'Universidad' : paginaActiva === 'proyectos' ? 'Proyectos' : paginaActiva === 'calendario' ? 'Calendario' : 'Inicio';
+  return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
+    <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, backgroundColor: T.bg, borderBottomWidth: 1, borderColor: T.line }}>
+      <Pressable onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Menu size={18} color={T.text} /></Pressable>
+      <View><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Study On</Text><Text style={{ color: T.muted, fontSize: 9 }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text></View>
+      <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizador} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} onOpenSettings={() => setModal('temporizador')} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 'auto' }}>
+        <Pressable onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, borderRadius: 8, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><CalendarDays size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 9, fontWeight: '800' }}>Hoy</Text></Pressable>
+        <Text numberOfLines={1} style={{ maxWidth: compacto ? 100 : 220, color: T.muted, fontSize: 9 }}>{estadoGuardado}</Text>
       </View>
-    </Modal><ModalesInicio {...propsModales} /></SafeAreaView>;
+    </View>
+    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', overflow: 'hidden' }}>
+      <Animated.View pointerEvents={panelLateralAbierto ? 'auto' : 'none'} accessibilityElementsHidden={!panelLateralAbierto} importantForAccessibility={panelLateralAbierto ? 'auto' : 'no-hide-descendants'} style={{ width: anchoPanelLateralAnimado, flexShrink: 0, height: '100%', overflow: 'hidden', backgroundColor: T.bg, borderRightWidth: panelLateralAbierto ? 1 : 0, borderColor: T.line }}>
+      <View className="study-navigation-drawer" style={{ width: anchoPanelLateral, height: '100%', backgroundColor: T.bg }}>
+        <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: T.panel, borderBottomWidth: 1, borderColor: T.line }}>
+          <View><Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>{configuracionEnPanel ? 'Configuración' : 'Study On'}</Text><Text style={{ color: T.muted, fontSize: 9, marginTop: 2 }}>{configuracionEnPanel ? 'Apariencia, distribución y sincronización' : 'Navegación rápida'}</Text></View>
+          <Pressable onPress={configuracionEnPanel ? () => setConfiguracionEnPanel(false) : cerrarPanelLateral} accessibilityRole="button" accessibilityLabel={configuracionEnPanel ? 'Volver a navegación' : 'Cerrar panel'} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: T.panel2 }}>{configuracionEnPanel ? <ChevronLeft size={16} color={T.text} /> : <X size={16} color={T.text} />}</Pressable>
+        </View>
+        {configuracionEnPanel ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 26 }} showsVerticalScrollIndicator><PanelConfiguracion {...propiedadesConfiguracion} /></ScrollView> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 24, gap: 8 }} showsVerticalScrollIndicator>
+          {[
+            ['inicio', 'Inicio', Activity],
+            ['calendario', 'Calendario', CalendarDays],
+            ['universidad', 'Universidad', BookOpen],
+            ['proyectos', 'Proyectos', CalendarDays]
+          ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 1, borderColor: paginaActiva === pagina ? T.accent : T.line }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accent : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
+          <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>
+          {proyectos.filter(proyecto => !proyecto.archivado).map(proyecto => <Pressable key={proyecto.id} onPress={() => seleccionarPagina('proyectos')} style={{ minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 8, backgroundColor: T.panel }}><View style={{ width: 6, height: 18, borderRadius: 4, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{(proyecto.bloques || []).length}</Text><Pressable onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque"><Plus size={13} color={T.accent} /></Pressable></Pressable>)}
+          {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 10, paddingHorizontal: 7 }}>Aún no hay proyectos activos.</Text>}
+          <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
+          <Pressable onPress={() => setConfiguracionEnPanel(true)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Menu size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>Configuración y temas</Text></Pressable>
+        </ScrollView>}
+      </View>
+      </Animated.View>
+      <View style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>
+    </View>
+    {cerrandoApp && <View style={{ position: 'absolute', top: 44, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Guardando tus cambios</Text><Text style={{ color: T.muted, fontSize: 11, marginTop: 5 }}>La ventana se cerrará cuando termine.</Text></View></View>}
+    <ModalesInicio {...propsModales} />
+  </SafeAreaView>;
 }
