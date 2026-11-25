@@ -30,6 +30,7 @@ export function ModalesInicio(props) {
     guardarEventoSemanal,
     guardarProyecto,
     iniciarTemporizador,
+    onOpenBlockNotes,
     modal,
     proyectos,
     seleccion,
@@ -213,7 +214,7 @@ export function ModalesInicio(props) {
                 fontSize: 10,
                 marginTop: 4
               }}>Se sincroniza con tus estadísticas</Text></View><BotonIcono onPress={() => setModal('')} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
- {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
+ {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={(datos?.semestres || []).flatMap(semestre => semestre.asignaturas || [])} proyectos={datos?.proyectos || proyectos} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
  {modal === 'bloque' && <EditorBloque value={edicion || {}} proyectos={proyectos} T={T} C={C} onSave={guardarBloque} onDelete={eliminarBloque} onClose={() => setModal('')} />}
  {modal === 'eventoSemana' && <EditorEventoSemana value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarEventoSemanal} onDelete={eliminarEventoSemanal} onClose={() => setModal('')} />}
  {(modal === 'tarea' || modal === 'editarTarea') && <EditorTarea value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={modal === 'editarTarea' ? v => {
@@ -231,7 +232,7 @@ export function ModalesInicio(props) {
             setModal('');
             iniciarTemporizador(null, 'countdown', m);
           }} />}
- {modal === 'detalle' && seleccion && <DetalleBloque bloque={seleccion} T={T} C={C} enabled={datos.arrastrarHabilitado} onToggleDrag={() => actualizarDato('arrastrarHabilitado', !datos.arrastrarHabilitado)} onAddSubtask={text => {
+ {modal === 'detalle' && seleccion && <DetalleBloque bloque={seleccion} T={T} C={C} enabled={datos.arrastrarHabilitado} onOpenNotes={() => onOpenBlockNotes?.(seleccion.proyecto, seleccion.id)} onToggleDrag={() => actualizarDato('arrastrarHabilitado', !datos.arrastrarHabilitado)} onAddSubtask={text => {
             const st = {
               id: id(),
               texto: text,

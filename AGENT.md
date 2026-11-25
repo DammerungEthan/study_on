@@ -188,3 +188,10 @@ El editor puede trabajar con cuerpos e imágenes grandes; el backup materializa 
 ## Conclusión
 
 La app dispone de protecciones valiosas y una base de pruebas, pero la robustez todavía no está demostrada en los puntos que más importan: escritorio Linux instalado, persistencia coordinada de notas/media, reanudación del temporizador, restauración completa y edición real del editor. El siguiente esfuerzo debería enfocarse en pruebas de integración/end-to-end y protocolo de cierre seguro; después conviene reorganizar módulos y ampliar tipos. Añadir funciones nuevas antes de cerrar esas brechas aumentaría el área de regresión.
+## Revisión funcional: proyectos universitarios
+
+**Actualizado:** 23 de noviembre de 2026.
+
+La revisión encontró falta de validación al crear/editar proyectos y bloques, enlaces que fallaban sin explicación, y acciones importantes ausentes en el detalle del proyecto. Se añadieron validaciones de nombre/asignatura/duplicados, fechas/duración/horas de bloques, y URLs seguras con detección de repetidos. El listado ahora permite buscar y ordenar proyectos; la ventana permite editar bloques, marcar subtareas, filtrar sesiones del mes, y organizar apuntes con búsqueda, orden por edición/creación/nombre y arrastre manual. Se añadieron carpetas con árbol, plantillas, vínculos a bloques/sesiones, guardado visible y papelera restaurable; los respaldos y la carga inicial incluyen también el cuerpo de las notas eliminadas. Las notas rápidas no se añadieron: la creación sigue solicitando nombre.
+
+**Verificado:** 15 suites de pruebas, lint AST y exportación web pasan. Sigue pendiente la comprobación visual interactiva en Electron/Linux.

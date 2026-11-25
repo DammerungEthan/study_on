@@ -45,6 +45,21 @@ test('guarda, carga y respalda el cuerpo de una nota con fórmula e imagen refer
   assert.equal((await storage.importarRespaldo(storage.exportarRespaldo(respaldo))).semestres[0].asignaturas[0].notas[0].contenido, cuerpo);
 });
 
+test('incluye y restaura los cuerpos de notas en la papelera de proyectos', async () => {
+  const cuerpo = '<p>Apunte archivado</p>';
+  const datos = { proyectos: [{ id: 'p', notas: [], notasEliminadas: [{ id: 'n-trash', titulo: 'Borrador', contenido: cuerpo }] }] };
+  const respaldo = await storage.incluirContenidosNotas(datos, 'papelera');
+  assert.equal(respaldo.proyectos[0].notasEliminadas[0].contenido, cuerpo);
+  const contenidos = new Map();
+  const restaurado = await storage.restaurarContenidosRespaldo(respaldo, {
+    clave: 'papelera-restaurada', sanitizar: html => html, separarImagenes: async html => html,
+    guardarContenidos: async (_clave, valores) => { Object.entries(valores).forEach(([key, value]) => contenidos.set(key, value)); return true; },
+    generarId: () => 'nuevo-id'
+  });
+  assert.equal(restaurado.datos.proyectos[0].notasEliminadas[0].id, 'n-trash');
+  assert.equal(contenidos.get('n-trash'), cuerpo);
+});
+
 test('distingue datos válidos, vacío y JSON corrupto sin reemplazar datos válidos', async () => {
   almacen.clear();
   const clave = 'app-state';

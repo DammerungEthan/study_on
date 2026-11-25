@@ -5,6 +5,7 @@ import { GripVertical, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { COLORES_PROYECTO, fechaValida } from '../datos/constantes';
 import { CasillaVerificacion, estiloEtiqueta, Etiqueta } from './ElementosBase';
 import { CampoFecha } from './CampoFecha';
+import { validarBloqueProyecto, validarProyecto } from '../datos/validacionesProyectos';
 
 function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
   if (!asignaturas.length) return null;
@@ -30,6 +31,7 @@ function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
 export function EditorProyecto({
   value,
   asignaturas,
+  proyectos = [],
   T,
   C,
   onSave,
@@ -38,18 +40,24 @@ export function EditorProyecto({
   const [v, setV] = useState({
     ...value
   });
-  return <ScrollView><Text style={estiloEtiqueta(T)}>Nombre</Text><TextInput value={v.nombre || ''} onChangeText={nombre => setV({
+  const [error, setError] = useState('');
+  const guardar = () => {
+    const mensaje = validarProyecto({ proyecto: v, proyectos, asignaturas, idEditando: v.id });
+    setError(mensaje);
+    if (!mensaje) onSave({ ...v, nombre: v.nombre.trim(), descripcion: (v.descripcion || '').trim() });
+  };
+  return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>Nombre</Text><TextInput value={v.nombre || ''} maxLength={80} onChangeText={nombre => { setV({
       ...v,
       nombre
-    })} placeholder="Ej. Biología" placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    }); setError(''); }} placeholder="Ej. Biología" placeholderTextColor={T.muted} style={C.input} /><Text style={{ color: T.muted, fontSize: 9, textAlign: 'right', marginTop: 3 }}>{(v.nombre || '').length}/80</Text><Text style={[estiloEtiqueta(T), {
       marginTop: 15
-    }]}>Descripción</Text><TextInput value={v.descripcion || ''} onChangeText={descripcion => setV({
+    }]}>Descripción</Text><TextInput value={v.descripcion || ''} maxLength={2000} onChangeText={descripcion => setV({
       ...v,
       descripcion
     })} placeholder="¿Qué quieres conseguir?" placeholderTextColor={T.muted} style={[C.input, {
       height: 85,
       textAlignVertical: 'top'
-    }]} multiline /><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Text style={[estiloEtiqueta(T), {
+    }]} multiline /><Text style={{ color: T.muted, fontSize: 9, textAlign: 'right', marginTop: 3 }}>{(v.descripcion || '').length}/2000</Text><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => { setV({ ...v, asignaturaId }); setError(''); }} /><Text style={[estiloEtiqueta(T), {
       marginTop: 15
     }]}>Color</Text><View style={{
       flexDirection: 'row',
@@ -64,7 +72,7 @@ export function EditorProyecto({
         backgroundColor: T[k],
         borderWidth: v.color === k ? 3 : 0,
         borderColor: T.text
-      }} />)}</View><Pressable onPress={() => onSave(v)} style={[C.button, {
+      }} />)}</View>{error ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginTop: 10 }}>{error}</Text> : null}<Pressable onPress={guardar} style={[C.button, {
       marginTop: 22
     }]}><Text style={{
         color: 'white',
@@ -140,7 +148,13 @@ export function EditorBloque({
   const [v, setV] = useState({
     ...value
   });
+  const [error, setError] = useState('');
   const cambiarFecha = fecha => setV(actual => ({ ...actual, fecha, ...(fechaValida(fecha) ? { fechaOriginalInvalida: undefined } : {}) }));
+  const guardar = () => {
+    const mensaje = validarBloqueProyecto({ bloque: v, proyectos });
+    setError(mensaje);
+    if (!mensaje) onSave({ ...v, dias: Number(v.dias), titulo: (v.titulo || '').trim() });
+  };
   return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>Proyecto</Text><View style={{
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -182,12 +196,12 @@ export function EditorBloque({
       }}><Text style={estiloEtiqueta(T)}>Hora de fin</Text><TextInput value={v.horaFin || ''} onChangeText={horaFin => setV({
           ...v,
           horaFin
-        })} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View></View><Pressable onPress={() => onSave(v)} style={[C.button, {
+        })} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View></View><Pressable onPress={guardar} style={[C.button, {
       marginTop: 20
     }]}><Text style={{
         color: 'white',
         fontWeight: '700'
-      }}>Guardar bloque</Text></Pressable>{v.id && <Pressable onPress={onDelete} style={[C.button, {
+      }}>Guardar bloque</Text></Pressable>{error ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginTop: 8 }}>{error}</Text> : null}{v.id && <Pressable onPress={onDelete} style={[C.button, {
       marginTop: 8,
       backgroundColor: T.danger + '22'
     }]}><Trash2 size={14} color={T.danger} /><Text style={{
@@ -265,6 +279,7 @@ export function DetalleBloque({
   onTimeSubtask,
   onDeleteSubtask,
   onTimer,
+  onOpenNotes,
   onEdit,
   onClose
 }) {
@@ -300,7 +315,7 @@ export function DetalleBloque({
       fontWeight: '800',
       marginTop: 20,
       marginBottom: 8
-    }}>Subtareas y temporizadores</Text>{(bloque.subtareas || []).map(st => <View key={st.id} style={{
+    }}>Subtareas y temporizadores</Text>{onOpenNotes && <Pressable onPress={onOpenNotes} accessibilityRole="button" style={[C.button, { marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 7 }]}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Abrir notas de este bloque</Text></Pressable>}{(bloque.subtareas || []).map(st => <View key={st.id} style={{
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,

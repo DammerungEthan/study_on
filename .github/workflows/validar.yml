@@ -1,0 +1,23 @@
+name: Validar Study On
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - name: Smoke test de Electron en Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npm run smoke:linux

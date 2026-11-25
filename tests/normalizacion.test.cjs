@@ -41,3 +41,15 @@ test('normaliza evaluaciones antiguas sin forma estable para que el historial se
   assert.equal(datos.evaluaciones[1].titulo, 'Evaluación');
   assert.equal(datos.evaluaciones[1].hecha, false);
 });
+
+test('conserva carpetas, vínculos y papelera de notas de proyecto tras normalizar', () => {
+  const datos = normalizarDatos({ proyectos: [{ id: 'p', bloques: [{ id: 'b', fecha: '2026-11-01' }], carpetasNotas: [{ id: 'c', nombre: 'Fuentes', bloqueId: 'b' }], notas: [{ id: 'n', titulo: 'Bibliografía', bloqueId: 'b', carpetaId: 'c', referencias: [{ tipo: 'bloque', id: 'b' }, { tipo: 'arbitrario', id: 'x' }] }, { id: 'n3', titulo: 'Nota antigua', bloqueId: 'eliminado' }], notasEliminadas: [{ id: 'n2', titulo: 'Borrador', bloqueId: 'b', eliminadaEn: 20 }] }] });
+  assert.equal(datos.proyectos[0].carpetasNotas[0].bloqueId, 'b');
+  assert.deepEqual(datos.proyectos[0].notas[0].referencias, [{ tipo: 'bloque', id: 'b' }]);
+  assert.equal(datos.proyectos[0].notas[0].bloqueId, 'b');
+  assert.equal(datos.proyectos[0].notas[1].bloqueId, null);
+  assert.equal(datos.proyectos[0].notas[0].carpetaId, 'c');
+  assert.equal(datos.proyectos[0].notasEliminadas[0].id, 'n2');
+  assert.equal(datos.proyectos[0].notasEliminadas[0].bloqueId, 'b');
+  assert.equal(datos.proyectos[0].notasEliminadas[0].eliminadaEn, 20);
+});

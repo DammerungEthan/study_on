@@ -45,6 +45,19 @@ const normalizarEvaluacion = valor => {
   };
 };
 
+const normalizarNotaProyecto = nota => {
+  const { contenido, ...metadatos } = nota;
+  return {
+    ...metadatos,
+    id: nota.id || id(),
+    titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota',
+    colorHoja: nota.colorHoja || 'blanco',
+    bloqueId: typeof nota.bloqueId === 'string' ? nota.bloqueId : null,
+    carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null,
+    referencias: Array.isArray(nota.referencias) ? nota.referencias.filter(referencia => referencia && ['bloque', 'sesion'].includes(referencia.tipo) && typeof referencia.id === 'string').map(referencia => ({ tipo: referencia.tipo, id: referencia.id })) : []
+  };
+};
+
 // Normaliza cualquier estado guardado o importado: completa estructuras,
 // repara identificadores y sanea el HTML de las notas antes de mostrarlo.
 const normalizarDatos = guardado => {
@@ -107,13 +120,23 @@ const normalizarDatos = guardado => {
     proyectos: (Array.isArray(fuente.proyectos) ? fuente.proyectos : []).map(proyecto => ({
       ...proyecto,
       archivado: Boolean(proyecto.archivado),
+      carpetasNotas: Array.isArray(proyecto.carpetasNotas) ? proyecto.carpetasNotas.filter(Boolean).map(carpeta => ({ ...carpeta, id: carpeta.id || id(), nombre: typeof carpeta.nombre === 'string' ? carpeta.nombre : 'Carpeta', bloqueId: proyecto.bloques?.some(bloque => bloque.id === carpeta.bloqueId) ? carpeta.bloqueId : null })) : [],
       enlaces: Array.isArray(proyecto.enlaces) ? proyecto.enlaces.filter(enlace => enlace && typeof enlace.url === 'string' && /^https?:\/\//i.test(enlace.url)).map(enlace => ({ ...enlace, id: enlace.id || id(), titulo: typeof enlace.titulo === 'string' ? enlace.titulo : 'Enlace' })) : [],
       notas: Array.isArray(proyecto.notas) ? proyecto.notas.filter(Boolean).map(nota => {
-        const { contenido, ...metadatos } = nota;
-        return { ...metadatos, id: nota.id || id(), titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota', colorHoja: nota.colorHoja || 'blanco' };
+        const normalizada = normalizarNotaProyecto(nota);
+        const bloqueId = proyecto.bloques?.some(bloque => bloque.id === normalizada.bloqueId) ? normalizada.bloqueId : null;
+        const carpetaId = proyecto.carpetasNotas?.some(carpeta => carpeta.id === normalizada.carpetaId && (carpeta.bloqueId || null) === bloqueId) ? normalizada.carpetaId : null;
+        return { ...normalizada, bloqueId, carpetaId };
+      }) : [],
+      notasEliminadas: Array.isArray(proyecto.notasEliminadas) ? proyecto.notasEliminadas.filter(Boolean).map(nota => {
+        const normalizada = normalizarNotaProyecto(nota);
+        const bloqueId = proyecto.bloques?.some(bloque => bloque.id === normalizada.bloqueId) ? normalizada.bloqueId : null;
+        const carpetaId = proyecto.carpetasNotas?.some(carpeta => carpeta.id === normalizada.carpetaId && (carpeta.bloqueId || null) === bloqueId) ? normalizada.carpetaId : null;
+        return { ...normalizada, bloqueId, carpetaId, eliminadaEn: Number(nota.eliminadaEn) || Date.now() };
       }) : [],
       bloques: (Array.isArray(proyecto.bloques) ? proyecto.bloques : []).map(bloque => normalizarFechaElemento({
         ...bloque,
+        id: typeof bloque.id === 'string' && bloque.id ? bloque.id : id(),
         dias: bloque.dias || 1,
         subtareas: Array.isArray(bloque.subtareas) ? bloque.subtareas : []
       }))

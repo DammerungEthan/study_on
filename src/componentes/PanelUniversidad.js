@@ -3,12 +3,13 @@ import React, { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Archive, ArchiveRestore, BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, ExternalLink, Link2, ListTodo, Pencil, Plus, Timer, Trash2, X, Activity } from 'lucide-react-native';
 import { fechaKey, parseFecha } from '../datos/constantes';
-import { ContenidoDeslizable } from './ElementosBase';
-import { DetalleProyectoUniversitario } from './DetalleProyectoUniversitario';
 import { calcularAnchoTarjetaUniversidad } from '../datos/presentacion';
 import { CuadriculaCalendario } from './Calendario';
 import { CampoFecha } from './CampoFecha';
 import { TIPOS_EVALUACION, validarEvaluacion } from '../datos/validacionesUniversidad';
+import { validarEnlaceProyecto } from '../datos/validacionesProyectos';
+
+const actividadProyecto = proyecto => (proyecto.bloques || []).reduce((maximo, bloque) => Math.max(maximo, Date.parse(`${bloque.fecha}T00:00:00`) || 0), Math.max(Number(proyecto.actualizadoEn) || 0, Number(proyecto.creadoEn) || 0));
 
 function TarjetaResumen({ titulo, valor, detalle, Icono, color, C, T, compacto, anchoTarjeta, children }) {
   return <View style={[C.panel, { width: anchoTarjeta, minWidth: anchoTarjeta, maxWidth: anchoTarjeta, flexGrow: 0, flexShrink: 0, minHeight: 92, padding: 8, gap: 3 }]}>
@@ -24,9 +25,8 @@ export function PanelUniversidad({
   colorProyecto, onCambiarMetaMaterias,
   onNuevaTarea, onNuevoEvento, onNuevoProyecto, onAlternarTarea, onIniciarTarea,
   onEditarTarea, onEliminarTarea, onEditarEvento, onGuardarEvaluacion,
-  onCambiarEstadoEvaluacion, onEliminarEvaluacion, onEditarProyecto, onAgregarBloque, onArchivarProyecto,
-  onAgregarEnlace, onEliminarEnlace, registros, contenidosNotas,
-  onGuardarNotasProyecto, onCambiarContenidoNota, onEliminarNotaProyecto, ancho,
+  onCambiarEstadoEvaluacion, onEliminarEvaluacion, onEditarProyecto, onAbrirProyecto, onAgregarBloque, onArchivarProyecto,
+  onEliminarProyecto, onAgregarEnlace, onEliminarEnlace, ancho,
   asignaturaMasAtencion, asignaturaMenosAtencion
 }) {
   const [editarMeta, setEditarMeta] = useState(false);
@@ -39,7 +39,9 @@ export function PanelUniversidad({
   const [verArchivados, setVerArchivados] = useState(false);
   const [enlacesAbiertos, setEnlacesAbiertos] = useState({});
   const [nuevoEnlace, setNuevoEnlace] = useState({});
-  const [proyectoAbiertoId, setProyectoAbiertoId] = useState(null);
+  const [errorEnlace, setErrorEnlace] = useState({});
+  const [busquedaProyectos, setBusquedaProyectos] = useState('');
+  const [ordenProyectos, setOrdenProyectos] = useState('recientes');
   const [anchoMetricas, setAnchoMetricas] = useState(ancho || 0);
   const [mesCalendarioEvaluaciones, setMesCalendarioEvaluaciones] = useState(() => new Date());
   const [fechaEvaluacionSeleccionada, setFechaEvaluacionSeleccionada] = useState('');
@@ -48,8 +50,13 @@ export function PanelUniversidad({
   const asignaturasEnTodosLosSemestres = semestres.flatMap(semestre => semestre.asignaturas || []);
   const anchoTarjeta = calcularAnchoTarjetaUniversidad(anchoMetricas || ancho || 1120);
   const materiasPendientes = materiasTotal ? Math.max(0, materiasTotal - materiasCompletadas) : null;
-  const proyectosVisibles = proyectos.filter(proyecto => Boolean(proyecto.archivado) === verArchivados);
-  const proyectoAbierto = proyectos.find(proyecto => proyecto.id === proyectoAbiertoId);
+  const proyectosVisibles = useMemo(() => proyectos
+    .filter(proyecto => Boolean(proyecto.archivado) === verArchivados)
+    .filter(proyecto => `${proyecto.nombre || ''} ${asignaturas.find(asignatura => asignatura.id === proyecto.asignaturaId)?.nombre || ''}`.toLocaleLowerCase('es').includes(busquedaProyectos.trim().toLocaleLowerCase('es')))
+    .sort((a, b) => ordenProyectos === 'nombre'
+      ? String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es')
+      : actividadProyecto(b) - actividadProyecto(a)),
+  [proyectos, verArchivados, busquedaProyectos, ordenProyectos, asignaturas]);
   const hoy = fechaKey(new Date());
   const evaluacionesOrdenadas = useMemo(() => [...evaluaciones].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.titulo).localeCompare(String(b.titulo))), [evaluaciones]);
   const evaluacionesProximas = useMemo(() => evaluacionesOrdenadas.filter(item => !item.hecha && item.fecha >= hoy), [evaluacionesOrdenadas, hoy]);
@@ -115,33 +122,12 @@ export function PanelUniversidad({
   };
   const guardarEnlace = proyecto => {
     const enlace = nuevoEnlace[proyecto.id] || {};
-    const url = String(enlace.url || '').trim();
-    if (!url) return;
-    const urlCompleta = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    if (!/^https?:\/\/[^\s.]+\.[^\s]+/i.test(urlCompleta)) return;
-    onAgregarEnlace(proyecto.id, { id: `link-${Date.now()}`, titulo: String(enlace.titulo || '').trim() || 'Enlace', url: urlCompleta });
+    const resultado = validarEnlaceProyecto({ enlace, enlaces: proyecto.enlaces || [] });
+    if (resultado.error) return setErrorEnlace(actual => ({ ...actual, [proyecto.id]: resultado.error }));
+    onAgregarEnlace(proyecto.id, { ...resultado.enlace, id: `link-${Date.now()}` });
     setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { titulo: '', url: '' } }));
+    setErrorEnlace(actual => ({ ...actual, [proyecto.id]: '' }));
   };
-
-  if (proyectoAbierto) {
-    const asignaturaProyecto = asignaturas.find(asignatura => asignatura.id === proyectoAbierto.asignaturaId);
-    return <ContenidoDeslizable clave={`proyecto-${proyectoAbierto.id}`} style={{ width: '100%' }}><DetalleProyectoUniversitario
-      proyecto={proyectoAbierto}
-      asignaturaNombre={asignaturaProyecto?.nombre}
-      registros={registros || []}
-      T={T}
-      C={C}
-      compacto={compacto}
-      ancho={ancho}
-      contenidosNotas={contenidosNotas || {}}
-      onBack={() => setProyectoAbiertoId(null)}
-      onEditar={() => onEditarProyecto(proyectoAbierto)}
-      onAgregarBloque={() => onAgregarBloque(proyectoAbierto)}
-      onGuardarNotas={onGuardarNotasProyecto}
-      onCambiarContenido={onCambiarContenidoNota}
-      onEliminarNota={onEliminarNotaProyecto}
-    /></ContenidoDeslizable>;
-  }
 
   return <View style={{ gap: 12 }}>
     <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: compacto ? 'flex-start' : 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -221,10 +207,11 @@ export function PanelUniversidad({
         </View>
 
         <View style={[C.panel, { padding: 13 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}><View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Proyectos universitarios</Text><Text style={{ color: T.muted, fontSize: 9 }}>{verArchivados ? 'Completados y archivados' : 'En curso asociados a materias'}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Pressable onPress={() => setVerArchivados(actual => !actual)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 7, backgroundColor: T.panel2 }}><Archive size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{verArchivados ? 'Activos' : 'Archivados'}</Text></Pressable><Pressable onPress={onNuevoProyecto} accessibilityLabel="Crear proyecto universitario"><Plus size={16} color={T.accent} /></Pressable></View></View>
-          <View style={{ gap: 7 }}>{proyectosVisibles.map(proyecto => <View key={proyecto.id} className="study-project-card" style={{ padding: 9, borderRadius: 9, backgroundColor: T.panel2 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 5, height: 26, borderRadius: 3, backgroundColor: colorProyecto(proyecto.color, T) }} /><Pressable onPress={() => setProyectoAbiertoId(proyecto.id)} style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{asignaturas.find(asignatura => asignatura.id === proyecto.asignaturaId)?.nombre || 'Sin materia'} · {(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).length} notas</Text></Pressable><Pressable onPress={() => onEditarProyecto(proyecto)} accessibilityLabel={`Editar ${proyecto.nombre}`}><Pencil size={13} color={T.muted} /></Pressable>{!verArchivados && <Pressable onPress={() => onAgregarBloque(proyecto)} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`}><Plus size={13} color={T.accent} /></Pressable>}<Pressable onPress={() => setEnlacesAbiertos(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityLabel="Mostrar enlaces del proyecto"><Link2 size={14} color={T.accent} /></Pressable><Pressable onPress={() => onArchivarProyecto(proyecto, !verArchivados)} accessibilityLabel={verArchivados ? 'Restaurar proyecto' : 'Completar y archivar proyecto'}>{verArchivados ? <ArchiveRestore size={14} color={T.accent2} /> : <Archive size={14} color={T.muted} />}</Pressable></View>
-            {enlacesAbiertos[proyecto.id] && <View style={{ marginTop: 8, gap: 6 }}>{(proyecto.enlaces || []).map(enlace => <View key={enlace.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Pressable onPress={() => Linking.openURL(enlace.url).catch(() => {})} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 }}><ExternalLink size={11} color={T.accent} /><Text numberOfLines={1} style={{ color: T.accent, fontSize: 9, textDecorationLine: 'underline' }}>{enlace.titulo}: {enlace.url}</Text></Pressable><Pressable onPress={() => onEliminarEnlace(proyecto, enlace)}><X size={11} color={T.danger} /></Pressable></View>)}<View style={{ flexDirection: 'row', gap: 5 }}><TextInput value={nuevoEnlace[proyecto.id]?.titulo || ''} onChangeText={titulo => setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { ...actual[proyecto.id], titulo } }))} placeholder="GitHub, Wokwi…" placeholderTextColor={T.muted} style={{ width: 95, color: T.text, fontSize: 9, padding: 6, borderWidth: 1, borderColor: T.line, borderRadius: 6 }} /><TextInput value={nuevoEnlace[proyecto.id]?.url || ''} onChangeText={url => setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { ...actual[proyecto.id], url } }))} placeholder="https://…" placeholderTextColor={T.muted} autoCapitalize="none" keyboardType="url" style={{ flex: 1, minWidth: 80, color: T.text, fontSize: 9, padding: 6, borderWidth: 1, borderColor: T.line, borderRadius: 6 }} /><Pressable onPress={() => guardarEnlace(proyecto)} accessibilityLabel="Guardar enlace del proyecto"><Plus size={15} color={T.accent} /></Pressable></View></View>}
-          </View>)}{!proyectosVisibles.length && <Text style={{ color: T.muted, fontSize: 9 }}>{verArchivados ? 'No hay proyectos archivados.' : 'Vincula un proyecto a una materia para verlo aquí.'}</Text>}</View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}><View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Proyectos universitarios</Text><Text style={{ color: T.muted, fontSize: 9 }}>{verArchivados ? 'Completados y archivados' : 'En curso asociados a materias'} · {proyectosVisibles.length}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Pressable onPress={() => setVerArchivados(actual => !actual)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 7, backgroundColor: T.panel2 }}><Archive size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{verArchivados ? 'Activos' : 'Archivados'}</Text></Pressable><Pressable onPress={onNuevoProyecto} accessibilityLabel="Crear proyecto universitario"><Plus size={16} color={T.accent} /></Pressable></View></View>
+          <View style={{ flexDirection: compacto ? 'column' : 'row', gap: 6, marginBottom: 7 }}><TextInput value={busquedaProyectos} onChangeText={setBusquedaProyectos} placeholder="Buscar proyecto o asignatura" placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 100, color: T.text, fontSize: 9, padding: 7, borderWidth: 1, borderColor: T.line, borderRadius: 7 }} /><View style={{ flexDirection: 'row', gap: 4 }}><Pressable onPress={() => setOrdenProyectos('recientes')} style={{ paddingHorizontal: 8, justifyContent: 'center', borderRadius: 7, backgroundColor: ordenProyectos === 'recientes' ? T.accent + '25' : T.panel2 }}><Text style={{ color: ordenProyectos === 'recientes' ? T.accent : T.muted, fontSize: 8 }}>Recientes</Text></Pressable><Pressable onPress={() => setOrdenProyectos('nombre')} style={{ paddingHorizontal: 8, justifyContent: 'center', borderRadius: 7, backgroundColor: ordenProyectos === 'nombre' ? T.accent + '25' : T.panel2 }}><Text style={{ color: ordenProyectos === 'nombre' ? T.accent : T.muted, fontSize: 8 }}>A–Z</Text></Pressable></View></View>
+          <View style={{ gap: 7 }}>{proyectosVisibles.map(proyecto => <View key={proyecto.id} className="study-project-card" style={{ padding: 9, borderRadius: 9, backgroundColor: T.panel2 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 5, height: 26, borderRadius: 3, backgroundColor: colorProyecto(proyecto.color, T) }} /><Pressable onPress={() => onAbrirProyecto?.(proyecto)} style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{asignaturas.find(asignatura => asignatura.id === proyecto.asignaturaId)?.nombre || 'Sin materia'} · {(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).length} notas · {(proyecto.enlaces || []).length} enlaces</Text></Pressable><Pressable onPress={() => onEditarProyecto(proyecto)} accessibilityLabel={`Editar ${proyecto.nombre}`}><Pencil size={13} color={T.muted} /></Pressable>{!verArchivados && <Pressable onPress={() => onAgregarBloque(proyecto)} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`}><Plus size={13} color={T.accent} /></Pressable>}<Pressable onPress={() => setEnlacesAbiertos(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityLabel="Mostrar enlaces del proyecto"><Link2 size={14} color={T.accent} /></Pressable><Pressable onPress={() => onArchivarProyecto(proyecto, !verArchivados)} accessibilityLabel={verArchivados ? 'Restaurar proyecto' : 'Completar y archivar proyecto'}>{verArchivados ? <ArchiveRestore size={14} color={T.accent2} /> : <Archive size={14} color={T.muted} />}</Pressable><Pressable onPress={() => onEliminarProyecto?.(proyecto)} accessibilityLabel={`Eliminar ${proyecto.nombre}`}><Trash2 size={13} color={T.danger} /></Pressable></View>
+            {enlacesAbiertos[proyecto.id] && <View style={{ marginTop: 8, gap: 6 }}>{(proyecto.enlaces || []).map(enlace => <View key={enlace.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Pressable onPress={() => /^https?:\/\//i.test(enlace.url || '') && Linking.openURL(enlace.url).catch(() => setErrorEnlace(actual => ({ ...actual, [proyecto.id]: 'No se pudo abrir el enlace.' })))} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 }}><ExternalLink size={11} color={T.accent} /><Text numberOfLines={1} style={{ color: T.accent, fontSize: 9, textDecorationLine: 'underline' }}>{enlace.titulo}: {enlace.url}</Text></Pressable><Pressable onPress={() => onEliminarEnlace(proyecto, enlace)}><X size={11} color={T.danger} /></Pressable></View>)}<View style={{ flexDirection: 'row', gap: 5 }}><TextInput value={nuevoEnlace[proyecto.id]?.titulo || ''} onChangeText={titulo => { setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { ...actual[proyecto.id], titulo } })); setErrorEnlace(actual => ({ ...actual, [proyecto.id]: '' })); }} placeholder="GitHub, Wokwi…" placeholderTextColor={T.muted} style={{ width: 95, color: T.text, fontSize: 9, padding: 6, borderWidth: 1, borderColor: T.line, borderRadius: 6 }} /><TextInput value={nuevoEnlace[proyecto.id]?.url || ''} onChangeText={url => { setNuevoEnlace(actual => ({ ...actual, [proyecto.id]: { ...actual[proyecto.id], url } })); setErrorEnlace(actual => ({ ...actual, [proyecto.id]: '' })); }} placeholder="https://…" placeholderTextColor={T.muted} autoCapitalize="none" keyboardType="url" style={{ flex: 1, minWidth: 80, color: T.text, fontSize: 9, padding: 6, borderWidth: 1, borderColor: T.line, borderRadius: 6 }} /><Pressable onPress={() => guardarEnlace(proyecto)} accessibilityLabel="Guardar enlace del proyecto"><Plus size={15} color={T.accent} /></Pressable></View>{errorEnlace[proyecto.id] ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 8 }}>{errorEnlace[proyecto.id]}</Text> : null}</View>}
+          </View>)}{!proyectosVisibles.length && <Text style={{ color: T.muted, fontSize: 9 }}>{busquedaProyectos ? 'No hay proyectos que coincidan con la búsqueda.' : verArchivados ? 'No hay proyectos archivados.' : 'Vincula un proyecto a una materia para verlo aquí.'}</Text>}</View>
         </View>
       </View>
     </View>

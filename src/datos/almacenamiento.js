@@ -377,6 +377,11 @@ export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incl
       let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
       if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
       return { ...nota, contenido };
+    })),
+    notasEliminadas: await Promise.all((proyecto.notasEliminadas || []).map(async nota => {
+      let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
+      if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
+      return { ...nota, contenido };
     }))
   }))),
   semestres: await Promise.all((datos.semestres || []).map(async semestre => ({
@@ -530,7 +535,8 @@ export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, s
   }));
   const proyectos = await Promise.all((paquete.proyectos || []).map(async proyecto => ({
     ...proyecto,
-    notas: await restaurarNotas(proyecto.notas)
+    notas: await restaurarNotas(proyecto.notas),
+    notasEliminadas: await restaurarNotas(proyecto.notasEliminadas)
   })));
   const semestres = await Promise.all((paquete.semestres || []).map(async semestre => ({
     ...semestre,

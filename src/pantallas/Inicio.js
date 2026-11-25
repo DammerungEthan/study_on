@@ -7,6 +7,7 @@ import { obtenerEstiloControles } from '../datos/presentacion';
 import { Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
 import { Activity, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
+import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
 import { cargarDatos, guardarDatos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
 import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../datos/estadisticas';
@@ -26,6 +27,7 @@ import { ModalesInicio } from '../componentes/ModalesInicio';
 import { PanelEstadisticas, PanelResumenEstudio } from '../componentes/PanelResumenEstudio';
 import { PantallaApuntes } from '../componentes/PantallaApuntes';
 import { PanelUniversidad } from '../componentes/PanelUniversidad';
+import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniversitario';
 import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
 export default function Inicio() {
@@ -46,6 +48,9 @@ export default function Inicio() {
     [altoPantalla, setAltoPantalla] = useState(Dimensions.get('window').height);
   const [registroAsignaturaAbierta, setRegistroAsignaturaAbierta] = useState(null);
   const [paginaActiva, setPaginaActiva] = useState('inicio');
+  const [proyectoSeleccionadoId, setProyectoSeleccionadoId] = useState(null);
+  const [bloqueNotasSeleccionadoId, setBloqueNotasSeleccionadoId] = useState(null);
+  const [proyectosExpandido, setProyectosExpandido] = useState({});
   const [panelLateralAbierto, setPanelLateralAbierto] = useState(true);
   const [anchoVistaSemanal, setAnchoVistaSemanal] = useState(0);
   const [configuracionEnPanel, setConfiguracionEnPanel] = useState(false);
@@ -232,7 +237,7 @@ export default function Inicio() {
               contenidos[notaId] = contenido || '';
             }
           }
-          for (const proyecto of bruto.proyectos || []) for (const nota of proyecto.notas || []) {
+          for (const proyecto of bruto.proyectos || []) for (const nota of [...(proyecto.notas || []), ...(proyecto.notasEliminadas || [])]) {
             if (!nota) continue;
             nota.id ||= id();
             let contenido = await leerContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
@@ -268,7 +273,8 @@ export default function Inicio() {
               notas: (proyecto.notas || []).map(nota => contenidosSinMigrar[nota.id] === undefined ? nota : {
                 ...nota,
                 contenido: contenidosSinMigrar[nota.id]
-              })
+              }),
+              notasEliminadas: (proyecto.notasEliminadas || []).map(nota => contenidosSinMigrar[nota.id] === undefined ? nota : { ...nota, contenido: contenidosSinMigrar[nota.id] })
             }));
           }
           setDatos(datosCargados);
@@ -618,6 +624,7 @@ export default function Inicio() {
     asignaturaMasAtencion,
     asignaturaMenosAtencion
   } = useResumenEstudio(datos, fecha, temporizador);
+  const asignaturasTodas = useMemo(() => semestres.flatMap(semestre => semestre.asignaturas || []), [semestres]);
   const sesionesPorSemana = useMemo(() => {
     const grupos = new Map();
     registros.forEach(registro => {
@@ -642,6 +649,7 @@ export default function Inicio() {
     ...prev,
     proyectos: (prev.proyectos || []).map(p => ({
       ...p,
+      ...(p.bloques || []).some(b => b.id === blockId) ? { actualizadoEn: Date.now() } : {},
       bloques: (p.bloques || []).map(b => b.id === blockId ? fn(b) : b)
     }))
   }));
@@ -767,18 +775,21 @@ export default function Inicio() {
     setModal('proyecto');
   };
   const guardarProyecto = v => {
-    if (!v.nombre?.trim()) return;
-    if (v.requiereAsignatura && !v.asignaturaId) {
-      setAviso('Selecciona la asignatura a la que pertenece este proyecto universitario.');
+    const error = validarProyecto({ proyecto: v, proyectos: datos.proyectos || [], asignaturas: asignaturasTodas, idEditando: v.id });
+    if (error) {
+      setAviso(error);
       return;
     }
     const { requiereAsignatura, ...proyectoGuardable } = v;
     if (v.id) actualizarDato('proyectos', datos.proyectos.map(p => p.id === v.id ? {
       ...p,
-      ...proyectoGuardable
+      ...proyectoGuardable,
+      actualizadoEn: Date.now()
     } : p));else actualizarDato('proyectos', [...datos.proyectos, {
       ...proyectoGuardable,
       id: id(),
+      creadoEn: Date.now(),
+      actualizadoEn: Date.now(),
       archivado: false,
       enlaces: [],
       bloques: [],
@@ -790,7 +801,7 @@ export default function Inicio() {
     const bloques = proyecto.bloques || [];
     const bloquesIds = new Set(bloques.map(bloque => bloque.id));
     const subtareasIds = new Set(bloques.flatMap(bloque => (bloque.subtareas || []).map(subtarea => subtarea.id)));
-    const eliminacionesNotasProyecto = (proyecto.notas || []).map(nota => {
+    const eliminacionesNotasProyecto = [...(proyecto.notas || []), ...(proyecto.notasEliminadas || [])].map(nota => {
       clearTimeout(temporizadoresNotasRef.current[nota.id]);
       delete contenidosPendientesRef.current[nota.id];
       return borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
@@ -839,30 +850,62 @@ export default function Inicio() {
     setModal('bloque');
   };
   const guardarBloque = v => {
-    if (!v.proyectoId || !fechaValida(v.fecha)) {
-      setAviso('El bloque necesita un proyecto y una fecha válida (AAAA-MM-DD).');
+    const error = validarBloqueProyecto({ bloque: v, proyectos: datos.proyectos || [] });
+    if (error) {
+      setAviso(error);
       return;
     }
+    const proyectoAnterior = datos.proyectos.find(proyecto => (proyecto.bloques || []).some(bloque => bloque.id === v.id));
     const newProjects = datos.proyectos.map(p => ({
       ...p,
       bloques: (p.bloques || []).filter(b => b.id !== v.id)
     }));
     const index = newProjects.findIndex(p => p.id === v.proyectoId);
     if (index < 0) return;
+    if (proyectoAnterior && proyectoAnterior.id !== v.proyectoId) {
+      const notasTrasladadas = (proyectoAnterior.notas || []).filter(nota => nota.bloqueId === v.id);
+      const notasEliminadasTrasladadas = (proyectoAnterior.notasEliminadas || []).filter(nota => nota.bloqueId === v.id);
+      const carpetasTrasladadas = (proyectoAnterior.carpetasNotas || []).filter(carpeta => carpeta.bloqueId === v.id);
+      for (const proyecto of newProjects) {
+        if (proyecto.id === proyectoAnterior.id) {
+          proyecto.notas = (proyecto.notas || []).filter(nota => nota.bloqueId !== v.id);
+          proyecto.notasEliminadas = (proyecto.notasEliminadas || []).filter(nota => nota.bloqueId !== v.id);
+          proyecto.carpetasNotas = (proyecto.carpetasNotas || []).filter(carpeta => carpeta.bloqueId !== v.id);
+        }
+        if (proyecto.id === v.proyectoId) {
+          proyecto.notas = [...(proyecto.notas || []), ...notasTrasladadas];
+          proyecto.notasEliminadas = [...(proyecto.notasEliminadas || []), ...notasEliminadasTrasladadas];
+          proyecto.carpetasNotas = [...(proyecto.carpetasNotas || []), ...carpetasTrasladadas];
+        }
+      }
+    }
     newProjects[index].bloques = [...newProjects[index].bloques, {
       ...v,
       id: v.id || id(),
       dias: Math.max(1, Number(v.dias) || 1),
       fecha: v.fecha || fecha
     }];
-    actualizarDato('proyectos', newProjects);
+    newProjects[index].actualizadoEn = Date.now();
+    setDatos(prev => ({ ...prev, proyectos: newProjects }));
+    if (proyectoAnterior && proyectoAnterior.id !== v.proyectoId && proyectoSeleccionadoId === proyectoAnterior.id) {
+      setProyectoSeleccionadoId(v.proyectoId);
+      setBloqueNotasSeleccionadoId(v.id || null);
+    }
     setModal('');
   };
   const eliminarBloque = () => {
-    if (edicion?.id) actualizarDato('proyectos', datos.proyectos.map(p => ({
-      ...p,
-      bloques: p.bloques.filter(b => b.id !== edicion.id)
-    })));
+    if (bloqueNotasSeleccionadoId === edicion?.id) setBloqueNotasSeleccionadoId(null);
+    if (edicion?.id) setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(p => {
+      if (!(p.bloques || []).some(bloque => bloque.id === edicion.id)) return p;
+      return {
+        ...p,
+        actualizadoEn: Date.now(),
+        bloques: p.bloques.filter(b => b.id !== edicion.id),
+        notas: (p.notas || []).map(nota => nota.bloqueId === edicion.id ? { ...nota, bloqueId: null, carpetaId: (p.carpetasNotas || []).some(carpeta => carpeta.id === nota.carpetaId && (!carpeta.bloqueId || carpeta.bloqueId === edicion.id)) ? nota.carpetaId : null } : nota),
+        notasEliminadas: (p.notasEliminadas || []).map(nota => nota.bloqueId === edicion.id ? { ...nota, bloqueId: null, carpetaId: (p.carpetasNotas || []).some(carpeta => carpeta.id === nota.carpetaId && (!carpeta.bloqueId || carpeta.bloqueId === edicion.id)) ? nota.carpetaId : null } : nota),
+        carpetasNotas: (p.carpetasNotas || []).map(carpeta => carpeta.bloqueId === edicion.id ? { ...carpeta, bloqueId: null } : carpeta)
+      };
+    }) }));
     setModal('');
   };
   const agregarTarea = v => {
@@ -1713,27 +1756,73 @@ export default function Inicio() {
     }
     actualizarDato('metaMateriasTotal', total);
   };
-  const archivarProyectoUniversidad = (proyecto, archivado) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, archivado } : actual));
-  const agregarEnlaceProyectoUniversidad = (proyectoId, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, enlaces: [...(actual.enlaces || []), enlace] } : actual));
-  const eliminarEnlaceProyectoUniversidad = (proyecto, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, enlaces: (actual.enlaces || []).filter(item => item.id !== enlace.id) } : actual));
-  const guardarNotasProyecto = (proyectoId, notas) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, notas } : actual));
-  const eliminarNotaProyecto = (proyectoId, nota) => pedirConfirmacion('Eliminar nota del proyecto', `¿Eliminar “${nota.titulo || 'esta nota'}”?`, () => {
+  const archivarProyectoUniversidad = (proyecto, archivado) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, archivado, actualizadoEn: Date.now() } : actual));
+  const agregarEnlaceProyectoUniversidad = (proyectoId, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, actualizadoEn: Date.now(), enlaces: [...(actual.enlaces || []), enlace] } : actual));
+  const eliminarEnlaceProyectoUniversidad = (proyecto, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, actualizadoEn: Date.now(), enlaces: (actual.enlaces || []).filter(item => item.id !== enlace.id) } : actual));
+  const guardarNotasProyecto = (proyectoId, notas) => setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? { ...actual, notas, actualizadoEn: Date.now() } : actual) }));
+  const guardarCarpetasNotasProyecto = (proyectoId, carpetasNotas) => setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? { ...actual, carpetasNotas, actualizadoEn: Date.now() } : actual) }));
+  const eliminarNotaProyecto = (proyectoId, nota) => pedirConfirmacion('Mover nota a papelera', `“${nota.titulo || 'Esta nota'}” se podrá restaurar desde la papelera.`, () => {
+    setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? {
+      ...actual,
+      actualizadoEn: Date.now(),
+      notas: (actual.notas || []).filter(item => item.id !== nota.id),
+      notasEliminadas: [...(actual.notasEliminadas || []).filter(item => item.id !== nota.id), { ...nota, eliminadaEn: Date.now() }]
+    } : actual) }));
+    setEstadoGuardado('Nota movida a papelera');
+  });
+  const restaurarNotaProyecto = (proyectoId, nota) => {
     const proyecto = datos.proyectos.find(actual => actual.id === proyectoId);
-    guardarNotasProyecto(proyectoId, (proyecto?.notas || []).filter(actual => actual.id !== nota.id));
+    if (!proyecto) return false;
+    if ((proyecto.notas || []).length >= 500) { setAviso('El proyecto ya tiene el máximo de 500 notas activas.'); return false; }
+    const { eliminadaEn, ...restaurada } = nota;
+    const bloqueValido = !restaurada.bloqueId || (proyecto.bloques || []).some(bloque => bloque.id === restaurada.bloqueId);
+    const notaValidada = { ...restaurada, bloqueId: bloqueValido ? restaurada.bloqueId || null : null };
+    const folderId = (proyecto.carpetasNotas || []).some(carpeta => carpeta.id === notaValidada.carpetaId && (carpeta.bloqueId || null) === (notaValidada.bloqueId || null)) ? notaValidada.carpetaId : null;
+    const notaFinal = { ...notaValidada, carpetaId: folderId };
+    const errorValidacion = validarNotaProyecto({ nota: notaFinal, proyecto, notas: proyecto.notas || [] });
+    if (errorValidacion) { setAviso(errorValidacion); return false; }
+    if (!bloqueValido) setAviso('El bloque original ya no existe. La nota se restauró en General.');
+    setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? {
+      ...actual,
+      actualizadoEn: Date.now(),
+      notas: [...(actual.notas || []), { ...notaFinal, actualizadoEn: Date.now() }],
+      notasEliminadas: (actual.notasEliminadas || []).filter(item => item.id !== nota.id)
+    } : actual) }));
+    setEstadoGuardado('Nota restaurada');
+    return true;
+  };
+  const abrirNotasProyecto = (proyecto, bloqueId = null) => {
+    if (!proyecto || !(datos.proyectos || []).some(actual => actual.id === proyecto.id)) {
+      setAviso('Este proyecto ya no está disponible.');
+      return;
+    }
+    if (bloqueId && !(proyecto.bloques || []).some(bloque => bloque.id === bloqueId)) {
+      setAviso('Este bloque ya no existe. Se abrió la pestaña General del proyecto.');
+      bloqueId = null;
+    }
+    setProyectoSeleccionadoId(proyecto.id);
+    setBloqueNotasSeleccionadoId(bloqueId);
+    setPaginaActiva('proyectos');
+    setAsignaturaAbierta(null);
+    setConfiguracionEnPanel(false);
+  };
+  const eliminarNotaPermanenteProyecto = (proyectoId, nota) => pedirConfirmacion('Eliminar nota permanentemente', `Se borrará “${nota.titulo || 'esta nota'}” y no se podrá restaurar.`, () => {
     clearTimeout(temporizadoresNotasRef.current[nota.id]);
+    delete temporizadoresNotasRef.current[nota.id];
     delete contenidosPendientesRef.current[nota.id];
-    setContenidosNotas(actual => {
-      const siguiente = { ...actual };
-      delete siguiente[nota.id];
-      return siguiente;
-    });
+    setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? {
+      ...actual,
+      actualizadoEn: Date.now(),
+      notasEliminadas: (actual.notasEliminadas || []).filter(item => item.id !== nota.id)
+    } : actual) }));
+    setContenidosNotas(actual => { const siguiente = { ...actual }; delete siguiente[nota.id]; return siguiente; });
     borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => setEstadoGuardado(`No se pudo borrar el contenido de la nota: ${error.message || error}`));
   });
   const contenidoUniversidad = <PanelUniversidad
     T={T} C={C} compacto={compacto} semestres={semestres} materiasTotal={datos.metaMateriasTotal || 0} materiasCompletadas={materiasCompletadas}
     cantidadNotas={cantidadNotasUltimoSemestre} tareas={tareasUniversidad} eventos={eventosUniversidad}
-    evaluaciones={evaluacionesUniversidad} proyectos={proyectosUniversidad} asignaturas={asignaturas} panelSemestres={panelSemestres}
-    registros={datos.registros || []} contenidosNotas={contenidosNotas} ancho={ancho}
+    evaluaciones={evaluacionesUniversidad} proyectos={proyectosUniversidad} asignaturas={asignaturasTodas} panelSemestres={panelSemestres}
+    ancho={ancho}
     colorProyecto={colorProyecto}
     asignaturaMasAtencion={asignaturaMasAtencion} asignaturaMenosAtencion={asignaturaMenosAtencion}
     onCambiarMetaMaterias={cambiarMetaMaterias}
@@ -1744,15 +1833,34 @@ export default function Inicio() {
     onEliminarTarea={tarea => pedirConfirmacion('Eliminar tarea académica', `¿Eliminar “${tarea.texto}”?`, () => actualizarDato('tareas', datos.tareas.filter(actual => actual.id !== tarea.id)))}
     onEditarEvento={evento => { setEdicion({ ...evento }); setModal('eventoSemana'); }}
     onEditarProyecto={proyecto => { setEdicion({ ...proyecto }); setModal('proyecto'); }}
-    onAbrirProyecto={proyecto => setProyectoSeleccionadoId(proyecto.id)}
+    onAbrirProyecto={proyecto => abrirNotasProyecto(proyecto)}
     onGuardarEvaluacion={guardarEvaluacionUniversidad} onCambiarEstadoEvaluacion={guardarEvaluacionUniversidad} onEliminarEvaluacion={eliminarEvaluacionUniversidad}
     onArchivarProyecto={archivarProyectoUniversidad} onAgregarEnlace={agregarEnlaceProyectoUniversidad} onEliminarEnlace={eliminarEnlaceProyectoUniversidad}
-    onGuardarNotasProyecto={guardarNotasProyecto} onCambiarContenidoNota={actualizarContenidoNotaPorId} onEliminarNotaProyecto={eliminarNotaProyecto}
+    onEliminarProyecto={eliminarProyecto}
     onAgregarBloque={agregarBloque}
   />;
   const contenidoProyectos = <View style={{ gap: 10 }}>
     <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Proyectos</Text><Text style={{ color: T.muted, fontSize: 11, marginTop: 3 }}>Organiza tus espacios de estudio y bloques en el timeline anual.</Text></View>
-    {timelineAnual}
+    {(() => {
+      const proyecto = (datos.proyectos || []).find(actual => actual.id === proyectoSeleccionadoId && !actual.archivado);
+      if (!proyecto) return timelineAnual;
+      const asignatura = (datos.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === proyecto.asignaturaId);
+      return <DetalleProyectoUniversitario
+        proyecto={proyecto} asignaturaNombre={asignatura?.nombre} registros={datos.registros || []} T={T} C={C} compacto={compacto} ancho={ancho}
+        contenidosNotas={contenidosNotas} estadoGuardado={estadoGuardado} bloqueSeleccionadoId={bloqueNotasSeleccionadoId}
+        onSeleccionarBloque={bloqueId => {
+          if (bloqueId && !proyecto.bloques.some(bloque => bloque.id === bloqueId)) { setAviso('El bloque ya no existe.'); return; }
+          setBloqueNotasSeleccionadoId(bloqueId || null);
+        }}
+        onBack={() => { setProyectoSeleccionadoId(null); setBloqueNotasSeleccionadoId(null); }}
+        onEditar={() => { setEdicion({ ...proyecto }); setModal('proyecto'); }}
+        onEliminarProyecto={() => eliminarProyecto(proyecto)} onAgregarBloque={() => agregarBloque(proyecto)}
+        onEditarBloque={bloque => { setEdicion({ ...bloque }); setModal('bloque'); }}
+        onCambiarSubtarea={(bloqueId, subtareaId, hecha) => actualizarBloque(bloqueId, bloque => ({ ...bloque, subtareas: (bloque.subtareas || []).map(subtarea => subtarea.id === subtareaId ? { ...subtarea, hecha } : subtarea) }))}
+        onGuardarNotas={guardarNotasProyecto} onGuardarCarpetas={guardarCarpetasNotasProyecto} onCambiarContenido={actualizarContenidoNotaPorId}
+        onEliminarNota={eliminarNotaProyecto} onRestaurarNota={restaurarNotaProyecto} onEliminarNotaPermanente={eliminarNotaPermanenteProyecto}
+      />;
+    })()}
   </View>;
   const contenidoPagina = paginaActiva === 'universidad'
     ? contenidoUniversidad
@@ -2034,6 +2142,15 @@ export default function Inicio() {
         const ok = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, pendiente);
         if (!ok) throw new Error('No se pudo escribir en IndexedDB ni en el almacenamiento de respaldo.');
         delete contenidosPendientesRef.current[notaId];
+        const editadaEn = Date.now();
+        setDatos(prev => {
+          if (!(prev.proyectos || []).some(proyecto => (proyecto.notas || []).some(nota => nota.id === notaId))) return prev;
+          return { ...prev, proyectos: prev.proyectos.map(proyecto => proyecto.notas?.some(nota => nota.id === notaId) ? {
+            ...proyecto,
+            actualizadoEn: editadaEn,
+            notas: proyecto.notas.map(nota => nota.id === notaId ? { ...nota, actualizadoEn: editadaEn } : nota)
+          } : proyecto) };
+        });
         setEstadoGuardado('Nota guardada');
       } catch (error) {
         console.error('Error al guardar nota:', error);
@@ -2117,6 +2234,7 @@ export default function Inicio() {
     guardarProyecto,
     iniciarTemporizador,
     modal,
+    onOpenBlockNotes: abrirNotasProyecto,
     proyectos,
     seleccion,
     setAviso,
@@ -2175,7 +2293,16 @@ export default function Inicio() {
           ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 1, borderColor: paginaActiva === pagina ? T.accent : T.line }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accent : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>
-          {proyectos.filter(proyecto => !proyecto.archivado).map(proyecto => <Pressable key={proyecto.id} onPress={() => seleccionarPagina('proyectos')} style={{ minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 8, backgroundColor: T.panel }}><View style={{ width: 6, height: 18, borderRadius: 4, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{(proyecto.bloques || []).length}</Text><Pressable onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque"><Plus size={13} color={T.accent} /></Pressable></Pressable>)}
+          {proyectos.filter(proyecto => !proyecto.archivado).map(proyecto => <View key={proyecto.id} style={{ gap: 3 }}>
+            <View style={{ minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, borderRadius: 8, backgroundColor: T.panel }}>
+              <Pressable onPress={() => setProyectosExpandido(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityRole="button" accessibilityLabel={`${proyectosExpandido[proyecto.id] ? 'Contraer' : 'Expandir'} bloques de ${proyecto.nombre}`} style={{ padding: 3 }}><ChevronRight size={12} color={T.muted} style={{ transform: [{ rotate: proyectosExpandido[proyecto.id] ? '90deg' : '0deg' }] }} /></Pressable>
+              <View style={{ width: 5, height: 18, borderRadius: 4, backgroundColor: c(proyecto.color, T) }} />
+              <Pressable onPress={() => abrirNotasProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={`Abrir notas de ${proyecto.nombre}`} style={{ flex: 1, minWidth: 0, paddingVertical: 5 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).filter(nota => !nota.bloqueId).length} generales</Text></Pressable>
+              <Pressable onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque"><Plus size={13} color={T.accent} /></Pressable>
+            </View>
+            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => <Pressable key={bloque.id} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityLabel={`Abrir notas del bloque ${bloque.titulo || bloque.fecha} de ${proyecto.nombre}`} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent + '20' : T.bg, borderWidth: 1, borderColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent : T.line }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 9 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 7 }}>{(proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length} notas</Text></Pressable>)}
+            {proyectosExpandido[proyecto.id] && !(proyecto.bloques || []).length && <Text style={{ color: T.muted, fontSize: 8, marginLeft: 31, paddingVertical: 5 }}>Aún no tiene bloques.</Text>}
+          </View>)}
           {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 10, paddingHorizontal: 7 }}>Aún no hay proyectos activos.</Text>}
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
           <Pressable onPress={() => setConfiguracionEnPanel(true)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Menu size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>Configuración y temas</Text></Pressable>

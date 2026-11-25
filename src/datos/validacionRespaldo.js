@@ -50,6 +50,8 @@ export const validarDatosRespaldo = datos => {
 
   for (const [indice, proyecto] of proyectos.entries()) {
     validarNotas(listaOpcional(proyecto, 'notas', MAX_NOTAS_POR_CARPETA), `Nota del proyecto ${indice + 1}`);
+    validarNotas(listaOpcional(proyecto, 'notasEliminadas', MAX_NOTAS_POR_CARPETA), `Nota eliminada del proyecto ${indice + 1}`);
+    validarObjetos(listaOpcional(proyecto, 'carpetasNotas', 1000), 'Carpeta de notas');
     listaOpcional(proyecto, 'bloques', MAX_ELEMENTOS_LISTA).forEach((bloque, indiceBloque) => {
       if (!esObjeto(bloque)) throw new Error(`El bloque ${indiceBloque + 1} del proyecto ${indice + 1} no es válido.`);
       validarObjetos(listaOpcional(bloque, 'subtareas', 1000), 'Subtarea');
