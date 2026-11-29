@@ -1,55 +1,23 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react-native';
+import { crearHtmlMapaMental, decodificarMapaMental, mapaMentalVacio, normalizarMapaMental, validarMapaMental } from '../datos/mapasMentales';
 
-const nuevoId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-const escapar = texto => String(texto || '').replace(/[&<>"']/g, caracter => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-}[caracter]));
-
-export const mapaMentalVacio = () => ({
-  version: 1,
-  centro: 'Tema central',
-  ramas: [
-    { id: nuevoId(), texto: 'Idea principal 1', hijos: [] },
-    { id: nuevoId(), texto: 'Idea principal 2', hijos: [] },
-    { id: nuevoId(), texto: 'Idea principal 3', hijos: [] }
-  ]
-});
-
-export const normalizarMapaMental = modelo => {
-  const origen = modelo && typeof modelo === 'object' ? modelo : {};
-  const ramas = Array.isArray(origen.ramas) ? origen.ramas.slice(0, 12).map(rama => ({
-    id: String(rama?.id || nuevoId()).slice(0, 40),
-    texto: String(rama?.texto || '').slice(0, 120),
-    hijos: (Array.isArray(rama?.hijos) ? rama.hijos : []).slice(0, 6).map(hijo => ({
-      id: String(hijo?.id || nuevoId()).slice(0, 40),
-      texto: String(hijo?.texto || '').slice(0, 120)
-    }))
-  })) : [];
-  return { version: 1, centro: String(origen.centro || 'Tema central').slice(0, 120), ramas };
-};
+export { crearHtmlMapaMental, mapaMentalVacio, normalizarMapaMental } from '../datos/mapasMentales';
 
 export const leerModeloMapaMental = elemento => {
   try {
-    const modelo = JSON.parse(decodeURIComponent(elemento?.getAttribute('data-mindmap-json') || ''));
-    return normalizarMapaMental(modelo);
+    return decodificarMapaMental(elemento?.getAttribute('data-mindmap-json')) || mapaMentalVacio();
   } catch {
     return mapaMentalVacio();
   }
-};
-
-export const crearHtmlMapaMental = modeloEntrada => {
-  const modelo = normalizarMapaMental(modeloEntrada);
-  const ramasHtml = modelo.ramas.map(rama => `<div class="study-mindmap-branch"><span class="study-mindmap-label">${escapar(rama.texto || 'Nueva rama')}</span>${rama.hijos.length ? `<div class="study-mindmap-children">${rama.hijos.map(hijo => `<span class="study-mindmap-child">${escapar(hijo.texto || 'Subidea')}</span>`).join('')}</div>` : ''}</div>`).join('');
-  const datos = encodeURIComponent(JSON.stringify(modelo));
-  return `<div class="study-mindmap" data-mindmap-json="${datos}"><div class="study-mindmap-center">${escapar(modelo.centro)}</div><div class="study-mindmap-branches">${ramasHtml}</div></div>`;
 };
 
 const botonIcono = (Icono, etiqueta, accion, T, deshabilitado = false) => <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} onPress={accion} disabled={deshabilitado} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.panel2, opacity: deshabilitado ? 0.38 : 1 }}><Icono size={14} color={T.text} /></Pressable>;
 
 export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, mapaInicial, editando = false }) {
   const [mapa, setMapa] = useState(() => normalizarMapaMental(mapaInicial || mapaMentalVacio()));
+  const errorValidacion = validarMapaMental(mapa);
   if (!visible) return null;
 
   const actualizarRama = (id, cambios) => setMapa(actual => ({ ...actual, ramas: actual.ramas.map(rama => rama.id === id ? { ...rama, ...cambios } : rama) }));
@@ -61,6 +29,7 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
     return { ...actual, ramas };
   });
   const guardar = () => {
+    if (errorValidacion) return;
     const listo = normalizarMapaMental({ ...mapa, ramas: mapa.ramas.filter(rama => rama.texto.trim() || rama.hijos.some(hijo => hijo.texto.trim())) });
     if (!listo.ramas.length) listo.ramas.push({ id: nuevoId(), texto: 'Nueva idea', hijos: [] });
     alGuardar(listo);
@@ -71,10 +40,11 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
     <Pressable onPress={alCerrar} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: '#0009' }}>
       <Pressable onPress={evento => evento.stopPropagation()} style={{ width: compacto ? '100%' : 620, maxWidth: 720, maxHeight: '92%', padding: 18, borderRadius: 16, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>{editando ? 'Editar mapa mental' : 'Crear mapa mental'}</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Agrega ideas, subideas y reorganiza las ramas. Haz doble clic en el mapa de la nota para volver a editarlo.</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>{editando ? 'Editar mapa mental' : 'Crear mapa mental'}</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Hasta 12 ideas principales y 6 subideas por rama. Haz doble clic en el mapa para editarlo.</Text></View>
           <Pressable onPress={agregarRama} disabled={mapa.ramas.length >= 12} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: T.accent, opacity: mapa.ramas.length >= 12 ? 0.5 : 1 }}><Plus size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Rama</Text></Pressable>
         </View>
         <TextInput value={mapa.centro} onChangeText={centro => setMapa(actual => ({ ...actual, centro: centro.slice(0, 120) }))} placeholder="Tema central" placeholderTextColor={T.muted} accessibilityLabel="Tema central del mapa mental" style={{ color: T.text, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line, borderRadius: 8, padding: 9, fontSize: 11 }} />
+        {errorValidacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 9 }}>{errorValidacion}</Text> : null}
 
         <ScrollView style={{ maxHeight: compacto ? 220 : 300 }} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
           {mapa.ramas.map((rama, indice) => <View key={rama.id} style={{ padding: 9, borderWidth: 1, borderColor: T.line, borderRadius: 10, backgroundColor: T.panel2, gap: 7 }}>
@@ -104,7 +74,7 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
             </View>
           </View>
         </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 7 }}><Pressable onPress={alCerrar} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Cancelar</Text></Pressable><Pressable onPress={guardar} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{editando ? 'Guardar cambios' : 'Insertar mapa'}</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 7 }}><Pressable onPress={alCerrar} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Cancelar</Text></Pressable><Pressable onPress={guardar} disabled={Boolean(errorValidacion)} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 8, backgroundColor: T.accent, opacity: errorValidacion ? 0.45 : 1 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{editando ? 'Guardar cambios' : 'Insertar mapa'}</Text></Pressable></View>
       </Pressable>
     </Pressable>
   </Modal>;

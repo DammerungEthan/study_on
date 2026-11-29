@@ -665,8 +665,25 @@ function ContenidoEditorNotas({
     const mapa = mapaMentalSeleccionadoRef.current;
     if (mapa && editorRef.current?.contains(mapa)) {
       evento.preventDefault();
+      const editor = editorRef.current;
+      const documento = mapa.ownerDocument;
+      const siguiente = mapa.nextSibling;
+      const parrafoSiguiente = siguiente?.nodeType === 1 && siguiente.tagName === 'P'
+        ? siguiente
+        : documento.createElement('p');
+      if (parrafoSiguiente !== siguiente) {
+        parrafoSiguiente.appendChild(documento.createElement('br'));
+        editor.insertBefore(parrafoSiguiente, siguiente);
+      }
       mapa.remove();
       mapaMentalSeleccionadoRef.current = null;
+      editor.focus();
+      const seleccion = window.getSelection();
+      const rango = documento.createRange();
+      rango.selectNodeContents(parrafoSiguiente);
+      rango.collapse(true);
+      seleccion?.removeAllRanges();
+      seleccion?.addRange(rango);
       guardarContenidoEditor();
       return;
     }

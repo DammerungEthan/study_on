@@ -1,3 +1,5 @@
+import { decodificarMapaMental } from './mapasMentales';
+
 // Lista permitida para contenido editable de apuntes. Las fórmulas usan MathML
 // generado por KaTeX; no se aceptan SVG, scripts ni elementos personalizados.
 const ETIQUETAS_PERMITIDAS = new Set([
@@ -85,23 +87,7 @@ export const sanitizarHtmlNotas = html => {
           if (nombre === 'data-study-media' && !/^[\w.-]+$/.test(atributo.value)) hijo.removeAttribute(nombre);
           if (nombre === 'data-latex' && atributo.value.length > 10000) hijo.removeAttribute(nombre);
           if (nombre === 'data-mindmap-json') {
-            try {
-              const mapa = JSON.parse(decodeURIComponent(atributo.value));
-              const valido = atributo.value.length <= 150000
-                && mapa?.version === 1
-                && typeof mapa.centro === 'string'
-                && mapa.centro.length <= 120
-                && Array.isArray(mapa.ramas)
-                && mapa.ramas.length <= 12
-                && mapa.ramas.every(rama => typeof rama?.texto === 'string'
-                  && rama.texto.length <= 120
-                  && Array.isArray(rama.hijos)
-                  && rama.hijos.length <= 6
-                  && rama.hijos.every(hijo => typeof hijo?.texto === 'string' && hijo.texto.length <= 120));
-              if (!valido) hijo.removeAttribute(nombre);
-            } catch {
-              hijo.removeAttribute(nombre);
-            }
+            if (!decodificarMapaMental(atributo.value)) hijo.removeAttribute(nombre);
           }
         }
         if (etiqueta === 'a' && hijo.getAttribute('target') === '_blank') hijo.setAttribute('rel', 'noopener noreferrer');

@@ -1,5 +1,5 @@
 // Panel académico: semestres, avance, apuntes, evaluaciones y proyectos.
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Archive, ArchiveRestore, BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, ExternalLink, Link2, ListTodo, Pencil, Plus, Timer, Trash2, X, Activity } from 'lucide-react-native';
 import { fechaKey, parseFecha } from '../datos/constantes';
@@ -32,6 +32,8 @@ export function PanelUniversidad({
   const [editarMeta, setEditarMeta] = useState(false);
   const [borradorMeta, setBorradorMeta] = useState(String(materiasTotal || ''));
   const [mostrarEvaluacion, setMostrarEvaluacion] = useState(false);
+  const [guardandoEvaluacion, setGuardandoEvaluacion] = useState(false);
+  const guardandoEvaluacionRef = useRef(false);
   const [evaluacion, setEvaluacion] = useState({ titulo: '', fecha: fechaKey(new Date()), asignaturaId: '', estudiar: '', tipo: 'Parcial' });
   const [errorEvaluacion, setErrorEvaluacion] = useState('');
   const [idEvaluacionEditando, setIdEvaluacionEditando] = useState(null);
@@ -48,6 +50,11 @@ export function PanelUniversidad({
   const semestreActual = semestres[semestres.length - 1] || null;
   const asignaturasActivas = semestreActual?.asignaturas || [];
   const asignaturasEnTodosLosSemestres = semestres.flatMap(semestre => semestre.asignaturas || []);
+  const evaluacionEnEdicion = evaluaciones.find(item => item.id === idEvaluacionEditando) || null;
+  const asignaturaAnterior = evaluacionEnEdicion?.asignaturaId && !asignaturasActivas.some(item => item.id === evaluacionEnEdicion.asignaturaId)
+    ? { ...(asignaturasEnTodosLosSemestres.find(item => item.id === evaluacionEnEdicion.asignaturaId) || { id: evaluacionEnEdicion.asignaturaId, nombre: 'Asignatura anterior' }), archivada: true }
+    : null;
+  const asignaturasDisponiblesFormulario = asignaturaAnterior ? [...asignaturasActivas, asignaturaAnterior] : asignaturasActivas;
   const anchoTarjeta = calcularAnchoTarjetaUniversidad(anchoMetricas || ancho || 1120);
   const materiasPendientes = materiasTotal ? Math.max(0, materiasTotal - materiasCompletadas) : null;
   const proyectosVisibles = useMemo(() => proyectos
@@ -77,31 +84,41 @@ export function PanelUniversidad({
     setEditarMeta(false);
   };
   const guardarEvaluacion = () => {
-    const evaluacionOriginal = idEvaluacionEditando ? evaluaciones.find(item => item.id === idEvaluacionEditando) : null;
-    const asignaturasValidas = evaluacionOriginal?.asignaturaId && !asignaturasActivas.some(item => item.id === evaluacionOriginal.asignaturaId)
-      ? [...asignaturasActivas, { id: evaluacionOriginal.asignaturaId }]
-      : asignaturasActivas;
+    if (guardandoEvaluacionRef.current) return;
     const error = validarEvaluacion({
       evaluacion,
-      asignaturas: asignaturasValidas,
+      asignaturas: asignaturasDisponiblesFormulario,
       evaluaciones,
       hoy,
       idEditando: idEvaluacionEditando
     });
     if (error) return setErrorEvaluacion(error);
-    const actual = evaluacionOriginal;
-    onGuardarEvaluacion({
-      ...actual,
-      ...evaluacion,
-      titulo: evaluacion.titulo.trim(),
-      estudiar: evaluacion.estudiar.trim(),
-      id: idEvaluacionEditando || `eval-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      hecha: Boolean(actual?.hecha)
-    });
-    setEvaluacion({ titulo: '', fecha: fechaEvaluacionSeleccionada || hoy, asignaturaId: asignaturasActivas[0]?.id || '', estudiar: '', tipo: 'Parcial' });
-    setIdEvaluacionEditando(null);
+    const actual = evaluacionEnEdicion;
+    guardandoEvaluacionRef.current = true;
+    setGuardandoEvaluacion(true);
+    try {
+      onGuardarEvaluacion({
+        ...actual,
+        ...evaluacion,
+        titulo: evaluacion.titulo.trim(),
+        estudiar: evaluacion.estudiar.trim(),
+        id: idEvaluacionEditando || `eval-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        hecha: Boolean(actual?.hecha)
+      });
+      setEvaluacion({ titulo: '', fecha: fechaEvaluacionSeleccionada || hoy, asignaturaId: asignaturasActivas[0]?.id || '', estudiar: '', tipo: 'Parcial' });
+      setIdEvaluacionEditando(null);
+      setErrorEvaluacion('');
+      setMostrarEvaluacion(false);
+    } catch {
+      setErrorEvaluacion('No se pudo guardar la evaluación. Conservamos lo que escribiste; vuelve a intentarlo.');
+    } finally {
+      guardandoEvaluacionRef.current = false;
+      setGuardandoEvaluacion(false);
+    }
+  };
+  const cambiarBorradorEvaluacion = actualizar => {
+    setEvaluacion(actual => actualizar(actual));
     setErrorEvaluacion('');
-    setMostrarEvaluacion(false);
   };
   const abrirFormularioEvaluacion = (fecha = fechaEvaluacionSeleccionada || hoy) => {
     setIdEvaluacionEditando(null);
@@ -117,8 +134,16 @@ export function PanelUniversidad({
     setEvaluacion({ titulo: item.titulo || '', fecha: item.fecha || hoy, asignaturaId: item.asignaturaId || '', estudiar: item.estudiar || '', tipo: item.tipo || 'Otro' });
     setErrorEvaluacion('');
     setMostrarEvaluacion(true);
+    setFechaEvaluacionSeleccionada(item.fecha || '');
     const fecha = parseFecha(item.fecha);
     if (fecha) setMesCalendarioEvaluaciones(new Date(fecha.getFullYear(), fecha.getMonth(), 1));
+  };
+  const irAFechaHoyEvaluaciones = () => {
+    const fechaHoy = fechaKey(new Date());
+    const hoyCalendario = new Date();
+    setMesCalendarioEvaluaciones(new Date(hoyCalendario.getFullYear(), hoyCalendario.getMonth(), 1));
+    setFechaEvaluacionSeleccionada(fechaHoy);
+    if (mostrarEvaluacion && !idEvaluacionEditando) cambiarBorradorEvaluacion(actual => ({ ...actual, fecha: fechaHoy }));
   };
   const guardarEnlace = proyecto => {
     const enlace = nuevoEnlace[proyecto.id] || {};
@@ -160,7 +185,7 @@ export function PanelUniversidad({
 
         <View style={[C.panel, { padding: 13 }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
-            <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Evaluaciones</Text><Text style={{ color: T.muted, fontSize: 9 }}>{evaluacionesProximas.length} próximas · vinculadas al semestre activo</Text></View>
+            <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Evaluaciones</Text><Text style={{ color: T.muted, fontSize: 9 }}>{evaluacionesProximas.length} pendientes · próximas en todos los semestres</Text></View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Pressable onPress={() => { setMostrarHistorialEvaluaciones(actual => !actual); setFechaEvaluacionSeleccionada(''); }} accessibilityRole="button" accessibilityLabel={mostrarHistorialEvaluaciones ? 'Ver evaluaciones próximas' : 'Ver historial de evaluaciones'} style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: T.panel2 }}><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{mostrarHistorialEvaluaciones ? 'Próximas' : 'Historial'}</Text></Pressable>
               <Pressable onPress={() => mostrarEvaluacion ? setMostrarEvaluacion(false) : abrirFormularioEvaluacion()} accessibilityLabel={mostrarEvaluacion ? 'Cerrar formulario de evaluación' : 'Agregar evaluación'} style={{ padding: 3 }}><Plus size={16} color={T.accent} /></Pressable>
@@ -170,18 +195,21 @@ export function PanelUniversidad({
             <ScrollView style={{ flex: 1, minWidth: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 5 }} nestedScrollEnabled>
               {mostrarEvaluacion && <View style={{ gap: 7, padding: 9, marginBottom: 6, borderRadius: 9, backgroundColor: T.panel2 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>{idEvaluacionEditando ? 'Editar evaluación' : 'Nueva evaluación'}</Text><Pressable onPress={() => { setMostrarEvaluacion(false); setIdEvaluacionEditando(null); setErrorEvaluacion(''); }} accessibilityLabel="Cancelar edición de evaluación"><X size={13} color={T.muted} /></Pressable></View>
-                <View style={{ flexDirection: 'row', gap: 5 }}>
-                  {TIPOS_EVALUACION.map(tipo => <Pressable key={tipo} onPress={() => setEvaluacion(actual => ({ ...actual, tipo }))} accessibilityRole="button" accessibilityState={{ selected: evaluacion.tipo === tipo }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: evaluacion.tipo === tipo ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: evaluacion.tipo === tipo ? T.accent : T.line }}><Text style={{ color: evaluacion.tipo === tipo ? T.accent : T.muted, fontSize: 8, fontWeight: '700' }}>{tipo}</Text></Pressable>)}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                  {TIPOS_EVALUACION.map(tipo => <Pressable key={tipo} onPress={() => cambiarBorradorEvaluacion(actual => ({ ...actual, tipo }))} accessibilityRole="button" accessibilityState={{ selected: evaluacion.tipo === tipo }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: evaluacion.tipo === tipo ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: evaluacion.tipo === tipo ? T.accent : T.line }}><Text style={{ color: evaluacion.tipo === tipo ? T.accent : T.muted, fontSize: 8, fontWeight: '700' }}>{tipo}</Text></Pressable>)}
                 </View>
-                <TextInput value={evaluacion.titulo} onChangeText={titulo => setEvaluacion(actual => ({ ...actual, titulo }))} maxLength={120} placeholder="Qué se evaluará (ej. Parcial 2)" placeholderTextColor={T.muted} style={{ color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10 }} />
-                <CampoFecha value={evaluacion.fecha} onChange={fecha => setEvaluacion(actual => ({ ...actual, fecha }))} T={T} compact style={{ color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10 }} />
-                <Text style={{ color: T.muted, fontSize: 8 }}>Asignatura del {semestreActual?.nombre || 'semestre activo'}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{asignaturasActivas.map(asignatura => <Pressable key={asignatura.id} onPress={() => setEvaluacion(actual => ({ ...actual, asignaturaId: asignatura.id }))} accessibilityRole="button" accessibilityState={{ selected: evaluacion.asignaturaId === asignatura.id }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: evaluacion.asignaturaId === asignatura.id ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: evaluacion.asignaturaId === asignatura.id ? T.accent : T.line }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre}</Text></Pressable>)}</View>
-                <TextInput value={evaluacion.estudiar} onChangeText={estudiar => setEvaluacion(actual => ({ ...actual, estudiar }))} maxLength={2000} placeholder="Qué debes estudiar o preparar" placeholderTextColor={T.muted} multiline style={{ minHeight: 55, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10, textAlignVertical: 'top' }} />
+                <TextInput value={evaluacion.titulo} onChangeText={titulo => cambiarBorradorEvaluacion(actual => ({ ...actual, titulo }))} maxLength={120} accessibilityLabel="Qué se evaluará" placeholder="Qué se evaluará (ej. Parcial 2)" placeholderTextColor={T.muted} style={{ color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10 }} />
+                <CampoFecha value={evaluacion.fecha} onChange={fecha => cambiarBorradorEvaluacion(actual => ({ ...actual, fecha }))} T={T} compact style={{ color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10 }} />
+                <Text style={{ color: T.muted, fontSize: 8 }}>Asignatura opcional · {semestreActual?.nombre || 'semestre activo'}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  <Pressable onPress={() => cambiarBorradorEvaluacion(actual => ({ ...actual, asignaturaId: null }))} accessibilityRole="button" accessibilityState={{ selected: !evaluacion.asignaturaId }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: !evaluacion.asignaturaId ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: !evaluacion.asignaturaId ? T.accent : T.line }}><Text style={{ color: T.text, fontSize: 8 }}>General</Text></Pressable>
+                  {asignaturasDisponiblesFormulario.map(asignatura => <Pressable key={asignatura.id} onPress={() => cambiarBorradorEvaluacion(actual => ({ ...actual, asignaturaId: asignatura.id }))} accessibilityRole="button" accessibilityState={{ selected: evaluacion.asignaturaId === asignatura.id }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: evaluacion.asignaturaId === asignatura.id ? T.accent + '25' : T.panel, borderWidth: 1, borderColor: evaluacion.asignaturaId === asignatura.id ? T.accent : T.line }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre}{asignatura.archivada ? ' · anterior' : ''}</Text></Pressable>)}
+                </View>
+                <TextInput value={evaluacion.estudiar} onChangeText={estudiar => cambiarBorradorEvaluacion(actual => ({ ...actual, estudiar }))} maxLength={2000} accessibilityLabel="Qué debes estudiar o preparar" placeholder="Qué debes estudiar o preparar" placeholderTextColor={T.muted} multiline style={{ minHeight: 55, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, padding: 8, fontSize: 10, textAlignVertical: 'top' }} />
                 <Text style={{ color: T.muted, fontSize: 8, textAlign: 'right' }}>{evaluacion.estudiar.length}/2000</Text>
-                {!asignaturasActivas.length && <Text style={{ color: T.orange, fontSize: 9 }}>Agrega una asignatura al semestre activo antes de registrar una evaluación.</Text>}
+                {!asignaturasActivas.length && !asignaturaAnterior && <Text style={{ color: T.muted, fontSize: 8 }}>Puedes guardar esta evaluación como general o crear una asignatura para vincularla.</Text>}
                 {errorEvaluacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 9 }}>{errorEvaluacion}</Text> : null}
-                <Pressable onPress={guardarEvaluacion} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 7 }]}><Text style={{ color: 'white', fontWeight: '700', fontSize: 9 }}>{idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}</Text></Pressable>
+                <Pressable onPress={guardarEvaluacion} disabled={guardandoEvaluacion} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 7, opacity: guardandoEvaluacion ? 0.55 : 1 }]}><Text style={{ color: 'white', fontWeight: '700', fontSize: 9 }}>{guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}</Text></Pressable>
               </View>}
               {fechaEvaluacionSeleccionada && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 8 }}>Día: {parseFecha(fechaEvaluacionSeleccionada)?.toLocaleDateString('es-CO')}</Text><Pressable onPress={() => setFechaEvaluacionSeleccionada('')} accessibilityLabel="Quitar filtro de fecha"><Text style={{ color: T.accent, fontSize: 8 }}>Limpiar</Text></Pressable></View>}
               {evaluacionesDelDia.map(item => {
@@ -189,7 +217,7 @@ export function PanelUniversidad({
                 const fechaBonita = parseFecha(item.fecha)?.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) || item.fecha;
                 return <View key={item.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 8, borderRadius: 8, backgroundColor: T.panel2, opacity: item.hecha ? 0.72 : 1 }}>
                   <CalendarDays size={13} color={item.hecha ? T.accent2 : T.orange} />
-                  <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>{item.tipo || 'Evaluación'} · {item.titulo}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{fechaBonita} · {asignatura?.nombre || 'Asignatura archivada'}</Text><Text numberOfLines={2} style={{ color: T.muted, fontSize: 8, marginTop: 2 }}>{item.estudiar || 'Sin temas de estudio definidos'}</Text></View>
+                  <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>{item.tipo || 'Evaluación'} · {item.titulo}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{fechaBonita} · {asignatura?.nombre || (item.asignaturaId ? 'Asignatura anterior' : 'General')}</Text><Text numberOfLines={2} style={{ color: T.muted, fontSize: 8, marginTop: 2 }}>{item.estudiar || 'Sin temas de estudio definidos'}</Text></View>
                   <Pressable onPress={() => onCambiarEstadoEvaluacion?.({ ...item, hecha: !item.hecha })} accessibilityLabel={item.hecha ? 'Marcar evaluación pendiente' : 'Marcar evaluación completada'}>{item.hecha ? <CheckCircle2 size={13} color={T.accent2} /> : <Circle size={13} color={T.muted} />}</Pressable>
                   <Pressable onPress={() => editarEvaluacion(item)} accessibilityLabel={`Editar ${item.titulo}`}><Pencil size={12} color={T.muted} /></Pressable>
                   <Pressable onPress={() => onEliminarEvaluacion(item)} accessibilityLabel={`Eliminar ${item.titulo}`}><X size={12} color={T.danger} /></Pressable>
@@ -200,8 +228,8 @@ export function PanelUniversidad({
             <View style={{ width: compacto ? '100%' : 224, padding: 8, borderRadius: 9, backgroundColor: T.panel2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}><Pressable onPress={() => desplazarMesEvaluaciones(-1)} accessibilityLabel="Mes anterior"><ChevronLeft size={15} color={T.muted} /></Pressable><Text style={{ color: T.text, fontSize: 9, fontWeight: '700', textTransform: 'capitalize' }}>{mesCalendarioEvaluaciones.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</Text><Pressable onPress={() => desplazarMesEvaluaciones(1)} accessibilityLabel="Mes siguiente"><ChevronRight size={15} color={T.muted} /></Pressable></View>
               <View style={{ flexDirection: 'row', marginBottom: 2 }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((dia, indice) => <Text key={`${dia}-${indice}`} style={{ width: '14.285%', textAlign: 'center', color: T.muted, fontSize: 8 }}>{dia}</Text>)}</View>
-              <CuadriculaCalendario dia={mesCalendarioEvaluaciones} selectedDate={fechaEvaluacionSeleccionada ? parseFecha(fechaEvaluacionSeleccionada) : null} T={T} datos={{ proyectos: [] }} evaluaciones={evaluacionesOrdenadas} compacto onSelect={dia => { if (!dia) return; const seleccion = fechaKey(dia); setFechaEvaluacionSeleccionada(seleccion); if (mostrarEvaluacion && !idEvaluacionEditando) setEvaluacion(actual => ({ ...actual, fecha: seleccion })); }} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}><Text style={{ color: T.muted, fontSize: 8 }}>● Fechas con evaluaciones</Text><Pressable onPress={() => { const ahora = new Date(); setMesCalendarioEvaluaciones(new Date(ahora.getFullYear(), ahora.getMonth(), 1)); setFechaEvaluacionSeleccionada(fechaKey(ahora)); }} accessibilityLabel="Ir al día de hoy"><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>Hoy</Text></Pressable></View>
+              <CuadriculaCalendario dia={mesCalendarioEvaluaciones} selectedDate={fechaEvaluacionSeleccionada ? parseFecha(fechaEvaluacionSeleccionada) : null} T={T} datos={{ proyectos: [] }} evaluaciones={evaluacionesOrdenadas} compacto onSelect={dia => { if (!dia) return; const seleccion = fechaKey(dia); setFechaEvaluacionSeleccionada(seleccion); if (mostrarEvaluacion && !idEvaluacionEditando) cambiarBorradorEvaluacion(actual => ({ ...actual, fecha: seleccion })); }} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}><Text style={{ color: T.muted, fontSize: 8 }}>● Fechas con evaluaciones</Text><Pressable onPress={irAFechaHoyEvaluaciones} accessibilityLabel="Ir al día de hoy"><Text style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>Hoy</Text></Pressable></View>
             </View>
           </View>
         </View>

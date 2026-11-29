@@ -195,3 +195,69 @@ La app dispone de protecciones valiosas y una base de pruebas, pero la robustez 
 La revisión encontró falta de validación al crear/editar proyectos y bloques, enlaces que fallaban sin explicación, y acciones importantes ausentes en el detalle del proyecto. Se añadieron validaciones de nombre/asignatura/duplicados, fechas/duración/horas de bloques, y URLs seguras con detección de repetidos. El listado ahora permite buscar y ordenar proyectos; la ventana permite editar bloques, marcar subtareas, filtrar sesiones del mes, y organizar apuntes con búsqueda, orden por edición/creación/nombre y arrastre manual. Se añadieron carpetas con árbol, plantillas, vínculos a bloques/sesiones, guardado visible y papelera restaurable; los respaldos y la carga inicial incluyen también el cuerpo de las notas eliminadas. Las notas rápidas no se añadieron: la creación sigue solicitando nombre.
 
 **Verificado:** 15 suites de pruebas, lint AST y exportación web pasan. Sigue pendiente la comprobación visual interactiva en Electron/Linux.
+
+## Diagnóstico y mejoras: mapas mentales en notas
+
+**Actualizado:** 24 de noviembre de 2026.
+
+### Flujo actual
+
+El botón “Insertar mapa mental” en `EditorNotas` crea un modelo en memoria. `DialogoMapaMental` permite escribir el tema central, hasta 12 ramas, hasta 6 subideas por rama y reordenar ramas con flechas. La vista previa se genera con componentes nativos. Al guardar, `crearHtmlMapaMental` convierte el modelo en HTML escapado y lo inserta en el `contentEditable`; el JSON se conserva en `data-mindmap-json`. El autoguardado existente de la nota persiste ese HTML. Un doble clic lee el atributo para reabrir el editor. El saneador de HTML filtra el atributo y los límites antes de aceptar contenido cargado o pegado.
+
+### Hallazgos y correcciones aplicadas
+
+- La lógica del modelo, serialización HTML y límites vivía junto al componente modal y el saneador mantenía una segunda validación manual. Se centralizó en `src/datos/mapasMentales.js`, compartida por el diálogo, la lectura y el saneamiento.
+- El modelo aceptaba IDs repetidos, lo que podía causar claves React duplicadas y hacer que una edición afectara una rama equivocada. La normalización ahora asegura IDs únicos en ramas y subideas.
+- Se permitía guardar el tema central vacío. Ahora la interfaz muestra el error y deshabilita guardar hasta escribir un tema válido.
+- Al borrar un mapa seleccionado con Suprimir/Retroceso, el nodo desaparecía pero el cursor podía quedar fuera del editor. Ahora se crea o reutiliza un párrafo siguiente, se enfoca el editor y se coloca allí el cursor para continuar escribiendo.
+- El HTML generado escapaba los textos; se mantiene esta protección y la prueba comprueba caracteres que podrían convertirse en etiquetas HTML.
+- Lecturas de JSON truncado o corrupto ahora devuelven un valor seguro y el saneador rechaza el atributo con la misma regla de validación que usa el editor.
+
+### Límites e invariantes
+
+- Versión del formato: 1.
+- Tema central: obligatorio, máximo 120 caracteres.
+- Hasta 12 ramas, cada una con un máximo de 6 hijos.
+- Texto de rama e hijo: máximo 120 caracteres.
+- JSON serializado: máximo 150 KB como protección de entrada.
+- Notas viejas sin mapa mantienen su HTML; un mapa inválido pierde el metadato estructurado y no se interpreta como un modelo confiable.
+
+### Cobertura y pendientes
+
+Se agregó `tests/mapasMentales.test.cjs` para valores iniciales, normalización, IDs, límites, formato corrupto, serialización segura y lectura para edición. En esta revisión pasan 16 suites, `npm run check` y el export web.
+
+El contrato de creación/edición y guardado está probado a nivel de datos, pero aún falta automatización de interfaz Electron que inserte un mapa, lo edite con doble clic, lo borre y compruebe el cursor/guardado tras recarga. La vista previa del diálogo es una representación compacta; el documento renderiza el mapa en cajas conectadas por líneas CSS y no ofrece zoom, arrastre libre ni exportación de imagen. Esas capacidades deberían añadirse solo si se confirma que hacen falta, para no aumentar complejidad del editor.
+
+## Diagnóstico funcional: Evaluaciones de Universidad
+
+**Actualizado:** 24 de noviembre de 2026.
+
+### Flujo revisado
+
+La sección combina formulario, lista de pendientes/historial y calendario mensual. El formulario crea y edita título, tipo, fecha, asignatura y temas de preparación. El calendario marca fechas con evaluaciones, filtra el listado por día, permite crear en un día vacío y navegar al día actual. Las evaluaciones se guardan en el arreglo global `datos.evaluaciones`; al borrar un semestre, las evaluaciones vinculadas se conservan y quedan sin asignatura. Al completar una evaluación, deja de aparecer en próximas y pasa al historial.
+
+### Hallazgos y cambios aplicados
+
+- La asignatura se presentaba como una elección obligatoria aunque el requisito funcional era poder vincularla. Ahora se puede seleccionar **General** o una materia; una materia elegida sí se valida contra las materias activas. Esto también permite seguir editando evaluaciones conservadas al borrar su semestre.
+- La etiqueta anterior afirmaba que todas las próximas pertenecían al semestre activo, pero el listado incluye evaluaciones de cualquier semestre y las generales. El subtítulo ahora describe el alcance global.
+- Una fecha pasada podía pasar la validación si se enviaba cualquier `idEditando`. La excepción ahora solo aplica cuando ese ID existe realmente en los datos cargados; una edición real de una evaluación histórica sí puede conservar/corregir su fecha.
+- El tipo se validaba solo si venía informado. Ahora debe corresponder a un tipo permitido.
+- Un doble clic rápido en guardar podía pasar dos validaciones contra el mismo render y crear dos IDs con evaluaciones repetidas. Se añadió un bloqueo sincrónico de envío y estado visual “Guardando…”.
+- El error del formulario no se limpiaba al corregir campos. Cambiar título, fecha, materia, tipo o temas limpia la advertencia anterior.
+- El botón Hoy actualizaba la cuadrícula pero no la fecha del formulario abierto. Ahora ambos se mantienen sincronizados al crear; al editar, el calendario se posiciona en la fecha de esa evaluación.
+- La selección de tipos ahora puede saltar de línea en pantallas estrechas, y los campos de título/temas tienen nombres accesibles.
+
+### Validaciones e invariantes
+
+- Título requerido, recortado y hasta 120 caracteres.
+- Fecha civil válida; al crear debe ser hoy o posterior.
+- Tipo perteneciente a `TIPOS_EVALUACION`.
+- Temas de preparación requeridos, recortados y hasta 2000 caracteres.
+- Asignatura opcional. Si existe `asignaturaId`, debe estar entre las asignaturas disponibles para esa edición; las asignaturas anteriores se preservan marcadas al editar una evaluación histórica.
+- No se permiten duplicados con el mismo nombre normalizado, fecha y asignatura. La validación ignora mayúsculas/acentos, pero permite repetir el nombre en otra fecha o materia.
+
+### Cobertura y pendientes
+
+Se ampliaron `tests/validacionesUniversidad.test.cjs` para probar tipo obligatorio, asignatura opcional, asignatura inválida, duplicados por ámbito y rechazo de `idEditando` inexistente. En esta revisión pasan 16 suites, lint, exportación web y `git diff --check`.
+
+Falta una prueba e2e en Electron para el recorrido completo de crear desde fecha vacía, elegir una materia, cambiar a General, editar, completar, borrar y comprobar persistencia tras recargar. La cobertura actual prueba reglas puras y el build, pero no los eventos reales/foco del formulario y la cuadrícula.
