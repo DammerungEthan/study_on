@@ -10,6 +10,7 @@ import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
 import { cargarDatos, guardarDatos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
+import { MAX_BYTES_RESPALDO } from '../datos/validacionRespaldo';
 import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../datos/estadisticas';
 import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { ESTILOS_BASE } from '../datos/estilos';
@@ -30,7 +31,11 @@ import { PanelUniversidad } from '../componentes/PanelUniversidad';
 import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniversitario';
 import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
-import { validarCalificacion } from '../datos/calificaciones';
+import { useCalificaciones } from '../ganchos/useCalificaciones';
+import { guardarAntesDeCerrar } from '../datos/flujoPersistencia';
+import { actualizarPreguntaEstudio, calificarPregunta, crearPreguntaEstudio, LIMITE_PREGUNTAS_ESTUDIO } from '../datos/repasoEstudio';
+import { PanelEstudioActivo } from '../componentes/PanelEstudioActivo';
+const ICONOS_METRICAS = { anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame };
 export default function Inicio() {
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const fechaInicialApp = useRef(new Date()).current;
@@ -372,33 +377,26 @@ export default function Inicio() {
     persistirTemporizador.catch(error => console.error('No se pudo guardar el temporizador:', error));
   }, [temporizador, cargando, cargaSegura]);
   prepararCierreRef.current = async () => {
-    // Si la carga no pudo validarse, cerrar sin escribir el estado inicial vacío.
-    // La prioridad es conservar la copia recuperable y no sobrescribirla.
-    if (cargando || !cargaSegura) return;
-    clearTimeout(temporizadorGuardadoRef.current);
-    Object.values(temporizadoresNotasRef.current).forEach(clearTimeout);
-    temporizadoresNotasRef.current = {};
-    await colaGuardado.current.catch(() => {});
-
-    for (const [notaId, contenido] of Object.entries(contenidosPendientesRef.current)) {
-      const guardado = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido);
-      if (!guardado) throw new Error(`No se pudo guardar la nota «${notaId}».`);
-      if (contenidosPendientesRef.current[notaId] === contenido) delete contenidosPendientesRef.current[notaId];
-    }
-
-    const resultado = await guardarDatos(CLAVE_ALMACENAMIENTO, datosActualesRef.current, { inmediato: true });
-    if (!resultado?.ok) throw new Error(resultado?.error || 'No se pudo guardar el estado local.');
-
-    const timer = temporizadorActualRef.current;
-    if (timer) {
-      if (!await escribirClave(`${CLAVE_ALMACENAMIENTO}:temporizador`, JSON.stringify(timer))) {
-        throw new Error('No se pudo guardar el temporizador.');
-      }
-      bloquearPersistenciaTemporizadorRef.current = false;
-    } else if (!bloquearPersistenciaTemporizadorRef.current) {
-      await borrarClave(`${CLAVE_ALMACENAMIENTO}:temporizador`);
-    }
-    limpiarEspejo();
+    await guardarAntesDeCerrar({
+      cargando,
+      cargaSegura,
+      limpiarTemporizadores: () => {
+        clearTimeout(temporizadorGuardadoRef.current);
+        Object.values(temporizadoresNotasRef.current).forEach(clearTimeout);
+        temporizadoresNotasRef.current = {};
+      },
+      colaGuardado: colaGuardado.current,
+      contenidosPendientes: contenidosPendientesRef.current,
+      guardarContenido: (notaId, contenido) => guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido),
+      guardarDatos: (estado, opciones) => guardarDatos(CLAVE_ALMACENAMIENTO, estado, opciones),
+      datos: datosActualesRef.current,
+      temporizador: temporizadorActualRef.current,
+      escribirTemporizador: timer => escribirClave(`${CLAVE_ALMACENAMIENTO}:temporizador`, JSON.stringify(timer)),
+      borrarTemporizador: () => borrarClave(`${CLAVE_ALMACENAMIENTO}:temporizador`),
+      temporizadorBloqueado: () => bloquearPersistenciaTemporizadorRef.current,
+      desbloquearTemporizador: () => { bloquearPersistenciaTemporizadorRef.current = false; },
+      limpiarEspejo
+    });
   };
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.onPrepareClose) return undefined;
@@ -555,45 +553,11 @@ export default function Inicio() {
       completada: false
     }]
   } : s));
-  const agregarCalificacion = (semestreId, asignaturaId, evaluacion) => setDatos(prev => {
-    const semestresActualizados = (prev.semestres || []).map(semestre => {
-      if (semestre.id !== semestreId) return semestre;
-      return { ...semestre, asignaturas: (semestre.asignaturas || []).map(asignatura => {
-        if (asignatura.id !== asignaturaId) return asignatura;
-        const evaluaciones = asignatura.evaluaciones || [];
-        const error = validarCalificacion({ evaluacion, evaluaciones });
-        if (error) { setAviso(error); return asignatura; }
-        return { ...asignatura, evaluaciones: [...evaluaciones, evaluacion] };
-      }) };
-    });
-    return { ...prev, semestres: semestresActualizados };
+  const { agregarCalificacion, editarCalificacion, eliminarCalificacion } = useCalificaciones({
+    setDatos,
+    mostrarAviso: setAviso,
+    pedirConfirmacion
   });
-  const editarCalificacion = (semestreId, asignaturaId, evaluacionActualizada) => setDatos(prev => ({
-    ...prev,
-    semestres: (prev.semestres || []).map(semestre => semestre.id !== semestreId ? semestre : {
-      ...semestre,
-      asignaturas: (semestre.asignaturas || []).map(asignatura => {
-        if (asignatura.id !== asignaturaId) return asignatura;
-        const evaluaciones = asignatura.evaluaciones || [];
-        const error = validarCalificacion({ evaluacion: evaluacionActualizada, evaluaciones, idEditando: evaluacionActualizada.id });
-        if (error) { setAviso(error); return asignatura; }
-        return { ...asignatura, evaluaciones: evaluaciones.map(item => item.id === evaluacionActualizada.id ? evaluacionActualizada : item) };
-      })
-    })
-  }));
-  const eliminarCalificacion = (semestreId, asignaturaId, evaluacionId) => pedirConfirmacion(
-    'Eliminar nota', 'Se borrará esta calificación y se recalcularán los promedios de la materia y del semestre.',
-    () => setDatos(prev => ({
-      ...prev,
-      semestres: (prev.semestres || []).map(semestre => semestre.id !== semestreId ? semestre : {
-        ...semestre,
-        asignaturas: (semestre.asignaturas || []).map(asignatura => asignatura.id !== asignaturaId ? asignatura : {
-          ...asignatura,
-          evaluaciones: (asignatura.evaluaciones || []).filter(item => item.id !== evaluacionId)
-        })
-      })
-    }))
-  );
   const alternarAsignaturaCompletada = (semestreId, asignaturaId) => actualizarDato('semestres', (datos.semestres || []).map(semestre => semestre.id === semestreId ? {
     ...semestre,
     asignaturas: (semestre.asignaturas || []).map(asignatura => asignatura.id === asignaturaId ? { ...asignatura, completada: !asignatura.completada } : asignatura)
@@ -647,6 +611,8 @@ export default function Inicio() {
   // Datos derivados y estadísticas del tablero.
   const {
     proyectos,
+    proyectosPorId,
+    tareasPorId,
     tareasDia,
     registros,
     semestres,
@@ -787,7 +753,9 @@ export default function Inicio() {
   const importarRespaldoLocal = async archivo => {
     if (!archivo) return;
     try {
-      await aplicarDatosRespaldo(importarRespaldo(await archivo.text()));
+      if (archivo.size > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el límite de 50 MB.');
+      const contenido = await archivo.text();
+      await aplicarDatosRespaldo(importarRespaldo(contenido));
     } catch (error) {
       setEstadoGuardado(`No se importó el respaldo: ${error.message || error}`);
     }
@@ -1070,11 +1038,12 @@ export default function Inicio() {
   // Cada resumen anual conserva su propio año visible.
   const diasMapa = useMemo(() => crearDiasDelAnio(anioMapa, registros), [registros, anioMapa]);
   const diasTimeline = useMemo(() => crearDiasDelAnio(anioTimeline, registros), [registros, anioTimeline]);
+  const racha = useMemo(() => calcularRacha(registros), [registros]);
   const c = colorProyecto;
   // Paneles visibles de la pantalla principal.
-  const stats = <PanelEstadisticas registros={registros} rangos={rangosEstudio} temporizador={temporizador} racha={calcularRacha(registros)} T={T} C={C} compacto={compacto} preferenciasMetricas={datos.preferenciasMetricas} iconos={{ anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame }} />;
+  const stats = <PanelEstadisticas registros={registros} rangos={rangosEstudio} temporizador={temporizador} racha={racha} T={T} C={C} compacto={compacto} preferenciasMetricas={datos.preferenciasMetricas} iconos={ICONOS_METRICAS} />;
   const seguimientoSemanal = <PanelSeguimientoSemanal registros={registros} tareas={datos.tareas || []} eventos={datos.eventosSemana || []} rango={rangosEstudio.semana} temporizador={temporizador} metaMinutos={datos.metaSemanalMinutos} T={T} C={C} />;
-  const fechasPorCorregir = [...(datos.proyectos || []).flatMap(proyecto => proyecto.bloques || []), ...(datos.tareas || []), ...(datos.eventosSemana || []), ...(datos.registros || [])].filter(elemento => elemento.fechaOriginalInvalida).length;
+  const fechasPorCorregir = useMemo(() => [...(datos.proyectos || []).flatMap(proyecto => proyecto.bloques || []), ...(datos.tareas || []), ...(datos.eventosSemana || []), ...(datos.registros || [])].filter(elemento => elemento.fechaOriginalInvalida).length, [datos.proyectos, datos.tareas, datos.eventosSemana, datos.registros]);
   const resumenAhora = <PanelResumenEstudio T={T} C={C} compacto={compacto} temporizador={temporizador} asignaturasOrdenadas={asignaturasOrdenadas} asignaturaEnCursoId={asignaturaEnCursoId} elementos={[{
     titulo: 'Proyecto actual',
     valor: proyectoActual?.nombre || 'Sin proyecto activo',
@@ -1387,20 +1356,21 @@ export default function Inicio() {
     }
     actualizarRegistro(registro.id, { fecha: fechaNueva, fechaOriginalInvalida: undefined });
   };
-  const asignaturasParaRegistros = (datos.semestres || []).flatMap(semestre => (semestre.asignaturas || []).map(asignatura => ({
+  const asignaturasParaRegistros = useMemo(() => (datos.semestres || []).flatMap(semestre => (semestre.asignaturas || []).map(asignatura => ({
     ...asignatura,
     semestreNombre: semestre.nombre
-  })));
-  const asignaturaRegistro = registro => asignaturasParaRegistros.find(asignatura => asignatura.id === registro.asignaturaId)
-    || asignaturasParaRegistros.find(asignatura => asignatura.id === proyectos.find(proyecto => proyecto.id === registro.proyectoId)?.asignaturaId)
-    || asignaturasParaRegistros.find(asignatura => asignatura.id === datos.tareas.find(tarea => tarea.id === registro.tareaId)?.asignaturaId);
+  }))), [datos.semestres]);
+  const asignaturasRegistroPorId = useMemo(() => new Map(asignaturasParaRegistros.map(asignatura => [asignatura.id, asignatura])), [asignaturasParaRegistros]);
+  const asignaturaRegistro = registro => asignaturasRegistroPorId.get(registro.asignaturaId)
+    || asignaturasRegistroPorId.get(proyectosPorId.get(registro.proyectoId)?.asignaturaId)
+    || asignaturasRegistroPorId.get(tareasPorId.get(registro.tareaId)?.asignaturaId);
   const asignarMateriaRegistro = (registro, asignaturaId) => {
     actualizarRegistro(registro.id, asignaturaId
       ? { asignaturaId }
       : { asignaturaId: null, proyectoId: null, bloqueId: null, tareaId: null, subtareaId: null });
     setRegistroAsignaturaAbierta(null);
   };
-  const panelSesiones = <View style={[C.panel, {
+  const panelSesiones = revisionDetallada ? <View style={[C.panel, {
     padding: 14
   }]}><View style={{
       flexDirection: 'row',
@@ -1433,7 +1403,7 @@ export default function Inicio() {
       }}><View style={{ width: 150 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orange, fontSize: 8 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 9, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text style={{
           color: T.text,
           fontSize: 9
-        }} numberOfLines={1}>{proyectos.find(p => p.id === registro.proyectoId)?.nombre || datos.tareas.find(t => t.id === registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accent, fontSize: 8 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 8 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
+        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accent, fontSize: 8 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 8 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
           segundos: Math.max(1, Number(e.nativeEvent.text) || 1) * 60
         })} onBlur={e => {
           const segundos = Math.max(1, Number(e.nativeEvent.text) || 1) * 60;
@@ -1451,9 +1421,9 @@ export default function Inicio() {
         }} /><Text style={{
           color: T.muted,
           fontSize: 8
-        }}>min</Text><Pressable onPress={() => eliminarRegistro(registro.id)} accessibilityLabel="Eliminar sesión registrada" style={{
+      }}>min</Text><Pressable onPress={() => eliminarRegistro(registro.id)} accessibilityLabel="Eliminar sesión registrada" style={{
           padding: 4
-        }}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View>)}</ScrollView></View>;
+        }}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View>)}</ScrollView></View> : null;
 
   const panelTareas = <View style={[C.panel, { flex: 1, minHeight: 0, padding: 14 }]}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
@@ -1733,10 +1703,33 @@ export default function Inicio() {
       alDesconectar: desconectarGithub
     }
   };
+  const guardarPreguntaRepaso = valores => {
+    const actuales = datosActualesRef.current.preguntasEstudio || [];
+    if (actuales.length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(`Has alcanzado el límite de ${LIMITE_PREGUNTAS_ESTUDIO} preguntas.`);
+    const nueva = crearPreguntaEstudio(valores, fechaKey(new Date()));
+    setDatos(prev => ({ ...prev, preguntasEstudio: [...(prev.preguntasEstudio || []), nueva] }));
+  };
+  const calificarPreguntaRepaso = (preguntaId, resultado) => setDatos(prev => ({
+    ...prev,
+    preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId
+      ? calificarPregunta(pregunta, resultado, fechaKey(new Date()))
+      : pregunta)
+  }));
+  const editarPreguntaRepaso = (preguntaId, valores) => {
+    const actual = (datosActualesRef.current.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
+    const actualizada = actualizarPreguntaEstudio(actual, valores);
+    setDatos(prev => ({ ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId ? actualizada : pregunta) }));
+  };
+  const eliminarPreguntaRepaso = preguntaId => setDatos(prev => ({
+    ...prev,
+    preguntasEstudio: (prev.preguntasEstudio || []).filter(pregunta => pregunta.id !== preguntaId)
+  }));
+  const panelEstudioActivo = <PanelEstudioActivo T={T} C={C} preguntas={datos.preguntasEstudio || []} asignaturas={asignaturasTodas} alCrear={guardarPreguntaRepaso} alEditar={editarPreguntaRepaso} alEliminar={eliminarPreguntaRepaso} alCalificar={calificarPreguntaRepaso} />;
   const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
     <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
       {stats}
       {resumenAhora}
+      {panelEstudioActivo}
       {mapaCalor}
       <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
@@ -1758,10 +1751,10 @@ export default function Inicio() {
       <View style={{ width: compacto ? '100%' : 280, gap: 8 }}>{calendarioPanel}{seguimientoSemanal}</View>
     </View>
   </View>;
-  const idsMaterias = new Set(semestres.flatMap(semestre => (semestre.asignaturas || []).map(asignatura => asignatura.id)));
-  const tareasUniversidad = (datos.tareas || []).filter(tarea => idsMaterias.has(tarea.asignaturaId)).sort((a, b) => Number(a.hecha) - Number(b.hecha) || String(a.fecha).localeCompare(String(b.fecha)));
-  const eventosUniversidad = (datos.eventosSemana || []).filter(evento => idsMaterias.has(evento.asignaturaId)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.horaInicio || '').localeCompare(String(b.horaInicio || '')));
-  const proyectosUniversidad = (datos.proyectos || []).filter(proyecto => idsMaterias.has(proyecto.asignaturaId));
+  const idsMaterias = useMemo(() => new Set(semestres.flatMap(semestre => (semestre.asignaturas || []).map(asignatura => asignatura.id))), [semestres]);
+  const tareasUniversidad = useMemo(() => (datos.tareas || []).filter(tarea => idsMaterias.has(tarea.asignaturaId)).sort((a, b) => Number(a.hecha) - Number(b.hecha) || String(a.fecha).localeCompare(String(b.fecha))), [datos.tareas, idsMaterias]);
+  const eventosUniversidad = useMemo(() => (datos.eventosSemana || []).filter(evento => idsMaterias.has(evento.asignaturaId)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.horaInicio || '').localeCompare(String(b.horaInicio || ''))), [datos.eventosSemana, idsMaterias]);
+  const proyectosUniversidad = useMemo(() => (datos.proyectos || []).filter(proyecto => idsMaterias.has(proyecto.asignaturaId)), [datos.proyectos, idsMaterias]);
   const crearTareaUniversidad = () => {
     setEdicion({ texto: '', minutos: 25, asignaturaId: semestreActual?.asignaturas?.[0]?.id || null, fecha });
     setModal('tarea');
@@ -1955,10 +1948,10 @@ export default function Inicio() {
             fontSize: 10,
             fontWeight: '700'
           }}>Continuar vacío…</Text></Pressable></View></View> : null}{contenidoPagina}</ScrollView>;
-  const asignaturaEnVista = asignaturaAbierta ? semestres.flatMap(s => (s.asignaturas || []).map(a => ({
+  const asignaturaEnVista = useMemo(() => asignaturaAbierta ? semestres.flatMap(s => (s.asignaturas || []).map(a => ({
     ...a,
     semestre: s
-  }))).find(a => a.id === asignaturaAbierta.asignaturaId) : null;
+  }))).find(a => a.id === asignaturaAbierta.asignaturaId) : null, [asignaturaAbierta?.asignaturaId, semestres]);
   const notasAsignatura = Array.isArray(asignaturaEnVista?.notas) ? asignaturaEnVista.notas : asignaturaEnVista?.apuntes ? [{
     id: 'nota-anterior',
     titulo: 'Apuntes',
@@ -1968,9 +1961,9 @@ export default function Inicio() {
   const ordenArbol = asignaturaEnVista?.ordenArbol || 'manual';
   const compararCreacion = (a, b) => (Number(a.creadoEn) || 0) - (Number(b.creadoEn) || 0);
   const ordenarArbol = elementos => [...elementos].sort((a, b) => ordenArbol === 'recientes' ? compararCreacion(b, a) : ordenArbol === 'antiguas' ? compararCreacion(a, b) : ordenArbol === 'az' ? String(a.titulo || a.nombre || '').localeCompare(String(b.titulo || b.nombre || ''), 'es') : 0);
-  const carpetasOrdenadas = ordenarArbol(carpetasAsignatura);
-  const notasOrdenadas = ordenarArbol(notasAsignatura);
-  const notasVisibles = notasAsignatura.filter(n => (n.carpetaId || null) === (asignaturaAbierta?.carpetaId || null));
+  const carpetasOrdenadas = useMemo(() => ordenarArbol(carpetasAsignatura), [carpetasAsignatura, ordenArbol]);
+  const notasOrdenadas = useMemo(() => ordenarArbol(notasAsignatura), [notasAsignatura, ordenArbol]);
+  const notasVisibles = useMemo(() => notasAsignatura.filter(n => (n.carpetaId || null) === (asignaturaAbierta?.carpetaId || null)), [notasAsignatura, asignaturaAbierta?.carpetaId]);
   const notaActivaBase = notasVisibles.find(n => n.id === asignaturaAbierta?.notaId) || null;
   const notaActiva = notaActivaBase ? {
     ...notaActivaBase,
@@ -2306,6 +2299,36 @@ export default function Inicio() {
     setAsignaturaAbierta(null);
     setConfiguracionEnPanel(false);
   };
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const alPresionarTecla = evento => {
+      const destino = evento.target;
+      const nombreEtiqueta = destino?.tagName?.toLowerCase();
+      const escribiendo = ['input', 'textarea', 'select'].includes(nombreEtiqueta)
+        || destino?.isContentEditable
+        || destino?.closest?.('[contenteditable="true"]');
+      if (escribiendo) return;
+      if (evento.key === 'Escape') {
+        if (modal) { evento.preventDefault(); setModal(''); }
+        else if (confirmacion) { evento.preventDefault(); setConfirmacion(null); }
+        else if (panelLateralAbierto) { evento.preventDefault(); cerrarPanelLateral(); }
+        return;
+      }
+      if (!(evento.ctrlKey || evento.metaKey) || evento.altKey) return;
+      const paginas = { '1': 'inicio', '2': 'calendario', '3': 'universidad', '4': 'proyectos' };
+      if (paginas[evento.key]) {
+        evento.preventDefault();
+        seleccionarPagina(paginas[evento.key]);
+      } else if (evento.key === ',') {
+        evento.preventDefault();
+        setPaginaActiva('inicio');
+        setConfiguracionEnPanel(true);
+        setPanelLateralAbierto(true);
+      }
+    };
+    window.addEventListener('keydown', alPresionarTecla);
+    return () => window.removeEventListener('keydown', alPresionarTecla);
+  }, [modal, confirmacion, panelLateralAbierto]);
   const etiquetaPagina = paginaActiva === 'universidad' ? 'Universidad' : paginaActiva === 'proyectos' ? 'Proyectos' : paginaActiva === 'calendario' ? 'Calendario' : 'Inicio';
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
     <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, backgroundColor: T.bg, borderBottomWidth: 1, borderColor: T.line }}>

@@ -4,6 +4,8 @@ const MAX_SEMESTRES = 200;
 const MAX_MATERIAS_POR_SEMESTRE = 1000;
 const MAX_NOTAS_POR_CARPETA = 20000;
 const MAX_BYTES_NOTA = 12 * 1024 * 1024;
+const MAX_PREGUNTAS_ESTUDIO = 5000;
+export const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 
 const esObjeto = valor => Boolean(valor && typeof valor === 'object' && !Array.isArray(valor));
 const listaOpcional = (objeto, clave, maximo = MAX_ELEMENTOS_LISTA) => {
@@ -41,11 +43,23 @@ export const validarDatosRespaldo = datos => {
   const evaluaciones = listaOpcional(datos, 'evaluaciones');
   const registros = listaOpcional(datos, 'registros');
   const eventos = listaOpcional(datos, 'eventosSemana');
+  const preguntasEstudio = listaOpcional(datos, 'preguntasEstudio', MAX_PREGUNTAS_ESTUDIO);
   validarObjetos(proyectos, 'Proyecto');
   validarObjetos(tareas, 'Tarea');
   validarObjetos(evaluaciones, 'Evaluación');
   validarObjetos(registros, 'Sesión');
   validarObjetos(eventos, 'Evento');
+  validarObjetos(preguntasEstudio, 'Pregunta de estudio');
+  for (const [indice, item] of preguntasEstudio.entries()) {
+    if (typeof item.pregunta !== 'string' || item.pregunta.trim().length === 0 || item.pregunta.length > 10000) {
+      throw new Error(`La pregunta de estudio ${indice + 1} tiene un enunciado vacío o demasiado largo.`);
+    }
+    if (typeof item.respuesta !== 'string' || item.respuesta.trim().length === 0 || item.respuesta.length > 20000) {
+      throw new Error(`La pregunta de estudio ${indice + 1} tiene una respuesta vacía o demasiado larga.`);
+    }
+    if (item.asignaturaId !== undefined && item.asignaturaId !== null && typeof item.asignaturaId !== 'string') throw new Error(`La asignatura de la pregunta ${indice + 1} no es válida.`);
+    if (item.proximaRevision !== undefined && (typeof item.proximaRevision !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.proximaRevision))) throw new Error(`La fecha de repaso de la pregunta ${indice + 1} no es válida.`);
+  }
   validarObjetos(semestres, 'Semestre');
 
   for (const [indice, proyecto] of proyectos.entries()) {
@@ -80,5 +94,5 @@ export const validarDatosRespaldo = datos => {
 
 export const validarTamanoRespaldo = bruto => {
   if (typeof bruto !== 'string') throw new Error('El respaldo debe ser texto JSON.');
-  if (new Blob([bruto]).size > 50 * 1024 * 1024) throw new Error('El respaldo supera el límite de 50 MB.');
+  if (new Blob([bruto]).size > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el límite de 50 MB y no se podrá importar en Study On. Reduce su tamaño antes de exportar.');
 };

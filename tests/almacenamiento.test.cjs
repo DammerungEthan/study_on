@@ -45,6 +45,23 @@ test('guarda, carga y respalda el cuerpo de una nota con fórmula e imagen refer
   assert.equal((await storage.importarRespaldo(storage.exportarRespaldo(respaldo))).semestres[0].asignaturas[0].notas[0].contenido, cuerpo);
 });
 
+test('el respaldo portable conserva calificaciones por asignatura y es importable', () => {
+  const datos = {
+    semestres: [{ id: 's1', asignaturas: [{ id: 'a1', nombre: 'Cálculo', evaluaciones: [
+      { id: 'c1', nombre: 'Parcial', nota: 4.2, porcentaje: 30 }
+    ] }] }],
+    evaluaciones: [{ id: 'programada', titulo: 'Quiz', fecha: '2026-12-10' }]
+  };
+  const importado = storage.importarRespaldo(storage.exportarRespaldo(datos));
+  assert.deepEqual(importado.semestres[0].asignaturas[0].evaluaciones, datos.semestres[0].asignaturas[0].evaluaciones);
+  assert.equal(importado.evaluaciones[0].id, 'programada');
+});
+
+test('rechaza exportar un JSON que después no podría importarse por tamaño', () => {
+  const grande = { tareas: [{ texto: 'x'.repeat(50 * 1024 * 1024) }] };
+  assert.throws(() => storage.exportarRespaldo(grande), /no se podrá importar/);
+});
+
 test('incluye y restaura los cuerpos de notas en la papelera de proyectos', async () => {
   const cuerpo = '<p>Apunte archivado</p>';
   const datos = { proyectos: [{ id: 'p', notas: [], notasEliminadas: [{ id: 'n-trash', titulo: 'Borrador', contenido: cuerpo }] }] };

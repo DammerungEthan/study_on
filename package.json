@@ -19,7 +19,7 @@
     "dev:linux": "bash scripts/desarrollo-linux.sh",
     "desktop:linux": "node node_modules/expo/bin/cli export --platform web && node node_modules/electron/cli.js electron/main.js",
     "pack:linux": "node node_modules/expo/bin/cli export --platform web && node node_modules/electron-builder/cli.js --linux dir",
-    "build:linux": "node node_modules/expo/bin/cli export --platform web && node node_modules/electron-builder/cli.js --linux AppImage"
+    "build:linux": "node scripts/comprobar-linux.cjs && node node_modules/expo/bin/cli export --platform web && node node_modules/electron-builder/cli.js --linux AppImage"
   },
   "dependencies": {
     "@expo/metro-runtime": "~5.0.5",
@@ -46,9 +46,8 @@
     },
     "appId": "com.studyon.app",
     "productName": "Study On",
-    "directories": {
-      "output": "release"
-    },
+    "executableName": "study-on",
+    "directories": { "output": "release", "buildResources": "build" },
     "files": [
       "electron/**/*",
       "dist/**/*",
@@ -56,7 +55,10 @@
       "package.json"
     ],
     "linux": {
+      "icon": "build/icon.png",
       "category": "Education",
+      "synopsis": "Organizador personal de estudio",
+      "description": "Calendario, materias, proyectos, temporizadores y apuntes para organizar el estudio.",
       "syncDesktopName": true,
       "target": [
         "AppImage"

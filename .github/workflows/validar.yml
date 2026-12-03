@@ -5,6 +5,23 @@ on:
   pull_request:
 
 jobs:
+  empaquetar-appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-on-linux-x64-appimage
+          path: release/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
   verificar-web:
     runs-on: ubuntu-latest
     steps:

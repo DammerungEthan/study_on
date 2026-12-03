@@ -17,7 +17,8 @@ function observarCambios({ ventana, carpetaAplicacion, fs, spawn }) {
     }
     compilando = true;
     console.log('Cambios detectados. Actualizando la app…');
-    const proceso = spawn('npx', ['expo', 'export', '--platform', 'web'], {
+    const cliExpo = path.join(carpetaAplicacion, 'node_modules', 'expo', 'bin', 'cli');
+    const proceso = spawn(process.execPath, [cliExpo, 'export', '--platform', 'web'], {
       cwd: carpetaAplicacion,
       env: { ...process.env, CI: '1' },
       stdio: 'inherit'

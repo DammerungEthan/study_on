@@ -16,8 +16,18 @@ function resolverRutaProtocolo(carpetaWeb, rutaSolicitada) {
   return archivo === path.join(raiz, 'index.html') || archivo.startsWith(`${raiz}${path.sep}`) ? archivo : null;
 }
 
+function esOrigenApp(url) {
+  try {
+    const origen = new URL(url);
+    return origen.protocol === 'study-on:' && origen.hostname === 'app'
+      && !origen.username && !origen.password && !origen.port;
+  } catch {
+    return false;
+  }
+}
+
 function hayConflictoGitHub(shaRemoto, ultimoShaConocido, forzar = false) {
   return !forzar && (shaRemoto || null) !== (ultimoShaConocido || null);
 }
 
-module.exports = { crearOpcionesDialogoGuardar, resolverRutaProtocolo, hayConflictoGitHub };
+module.exports = { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp, hayConflictoGitHub };

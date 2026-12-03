@@ -1,9 +1,9 @@
-const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { crearOpcionesDialogoGuardar, resolverRutaProtocolo } = require('./utilidades.cjs');
+const { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp } = require('./utilidades.cjs');
 const { sincronizarRespaldo } = require('./sincronizar-respaldo.cjs');
 const { exportarHtmlPdf } = require('./exportar-pdf.cjs');
 const { observarCambios } = require('./vigilancia.cjs');
@@ -12,32 +12,74 @@ const { solicitarTextoConTiempo } = require('./http-seguro.cjs');
 const carpetaAplicacion = path.resolve(__dirname, '..');
 const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study_on' };
 const RUTA_RESPALDO_GITHUB = 'study-on-data/respaldo.json';
+const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 const ARCHIVO_TOKEN_GITHUB = () => path.join(app.getPath('userData'), 'github-token.enc');
 const ARCHIVO_CONFIG_GITHUB = () => path.join(app.getPath('userData'), 'github-sync.json');
+
+async function crearDirectorioPrivadoLinux(ruta) {
+  await fs.promises.mkdir(ruta, { recursive: true, mode: 0o700 });
+  if (process.platform === 'linux') await fs.promises.chmod(ruta, 0o700);
+}
+
+async function guardarArchivoPrivado(ruta, contenido, opciones = {}) {
+  const opcionesNormalizadas = typeof opciones === 'string' ? { encoding: opciones } : opciones;
+  await fs.promises.writeFile(ruta, contenido, { ...opcionesNormalizadas, mode: 0o600 });
+  if (process.platform === 'linux') await fs.promises.chmod(ruta, 0o600);
+}
+
+async function asegurarAlmacenamientoPrivadoLinux() {
+  if (process.platform !== 'linux') return;
+  const carpetaUsuario = app.getPath('userData');
+  await crearDirectorioPrivadoLinux(carpetaUsuario);
+  for (const archivo of [ARCHIVO_TOKEN_GITHUB(), ARCHIVO_CONFIG_GITHUB()]) {
+    try {
+      const informacion = await fs.promises.lstat(archivo);
+      if (!informacion.isFile()) throw new Error(`El archivo de configuración ${path.basename(archivo)} no es un archivo regular.`);
+      await fs.promises.chmod(archivo, 0o600);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+}
+
 const POLITICA_CSP = [
   "default-src 'self' study-on:",
-  "script-src 'self' 'unsafe-eval'",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.github.com",
+  "connect-src 'self'",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'none'",
-  "frame-src 'none'"
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'"
 ].join('; ');
 
 function comprobarEmisorApp(evento) {
-  if (evento.senderFrame && evento.sender.mainFrame && evento.senderFrame !== evento.sender.mainFrame) {
+  if (!evento.senderFrame || !evento.sender.mainFrame || evento.senderFrame !== evento.sender.mainFrame) {
     throw new Error('La solicitud IPC debe originarse en el documento principal de Study On.');
   }
-  let origen;
-  try { origen = new URL(evento.senderFrame?.url || evento.sender.getURL()); } catch {
-    throw new Error('No se pudo validar el origen de la solicitud IPC.');
-  }
-  if (origen.protocol !== 'study-on:' || origen.hostname !== 'app') {
+  if (!esOrigenApp(evento.senderFrame.url)) {
     throw new Error('Origen no autorizado para esta operación.');
   }
+}
+
+function configurarPermisosSesion() {
+  session.defaultSession.setPermissionRequestHandler((webContents, permiso, responder, detalles = {}) => {
+    const urlSolicitante = detalles.requestingUrl || webContents?.getURL?.();
+    const urlPrincipal = webContents?.mainFrame?.url || webContents?.getURL?.();
+    const esNotificacionApp = permiso === 'notifications'
+      && detalles.isMainFrame !== false
+      && esOrigenApp(urlSolicitante)
+      && esOrigenApp(urlPrincipal);
+    responder(esNotificacionApp);
+  });
+  session.defaultSession.setPermissionCheckHandler((webContents, permiso, origen) => {
+    const urlPrincipal = webContents?.mainFrame?.url || webContents?.getURL?.();
+    return permiso === 'notifications' && esOrigenApp(origen) && esOrigenApp(urlPrincipal);
+  });
 }
 
 app.setName('Study On');
@@ -64,9 +106,14 @@ const tiposMime = {
 function registrarProtocoloLocal() {
   const carpetaWeb = path.join(carpetaAplicacion, 'dist');
   protocol.handle('study-on', async solicitud => {
+    if (solicitud.method !== 'GET') {
+      return new Response('Método no permitido', { status: 405, headers: { Allow: 'GET' } });
+    }
     let rutaSolicitada;
     try {
-      rutaSolicitada = decodeURIComponent(new URL(solicitud.url).pathname);
+      const url = new URL(solicitud.url);
+      if (!esOrigenApp(url.href)) return new Response('Origen no autorizado', { status: 403 });
+      rutaSolicitada = decodeURIComponent(url.pathname);
     } catch {
       return new Response('Solicitud inválida', { status: 400 });
     }
@@ -82,6 +129,8 @@ function registrarProtocoloLocal() {
         'Content-Type': tiposMime[path.extname(archivo).toLowerCase()] || 'application/octet-stream',
         'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'X-Frame-Options': 'DENY',
         'Content-Security-Policy': POLITICA_CSP
       } });
     } catch {
@@ -99,8 +148,8 @@ async function leerConfigGithub() {
 }
 
 async function guardarConfigGithub(config) {
-  await fs.promises.mkdir(app.getPath('userData'), { recursive: true });
-  await fs.promises.writeFile(ARCHIVO_CONFIG_GITHUB(), JSON.stringify(config, null, 2), { mode: 0o600 });
+  await crearDirectorioPrivadoLinux(app.getPath('userData'));
+  await guardarArchivoPrivado(ARCHIVO_CONFIG_GITHUB(), JSON.stringify(config, null, 2), 'utf8');
 }
 
 async function leerTokenGithub() {
@@ -178,8 +227,8 @@ ipcMain.handle('github:conectar', async (evento, tokenEntrada) => {
   if (repo.private !== true) throw new Error('El repositorio configurado no es privado; no se guardó el token.');
   const branch = repo.default_branch || 'main';
   const cifrado = await safeStorage.encryptStringAsync(token);
-  await fs.promises.mkdir(app.getPath('userData'), { recursive: true });
-  await fs.promises.writeFile(ARCHIVO_TOKEN_GITHUB(), cifrado, { mode: 0o600 });
+  await crearDirectorioPrivadoLinux(app.getPath('userData'));
+  await guardarArchivoPrivado(ARCHIVO_TOKEN_GITHUB(), cifrado);
   const config = await leerConfigGithub();
   await guardarConfigGithub({ ...config, branch });
   return { conectado: true, branch, ruta: RUTA_RESPALDO_GITHUB };
@@ -199,10 +248,13 @@ ipcMain.handle('github:sincronizar', async (evento, { contenido, forzar = false 
   const token = await leerTokenGithub();
   if (!token) throw new Error('Conecta primero tu cuenta/token de GitHub.');
   if (typeof contenido !== 'string' || !contenido) throw new Error('No hay datos de Study On para sincronizar.');
-  if (Buffer.byteLength(contenido, 'utf8') > 50 * 1024 * 1024) throw new Error('El respaldo supera el máximo de 50 MB para esta sincronización. Reduce o exporta aparte las imágenes grandes.');
+  if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el máximo de 50 MB para esta sincronización. Reduce o exporta aparte las imágenes grandes.');
   let paquete;
   try { paquete = JSON.parse(contenido); } catch { throw new Error('El respaldo de Study On no es un JSON válido.'); }
-  if (paquete?.formato !== 'study-on-respaldo' || !paquete.datos) throw new Error('El contenido no tiene el formato de respaldo de Study On.');
+  if (paquete?.formato !== 'study-on-respaldo' || paquete.version !== 1
+    || !paquete.datos || typeof paquete.datos !== 'object' || Array.isArray(paquete.datos)) {
+    throw new Error('El contenido no tiene el formato de respaldo de Study On.');
+  }
 
   const config = await leerConfigGithub();
   return sincronizarRespaldo({
@@ -221,15 +273,21 @@ ipcMain.handle('github:descargar', async evento => {
   const branch = config.branch || 'main';
   const archivo = await obtenerArchivoGithub(token, branch);
   if (!archivo) throw new Error('Todavía no hay un respaldo de Study On en GitHub.');
+  if (Number(archivo.size) > MAX_BYTES_RESPALDO) throw new Error('El respaldo de GitHub supera el límite de 50 MB.');
   let contenido;
   if (archivo.content && archivo.encoding === 'base64') {
-    contenido = Buffer.from(archivo.content.replace(/\s/g, ''), 'base64').toString('utf8');
+    const codificado = archivo.content.replace(/\s/g, '');
+    if (codificado.length > Math.ceil(MAX_BYTES_RESPALDO / 3) * 4 + 4096) {
+      throw new Error('El respaldo codificado de GitHub supera el límite de 50 MB.');
+    }
+    contenido = Buffer.from(codificado, 'base64').toString('utf8');
   } else {
     const urlRaw = `https://api.github.com/repos/${REPOSITORIO_GITHUB.owner}/${REPOSITORIO_GITHUB.repo}/contents/${RUTA_RESPALDO_GITHUB}?ref=${encodeURIComponent(branch)}`;
     const { respuesta, texto } = await solicitarTextoConTiempo(fetch, urlRaw, { headers: { Accept: 'application/vnd.github.raw+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Study-On-Desktop' } });
     if (!respuesta.ok) throw new Error(`No se pudo descargar el respaldo (HTTP ${respuesta.status}).`);
     contenido = texto;
   }
+  if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error('El respaldo de GitHub supera el límite de 50 MB.');
   const hashContenido = crypto.createHash('sha256').update(contenido).digest('hex');
   await guardarConfigGithub({ ...config, branch, lastSha: archivo.sha, lastPayloadHash: hashContenido, lastSyncedAt: new Date().toISOString() });
   return { contenido };
@@ -241,8 +299,8 @@ async function abrirVentana() {
   const ventana = new BrowserWindow({
     width: 1440,
     height: 960,
-    minWidth: 900,
-    minHeight: 640,
+    minWidth: 760,
+    minHeight: 560,
     title: 'Study On',
     show: !modoSmoke,
     backgroundColor: '#0B1020',
@@ -251,13 +309,20 @@ async function abrirVentana() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false
     }
   });
 
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
   ventana.webContents.on('will-navigate', (evento, url) => {
-    if (!url.startsWith('study-on://app/')) evento.preventDefault();
+    if (!esOrigenApp(url)) evento.preventDefault();
+  });
+  ventana.webContents.on('will-redirect', (evento, url) => {
+    if (!esOrigenApp(url)) evento.preventDefault();
   });
   ventana.webContents.on('did-fail-load', (_evento, codigo, descripcion, url) => {
     console.error(`No se pudo cargar ${url} (${codigo}): ${descripcion}`);
@@ -304,7 +369,14 @@ async function abrirVentana() {
         const contenido = await ventana.webContents.executeJavaScript('document.body?.innerText || ""');
         if (!contenido.includes(pagina)) { console.error(`Smoke test: no se mostró la pestaña ${pagina}.`); process.exitCode = 1; break; }
       }
-      if (process.exitCode !== 1) console.log('Smoke test correcto: Electron renderizó y permitió navegar por las cuatro pestañas.');
+      for (const [tecla, pagina] of [['1', 'Inicio'], ['2', 'Calendario'], ['3', 'Universidad'], ['4', 'Proyectos']]) {
+        if (process.exitCode === 1) break;
+        await ventana.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(tecla)}, ctrlKey: true, bubbles: true }));`);
+        await new Promise(resolve => setTimeout(resolve, 180));
+        const contenido = await ventana.webContents.executeJavaScript('document.body?.innerText || ""');
+        if (!contenido.includes(pagina)) { console.error(`Smoke test: Ctrl+${tecla} no abrió ${pagina}.`); process.exitCode = 1; break; }
+      }
+      if (process.exitCode !== 1) console.log('Smoke test correcto: Electron renderizó y permitió navegar con botones y atajos por las cuatro pestañas.');
     }
     ventana.close();
     app.quit();
@@ -316,6 +388,8 @@ async function abrirVentana() {
 
 
 app.whenReady().then(async () => {
+  await asegurarAlmacenamientoPrivadoLinux();
+  configurarPermisosSesion();
   registrarProtocoloLocal();
   await abrirVentana();
 }).catch(error => {
@@ -334,7 +408,7 @@ ipcMain.handle('save-file', async (event, { options, content } = {}) => {
     ? await dialog.showSaveDialog(ventana, crearOpcionesDialogoGuardar(options, app.getPath('documents')))
     : await dialog.showSaveDialog(crearOpcionesDialogoGuardar(options, app.getPath('documents')));
   if (resultado.canceled || !resultado.filePath) return { success: false, canceled: true };
-  await fs.promises.writeFile(resultado.filePath, content, 'utf8');
+  await guardarArchivoPrivado(resultado.filePath, content, 'utf8');
   return { success: true, filePath: resultado.filePath };
 });
 
@@ -396,11 +470,13 @@ ipcMain.handle('export-pdf', async (event, { html, options } = {}) => {
   if (resultado.canceled || !resultado.filePath) return { success: false, canceled: true };
   // Se renderiza el HTML de la nota en una ventana oculta y se imprime a PDF,
   // en lugar de imprimir la interfaz completa de la aplicación.
-  const archivoTemporal = path.join(app.getPath('temp'), `study-on-export-${crypto.randomUUID()}.html`);
+  const carpetaTemporalPrivada = path.join(app.getPath('userData'), 'temp');
+  await crearDirectorioPrivadoLinux(carpetaTemporalPrivada);
+  const archivoTemporal = path.join(carpetaTemporalPrivada, `study-on-export-${crypto.randomUUID()}.html`);
   return exportarHtmlPdf({
     html, archivoTemporal, archivoDestino: resultado.filePath,
     crearVentana: () => new BrowserWindow({ show: false, backgroundColor: '#ffffff', webPreferences: { javascript: false, sandbox: true } }),
-    escribir: (...args) => fs.promises.writeFile(...args),
+    escribir: guardarArchivoPrivado,
     eliminar: ruta => fs.promises.unlink(ruta)
   });
 });

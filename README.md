@@ -21,6 +21,10 @@ npm run dev:linux
 
 Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Expo recompilará la app y la ventana se recargará automáticamente. La terminal muestra los errores de compilación.
 
+La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+1` a `Ctrl+4` para abrir Inicio, Calendario, Universidad y Proyectos; `Ctrl+,` abre Configuración y `Esc` cierra primero el diálogo o panel lateral activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
+
+El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Los respaldos JSON y los PDF exportados pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación.
+
 Para abrir la versión web exportada dentro de Electron, ejecuta `npm run desktop:linux`.
 
 Para crear un ejecutable portátil `AppImage`:
@@ -29,7 +33,9 @@ Para crear un ejecutable portátil `AppImage`:
 npm run build:linux
 ```
 
-El archivo se genera en `release/`. Se puede abrir desde el administrador de archivos o ejecutar con `./study-on-1.0.0-x86_64.AppImage`.
+El archivo se genera en `release/` con el nombre `study-on-<versión>-x64.AppImage` para equipos x86 de 64 bits. Se puede abrir desde el administrador de archivos o ejecutar, por ejemplo, con `./study-on-1.0.0-x64.AppImage`. Electron Builder puede necesitar descargar componentes durante el primer empaquetado, así que la build requiere conexión a internet.
+
+El paquete incluye el icono de Study On y metadatos de categoría educativa. La compatibilidad del AppImage depende de la distribución y del soporte de FUSE del sistema; si no abre desde el administrador de archivos, prueba `chmod +x study-on-<versión>-x64.AppImage` y ejecútalo desde una terminal para ver el error concreto.
 
 ## Funciones
 
@@ -47,6 +53,7 @@ El archivo se genera en `release/`. Se puede abrir desde el administrador de arc
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
 - Métricas superiores configurables, comparación semanal entre lo planificado y lo estudiado, y meta semanal opcional.
 - Doce paletas de color, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
+- Exportación/importación de un JSON portátil con notas e imágenes; el límite es 50 MB y se estima antes de convertir medios a Data URL. El archivo no está cifrado.
 - Respaldo automático opcional de proyectos, calendario, tareas, sesiones y apuntes en `study-on-data/respaldo.json` del repositorio privado conectado.
 - Migración de los datos locales de la versión anterior.
 

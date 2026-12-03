@@ -1,6 +1,7 @@
 import { fechaKey, fechaValida, pad, id, PALETAS, inicial } from './constantes';
 import { acumularSegundosPorFecha } from './estadisticas';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
+import { normalizarPreguntasEstudio } from './repasoEstudio';
 
 const crearDiasDelAnio = (anio, registros) => {
   const porFecha = acumularSegundosPorFecha(registros);
@@ -143,6 +144,7 @@ const normalizarDatos = guardado => {
     })),
     tareas: (Array.isArray(fuente.tareas) ? fuente.tareas : []).map(normalizarFechaElemento),
     evaluaciones: (Array.isArray(fuente.evaluaciones) ? fuente.evaluaciones : []).map(normalizarEvaluacion),
+    preguntasEstudio: normalizarPreguntasEstudio(fuente.preguntasEstudio),
     registros: (Array.isArray(fuente.registros) ? fuente.registros : []).map(normalizarFechaElemento),
     eventosSemana: (Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : []).map(normalizarFechaElemento),
     semestres,

@@ -1,172 +1,306 @@
-# Study On — diagnóstico técnico integral
+# Study On — diagnóstico general y visión de producto
 
-**Actualizado:** 3 de diciembre de 2026.
+**Actualizado:** 3 de diciembre de 2026 (incluye el primer ciclo de estudio activo).
 
-**Alcance:** revisión estática del árbol de trabajo, arquitectura, documentación, scripts/CI y resultados de `npm run check` y `npm test`. Describe el workspace actual; contiene modificaciones locales sin confirmar y no se afirma que coincida con el último commit remoto. No se verificó visualmente Electron ni una build AppImage completa.
+**Objetivo del producto:** ser el escritorio de estudio que ayuda a aprender con profundidad, recordar a largo plazo, cumplir compromisos académicos y sostener un ritmo saludable. La plataforma principal es Linux; los datos deben seguir siendo locales y portables.
+
+Este diagnóstico separa capacidades ya presentes, evidencia de aprendizaje, oportunidades de producto y estado técnico comprobado. Las recomendaciones pedagógicas son hipótesis para diseñar y validar, no una promesa de mejores notas.
 
 ## Resumen ejecutivo
 
-Study On es un gestor de estudio local construido con React 19, React Native 0.79, Expo SDK 53 y React Native Web. Electron ofrece la versión de escritorio Linux completa. El alcance funcional es amplio: calendario/timeline, Universidad, proyectos y tareas, sesiones/temporizadores, estadísticas, apuntes enriquecidos, persistencia local y sincronización opcional con GitHub.
+Study On ya combina calendario, tareas, semestres, asignaturas, calificaciones, proyectos, apuntes enriquecidos, temporizadores, registro de sesiones, estadísticas y respaldo. Es una buena base para organizar el trabajo académico. Su brecha principal es que registra **qué se planificó y cuánto tiempo se estudió**, pero no mide de manera sistemática **qué se puede recordar, explicar o resolver después**.
 
-La base tiene buenas defensas en varias áreas: fechas civiles, normalización, saneamiento de HTML, recuperación entre almacenes, cierre coordinado, validación de importaciones, persistencia por lotes de cuerpos de nota, token protegido por safeStorage y puente IPC restringido. La suite vigente contiene 17 archivos de prueba y pasó completa en esta revisión. `npm run check` también pasó: AST/lint propio y exportación web.
+La siguiente etapa debe conectar esos activos en un ciclo de aprendizaje:
 
-El riesgo principal no es ausencia total de protecciones, sino que módulos y flujos críticos todavía están probados por partes. Faltan pruebas de interfaz y contratos reales en Chromium/Electron para almacenamiento, cierre, exportación/restauración con medios y sincronización remota. El build AppImage no se verificó satisfactoriamente en la revisión anterior: Expo exportó, pero Electron Builder falló al resolver GitHub (`EAI_AGAIN`).
+> definir un resultado → planear una sesión realista → practicar sin mirar los apuntes → comprobar y corregir → programar el siguiente repaso → revisar la retención después de un intervalo.
 
-## Verificación actual
+La prioridad no es sumar más gráficas ni medir horas como sinónimo de progreso. Debemos ayudar a elegir la acción de estudio de mayor valor, observar si funciona y ajustar el plan con el estudiante.
 
-- `npm run check`: **pasó**. El analizador AST revisó 72 archivos JS/JSX y Expo exportó `dist`.
-- `npm test`: **pasó**, 17 suites, 0 fallos.
-- `git diff --check`: pasó antes de esta actualización del informe.
-- La CI definida en `.github/workflows/validar.yml` ejecuta check, tests y smoke de Electron en Xvfb en push/PR. El smoke ejecutado en CI no fue consultado en esta revisión.
-- `npm run build:linux`: resultado conocido más reciente: falló en Electron Builder con `getaddrinfo EAI_AGAIN github.com`. Se generó/actualizó un artefacto durante el intento, pero un build con código de salida fallido no cuenta como validado.
-- No se abrió una ventana Electron ni se validó visualmente el CRUD de calificaciones en esta auditoría.
+## 1. Qué significa «ser el mejor estudiante» para Study On
 
-## Arquitectura observada
+El producto no debe definir al mejor estudiante como quien pasa más horas, mantiene una racha perfecta o llena más tareas. Debe ayudar a que cada persona:
 
-- **Entrada y composición:** `App.js` carga la app; `src/pantallas/Inicio.js` concentra estado, persistencia, acciones, navegación y composición de pantallas.
-- **Componentes:** Universidad y semestres, editor de apuntes, paneles de resumen/configuración, calendarios, bloques arrastrables, diálogos y temporizador.
-- **Dominio/datos:** almacenamiento, normalización, fechas, estadísticas, validación, saneamiento, fórmulas, mapas mentales, calificaciones.
-- **Electron:** proceso principal, preload, sincronización GitHub, cierre seguro, exportación PDF, HTTP con timeout y utilidades.
-- **Tamaño aproximado observado:** `Inicio.js` 2.357 líneas; `EditorNotas.js` 1.130; `almacenamiento.js` 612; `electron/main.js` 406. Son los puntos de mayor concentración de lógica.
-- **Comandos:** scripts de CLI invocan Expo, Electron y Electron Builder por Node para esquivar los shims Windows rotos detectados en Linux; `start`, `android` y `web` aún usan wrappers Expo convencionales, razonables en una instalación nativa correcta.
+- comprenda los temas y los use en problemas o evaluaciones;
+- recuerde lo importante días y semanas después;
+- distribuya el trabajo antes de que una fecha límite lo convierta en una urgencia;
+- detecte dudas temprano y sepa cuál es el siguiente paso;
+- estudie con una carga realista, descanse y pueda retomar sin castigo;
+- tenga control de sus datos y entienda por qué la app le recomienda una acción.
 
-## Diagnóstico por área
+El resultado de aprendizaje depende del curso, el conocimiento previo, el tipo de materia, el formato de evaluación y la calidad de la práctica. Study On debe permitir registrar y corregir sus estimaciones; no debe presentar una predicción de dominio como una medición objetiva.
 
-### 1. Estado y composición de la UI
+## 2. Estado funcional actual
 
-`Inicio.js` mezcla selección de vistas, lectura/escritura, modelo de dominio, temporizador, operaciones universitarias, tareas, proyectos, calendario y numerosos callbacks. Sus 2.357 líneas elevan el riesgo de regresiones y dificultan encontrar la fuente de una regla. Hay varios manejadores inline extensos dentro del JSX.
+### Fortalezas existentes
 
-**Mejora:** extraer por dominio con interfaces estables: `useDatosEstudio`/persistencia; acciones y selectores de Universidad; acciones de calendario/tareas; coordinación de cierre; composición de página. No dividir solo por tamaño. Primero cubrir cada operación con tests puros, luego trasladar código sin cambiar comportamiento.
+- **Organización académica:** semestres, asignaturas, evaluaciones, fechas, tareas, proyectos y calendario.
+- **Trabajo profundo:** apuntes con fórmulas, tablas, imágenes y mapas mentales; proyectos con bloques, notas y sesiones.
+- **Seguimiento del esfuerzo:** cronómetro, temporizador, sesiones registradas, estadísticas, racha, mapa de calor y comparación entre plan y tiempo estudiado.
+- **Universidad:** notas por evaluación y porcentaje, promedios de asignatura/semestre y resúmenes de atención por materia.
+- **Control local:** guardado en IndexedDB con alternativas de recuperación, cierre coordinado, exportación/importación JSON y datos utilizables sin conexión.
+- **Escritorio Linux:** Electron con protocolo local, preload limitado, aislamiento, modo seguro y AppImage como formato de distribución.
 
-### 2. Persistencia y recuperación
+### Brecha de aprendizaje
 
-IndexedDB es el almacén principal; AsyncStorage actúa de fallback y hay espejo local para recuperación. El cuerpo de la nota y medios Blob se persisten por claves separadas. Esta arquitectura admite recuperar datos ante fallos, pero no puede confirmar todo un estado de forma atómica: estado general, temporizador, cuerpos y medios son escrituras separadas. IndexedDB y AsyncStorage tampoco comparten transacciones.
+La app permite leer y escribir apuntes, reservar tiempo y registrar sesiones, pero todavía no ofrece un flujo integrado para:
 
-**Riesgos:** cierres durante escrituras; una cuota parcial; estado visible como guardado mientras un medio o una nota sigue pendiente; diferencias de comportamiento entre IndexedDB real y mocks.
+- formular resultados de aprendizaje observables por tema;
+- recuperar una respuesta o resolver un ejercicio antes de releer;
+- guardar intentos, errores, pistas y confianza;
+- volver a practicar en el momento oportuno;
+- distinguir exposición al material de retención y transferencia;
+- detectar que una tarea está completada pero el tema aún no se domina.
 
-**Mejoras:** prueba de integración con IndexedDB real en Chromium; máquina de estados visible para guardado de notas/medios; protocolo de escritura recuperable o manifiesto; tests de cierre forzado, cuota, fallo parcial, migración y reapertura. Evitar recolectar medios hasta confirmar el cuerpo nuevo.
+Los promedios y el cronómetro son señales útiles, pero no sustituyen una prueba de recuerdo o desempeño posterior.
 
-### 3. Exportación e importación de respaldos
+### Estado implementado del estudio activo (3 de diciembre de 2026)
 
-Existe un archivo portable JSON que incluye estado y cuerpos de notas, con imágenes codificadas como Data URL. Al importar se valida estructura y límites, se sanea HTML, se separan imágenes y se guardan cuerpos en lote antes de instalar el estado. La restauración mejora la seguridad frente a paquetes mal formados.
+La pantalla Inicio ya incluye un MVP local de práctica de recuperación:
 
-**Riesgos y redundancias:**
-- Data URL/Base64 expande binarios y el proceso materializa HTML, medios y JSON en memoria.
-- El límite total de importación es 50 MB, frente a 12 MB por nota. No se documentó un límite equivalente agregado previo a exportar.
-- El estado, cuerpos e imágenes no forman una transacción global.
-- Pruebas unitarias no cubren la restauración de un archivo real con imágenes en un perfil limpio.
+- Crear preguntas y respuestas manuales, vinculables a asignatura y nota, con tema opcional.
+- Ocultar la respuesta hasta que el estudiante decida revelarla; luego registrar «No la recordé», «Difícil», «Bien» o «Fácil».
+- Programar la próxima fecha con intervalos deterministas y transparentes, limitados a 365 días. La cola muestra preguntas vencidas y prioriza fecha más antigua.
+- Editar y buscar preguntas, eliminar con confirmación de dos pulsaciones, y mantener el historial al corregir el texto.
+- Mostrar cantidad de preguntas, intentos y porcentaje de autoevaluaciones marcadas como recordadas. Ese porcentaje describe respuestas históricas; no estima dominio, retención diferida ni calificaciones.
+- Guardar el banco en el estado local y admitirlo en la normalización y validación de respaldos JSON, con límites de cantidad y longitud.
 
-**Mejoras:** preestimar tamaño antes de exportar; informar tamaño y fecha de la copia; ciclo e2e con medios/fórmulas/tablas/notas en papelera/calificaciones; restaurar primero en espacio temporal y conmutar al final o definir rollback verificable. Mantener un solo JSON visible al usuario si ese requisito sigue vigente.
+La versión todavía no registra confianza, pistas, tipo de ejercicio, fecha de evaluación, capacidad diaria ni práctica de transferencia. Tampoco tiene límite configurable de carga, posponer, notificaciones ni medición de recuerdo retrasado. No hay generación automática de preguntas. El planificador actual no debe presentarse como un algoritmo validado ni como recomendación adaptada a una asignatura.
 
-### 4. Universidad: dos conceptos llamados evaluación
+**Validación de esta iteración:** `npm test` pasa con 20 archivos de pruebas; `npm run check` revisa 80 archivos JS/JSX y exporta la web con un bundle de 2,98 MB. El smoke de ventana Electron no se ejecutó porque el entorno carece de `xvfb-run`; estas comprobaciones no certifican una AppImage ni una prueba visual del flujo.
 
-Hay dos modelos distintos:
-- `datos.evaluaciones`: tareas/exámenes programados por fecha, con tipo, preparación, estado e historial.
-- `asignatura.evaluaciones`: notas obtenidas con porcentaje ponderado, nombre y calificación.
+## 3. Base pedagógica para las recomendaciones
 
-El solapamiento del nombre en código/UX puede confundir a futuro. En UI se usa “Notas y porcentajes” para el CRUD de calificaciones, lo que ayuda; convendría renombrar internamente el campo a `calificaciones` en una migración compatible de datos y respaldos.
+El diagnóstico prioriza práctica de recuperación y práctica distribuida. La revisión de Dunlosky y colegas calificó las pruebas de práctica y la práctica distribuida como técnicas de alta utilidad general, mientras que releer y subrayar no muestran beneficios consistentes en tantos contextos. Esto respalda ofrecer preguntas de recuerdo y repasos separados en el tiempo, sin quitar al estudiante sus apuntes ni impedir otros métodos cuando la tarea los requiera ([Dunlosky et al., 2013](https://www.psychologicalscience.org/journals/pspi/1529100612453266/)).
 
-El chip de promedio está junto al libro en la fila de materia, abre listado CRUD y permite alta/edición/borrado; el acceso redundante + de apuntes se retiró. Las pruebas de dominio comprueban rangos, porcentajes, duplicados y fórmulas, pero no la posición/flujo real ni persistencia e2e.
+Un estudio con estudiantes universitarios y textos científicos encontró que practicar la recuperación podía mejorar el aprendizaje conceptual y la comprensión inferencial frente a elaborar mapas conceptuales durante el estudio. Es un resultado relevante para el producto, pero no demuestra que una misma actividad sea óptima para toda materia ([Karpicke y Blunt, 2011](https://pubmed.ncbi.nlm.nih.gov/21252317/)).
 
-**Supuestos académicos:** escala 0–5, cálculo ponderado sobre 100% y media simple de los aportes de materias incluyendo materias sin nota como cero. No hay regla institucional documentada en el proyecto. Confirmar escala y regla semestral; considerar ponderación por créditos o promedio solo entre materias con registro.
+Una meta-análisis de 2026 en aulas escolares encontró efectos promedio favorables para práctica de recuperación, distribuida e intercalada, y también moderadores por materia, formato de evaluación y retroalimentación. El resultado apoya una experiencia adaptable y contextual, no una receta universal; además, su población principal fue educación escolar y su extrapolación a universidad debe comprobarse ([Ruitenburg et al., 2026](https://link.springer.com/article/10.1007/s10648-026-10225-5)).
 
-**Mejoras:** CRUD de calificaciones en UI e2e, persistencia y respaldo; sanitización/validación al importar registros heredados; tipo explícito `calificaciones`; precisar etiquetas de “evaluaciones programadas” e “historial de calificaciones”.
+**Implicación de producto:** hacer fácil practicar sin consultar la respuesta, programar el siguiente intento y aprender de los errores; dejar que el alumno indique el tipo de contenido y ajustar la práctica a la materia y a su evaluación.
 
-### 5. Sincronización GitHub — Beta
+## 4. Recomendaciones de producto
 
-Conserva operación automática/manual, detección de conflictos, timeout y restauración con confirmación. El token se almacena mediante Electron safeStorage cuando el sistema proporciona backend seguro. La UI avisa **Beta · no probada de extremo a extremo**.
+### P0 — Cerrar el ciclo de una sesión de aprendizaje
 
-**Riesgos:** respuestas reales de GitHub, token revocado, conflicto entre equipos, restauración con medios y límites de tamaño no están demostrados en integración. El respaldo JSON no se cifra y el historial Git mantiene versiones.
+Al iniciar una sesión, permitir elegir una asignatura y declarar un resultado concreto, por ejemplo: «resolver integrales por partes» o «explicar las causas de la Revolución Francesa sin apuntes». La sesión debe ofrecer una secuencia breve y modificable:
 
-**Mejoras:** pruebas con servidor/fixtures HTTP para timeout, desconexión, 401/403/404/409/422/5xx y cuerpo malformado; prueba de dos dispositivos; confirmar hash/versión antes y después de subida/restauración; indicador de última sincronización y advertencia de datos sin cifrar. No eliminar la opción Beta.
+1. recordar lo aprendido sin mirar;
+2. revisar la respuesta o resolver un problema;
+3. comparar con apuntes o solución y marcar qué faltó;
+4. registrar resultado, confianza y siguiente acción;
+5. programar el repaso si hace falta.
 
-### 6. Editor enriquecido y seguridad
+El temporizador actual puede seguir siendo opcional. El cierre registra tanto el tiempo como el resultado de aprendizaje. Una sesión corta de buen recuerdo puede ser más útil que una sesión larga de relectura.
 
-El editor web tiene responsabilidades de contenidoEditable, pegado, fórmulas, imágenes, tablas, mapas mentales, autoguardado, saneamiento y exportación. El saneador aplica allowlist y mapas mentales tienen esquema/límites centrales.
+### P0 — Preguntas de práctica ligadas a apuntes y temas
 
-**Riesgos:** pruebas de funciones no demuestran que el HTML sobreviva el ciclo real; DOMParser/MathML/KaTeX y contenido pegado tienen diferencias entre navegador; carga de imágenes puede tardar o fallar fuera del límite del Error Boundary.
+Crear un banco sencillo, local y manual primero, conectado con notas y asignaturas:
 
-**Mejoras:** pruebas de navegador con payloads XSS y contenido mixto; probar pegado/importación → sanear → editar → guardar → cerrar → reabrir → exportar. Definir tamaño por imagen y reacción si hay referencia a Blob perdido. Mantener errores recuperables y accesibles.
+- pregunta, respuesta esperada y pista opcional;
+- tipo: explicar, recordar, comparar, resolver pasos o aplicar a un caso;
+- tema y vínculo a la nota de origen;
+- intento, resultado, confianza y fecha del último repaso.
 
-### 7. Electron, build y distribución
+El MVP ya permite crear, editar, buscar y eliminar preguntas manuales asociadas a asignaturas y notas. La siguiente mejora es añadir pistas y tipo de ejercicio, registrar intentos con contexto suficiente y comprobar que una pregunta restaurada mantiene vínculos válidos.
 
-Electron usa preload aislado y puente de capacidades restringidas. El smoke de CI intenta verificar primera vista, IPC y navegación básica. Los comandos de escritorio/build están ajustados para ejecutar los CLI scripts mediante Node.
+#### Propuesta: mini IA de preguntas desde una nota (no implementada)
 
-**Pendiente crítico:** el último empaquetado falló por falta de resolución de red a GitHub al bajar recursos. No se puede atribuir a código de aplicación ni dar la build como correcta hasta repetir con red funcional.
+La IA debe ser una acción específica dentro de una nota —«Proponer preguntas»—, no un chatbot general. El estudiante elige la nota y la cantidad/tipo de preguntas; Study On prepara el texto y recibe una lista de borradores con pregunta, respuesta, tema y, opcionalmente, pista y fragmento de origen. El usuario puede editar, descartar o aceptar cada borrador. Solo las aceptadas se guardan en el banco, vinculadas a la asignatura y nota.
 
-**Mejoras:** build en CI con caché de electron-builder, guardar logs/artifacts y abrir el AppImage generado en un runner Linux. Probar perfil limpio, protocolo local, safeStorage con Secret Service y cierre. Separar smoke de desarrollo del test de artefacto empaquetado.
+**Arquitectura por fases:**
 
-### 8. Temporizador y sesiones
+1. Crear una interfaz intercambiable `generarPreguntasDesdeNota(texto, opciones)` y un esquema JSON estricto para resultados. Limitar tamaño de entrada y cantidad de borradores, validar campos y longitudes, y hacer una sola reintento acotado si la salida no cumple el esquema.
+2. Probar primero un proveedor local opcional en desarrollo/equipo del usuario (por ejemplo, `llama.cpp`). Mantener el modelo descargable a petición y fuera del AppImage inicial para no inflar la descarga; medir memoria, CPU, tiempo y calidad en hardware Linux modesto antes de decidir su distribución. El servidor de `llama.cpp` documenta salidas JSON restringidas por esquema, útiles para este contrato ([documentación oficial](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)).
+3. Si se necesita una ruta más accesible, ofrecer un proveedor API remoto como opción separada y opt-in. Avisar antes de enviar el texto de la nota, identificar el proveedor y cualquier costo, permitir desactivarlo y no incluir una clave de API dentro del ejecutable. Si el usuario aporta su propia clave, guardarla en el proceso principal con el mecanismo seguro de Electron, nunca en la interfaz ni en el repositorio.
+4. Evaluar calidad con ejemplos de materias distintas y revisión humana antes de automatizar o sugerir en lote. Mostrar claramente que son propuestas y que pueden contener errores.
 
-Hay hook de temporizador y módulo de normalización/persistencia independiente; las pruebas puras cubren tiempo transcurrido. Aún falta contrato de reinicio/suspensión con reloj controlado para demostrar que pausa, reanudación, cuenta regresiva y parada no crean duración o sesión duplicada.
+**Integración Linux/Electron y privacidad:** el contenido de las notas se guarda separado de sus metadatos; primero hay que leer el cuerpo seleccionado y convertir el HTML enriquecido en texto, conservando fórmulas cuando sea posible. La primera versión puede limitarse a texto y excluir imágenes; OCR/análisis de imágenes sería una fase independiente. La interfaz debe solicitar una operación IPC estrecha a Electron, con límites de tamaño y proveedor fijo; no debe poder invocar URLs arbitrarias. La CSP actual limita `connect-src` al origen local, por lo que una llamada desde el renderer al modelo local o a la API no debe abrirse sin diseño de seguridad. Tratar el texto de la nota como contenido no confiable (puede incluir instrucciones maliciosas), no conceder herramientas/acciones al modelo y validar igualmente toda respuesta.
 
-**Mejoras:** persistir instantes de inicio/pausa/objetivo y derivar tiempo del reloj; tests de suspensión del equipo, cruce de fecha, stop y cierre coordinado; mostrar errores de persistencia en UI.
+La generación remota nunca debe ser requisito para crear o estudiar preguntas: el banco manual continúa disponible offline. No enviar apuntes a un servicio remoto de forma implícita. La referencia al origen ayuda a revisar el borrador, pero no demuestra que la respuesta generada sea correcta.
 
-### 9. Validaciones, seguridad de entradas y redundancia
+### P0 — Repaso distribuido con control de carga
 
-Las validaciones están distribuidas por dominio (proyectos, Universidad, respaldo, mapas mentales), lo cual es bueno cuando son fuente única. Vigilar lógica repetida entre UI y mutadores: por ejemplo, la interfaz valida y los callbacks principales vuelven a validar correctamente; mantener la regla central en `src/datos`, y usar la UI solo para feedback. La normalización debe preservar datos antiguos sin aceptar estructuras no confiables.
+La primera versión programa la próxima práctica con reglas sencillas y visibles según la autoevaluación, con un máximo de 365 días. Todavía no incorpora fecha de evaluación ni disponibilidad diaria; antes de ampliar el algoritmo, validar el comportamiento con estudiantes y hacer editables las opciones de carga.
 
-**Mejoras:** esquema/versionado persistido; IDs únicos y referencias comprobadas al cargar/importar; normalizadores idempotentes; migraciones probadas desde versiones antiguas. Añadir ESLint gradual; el linter actual solo analiza AST, prohíbe `debugger` y `eval` directo y no detecta hooks inválidos, dependencias omitidas, accesibilidad ni errores de tipos.
+La cola de Inicio muestra las preguntas cuya fecha ya llegó y su fecha programada aparece en la biblioteca. Sigue pendiente explicar el motivo del intervalo, permitir posponer y ajustar una cuota diaria; evitar notificaciones persistentes y deuda infinita de repasos. La app debe preferir una agenda sostenible a un calendario ideal imposible de cumplir.
 
-### 10. Rendimiento
+### P1 — Planificador académico basado en capacidad y riesgo
 
-Bundle web actual: JS aproximadamente 2.96 MB y CSS de KaTeX 24.5 KB. La app exporta todo junto; no hay mediciones de primera carga, memoria de exportación ni listas grandes.
+Conectar evaluaciones, notas, tareas, tiempo disponible y temas que el estudiante considera débiles. Recomendar qué hacer primero con una explicación comprensible: cercanía de la evaluación, importancia, tiempo estimado, prerequisitos y resultado de los últimos intentos.
 
-**Mejoras:** perfilar arranque/render con datos crecientes; dividir módulos pesados (KaTeX/editor) cuando el uso lo permita; memoizar cálculos derivados solo si el perfil lo justifica; virtualizar listas largas; exportar respaldos con límite/estimación de memoria. Evitar optimizaciones especulativas.
+El plan debe distribuir tareas en bloques realistas, incluir margen para imprevistos y reajustarse cuando un bloque no se completa. Debe mostrar alternativas («repasar 15 minutos», «resolver dos ejercicios», «pedir ayuda») y dejar que la persona elija.
 
-### 11. Observabilidad y manejo de errores
+### P1 — Dominio por tema y retroalimentación
 
-Hay logs útiles en Electron, editor, almacenamiento y guardado, pero los errores se distribuyen entre `console.error/warn`. Error Boundary solo cubre errores de render React y no promesas, callbacks o proceso principal por sí solo. No se observó un registro local rotativo con identificador de incidente.
+Agregar una vista por asignatura que separe:
 
-**Mejoras:** servicio central de diagnóstico con categorías y redacción de datos sensibles; capturar `unhandledrejection`, errores de ventana/proceso y errores de IPC; ofrecer diagnóstico exportable sin tokens ni contenidos privados; distinguir recuperación posible de error que bloquea escritura.
+- temas que aún no se han practicado;
+- temas con errores recientes;
+- preguntas que se recuerdan con seguridad en más de una fecha;
+- ejercicios aplicados que ya se pudieron resolver;
+- datos insuficientes para estimar avance.
 
-## Redundancias y optimizaciones de mayor retorno
+Mostrar siempre la evidencia: número de intentos, último resultado y fecha. «Dominado» debe ser una condición configurable y reversible, no una etiqueta basada solo en tiempo, confianza o una respuesta correcta aislada.
 
-1. **Inicio.js concentra demasiados dominios:** extracción gradual de acciones/selectores para limitar cambios colaterales.
-2. **“Evaluaciones” es nombre de dos estructuras:** migrar el campo por asignatura a `calificaciones` manteniendo lectura de versiones antiguas.
-3. **Respaldo serializa binarios a Base64:** mantener portabilidad JSON pero calcular tamaño antes y evitar copias/intermedios redundantes.
-4. **Errores registrados en varios sitios:** centralizar formato/redacción sin tragarse fallas ni duplicar logs.
-5. **Reglas aplicadas en UI y callback:** conservar validador único y usar sus mensajes en todas las superficies.
-6. **Bundle/editor pesado:** perfilar y cargar editor/KaTeX de forma diferida si las métricas de arranque lo justifican.
-7. **Código UI inline extenso:** extraer componentes solo cuando ayude a reutilizar, probar o separar estado; evitar fragmentar en componentes triviales.
+### P1 — Integrar calificaciones sin confundirlas con dominio
 
-## Plan recomendado por prioridad
+Usar porcentajes y evaluaciones actuales para estimar escenarios de nota y avisar de fechas de alto riesgo. Separar claramente:
 
-### P0 — Recuperar build reproducible y artefacto probado
-- Repetir build con acceso de red.
-- Ejecutar apertura AppImage en Linux limpio y preservar evidencia/log.
-- Confirmar smoke CI actual.
+- **calificación:** resultado de una evaluación formal;
+- **práctica:** resultado de un intento de estudio;
+- **dominio estimado:** tendencia de varios intentos distribuidos.
 
-### P1 — Integridad y recuperación
-- Integración Chromium con IndexedDB real.
-- E2E de cierre durante nota/medio.
-- Exportar e importar un respaldo completo en perfil vacío.
-- Añadir límite/preestimación de tamaño de respaldo.
+Así se puede saber tanto cómo va el semestre como qué conceptos requieren práctica, sin sugerir que una nota garantiza retención.
 
-### P1 — Universidad
-- Confirmar escala y regla semestral con usuario.
-- E2E del CRUD de calificaciones, persistencia y respaldo.
-- Migrar nombre interno de `asignatura.evaluaciones` a `calificaciones` de forma compatible.
+### P2 — Hábitos sostenibles y acompañamiento
 
-### P1 — GitHub Beta y editor
-- Matriz de fallos HTTP/concurrencia/restauración.
-- Ciclo de contenido mixto y XSS en navegador.
-- Comunicar estado y fecha de sincronización; no asumir que remoto está cifrado.
+- Planeación semanal con revisión breve: qué funcionó, qué no y qué ajustar.
+- Pausas opcionales, cierre claro de sesión y acceso rápido a la próxima acción.
+- Rachas no punitivas: reconocer la continuidad sin borrar el progreso por descansar.
+- Recordatorios configurables, horarios tranquilos y modo de examen temporal.
+- Accesibilidad: teclado, lector de pantalla, contraste, ampliación y alternativas al arrastre.
 
-### P2 — Temporizador y manejo de fallos
-- Contrato con reloj controlado y reinicios.
-- Registro redactado y recuperable en renderer/proceso principal.
-- Errores de guardado visibles por entidad.
+## 5. Métricas que acercan el producto a aprender mejor
 
-### P2 — Mantenibilidad
-- Extraer dominios de Inicio por contratos de datos.
-- Incorporar ESLint y tipos gradualmente.
-- Añadir migraciones/versionado y validación referencial.
+### Mantener
 
-### P3 — Rendimiento basado en perfiles
-- Presupuestos de carga, memoria, tamaño de backup y latencia.
-- Optimizar editor, listas y cálculos solo con medición reproducible.
+Tiempo de estudio y tareas completadas siguen siendo útiles para organizar capacidad y constancia. No deben liderar el tablero como si fueran dominio.
+
+### Agregar gradualmente
+
+- repasos previstos y realizados;
+- precisión de recuerdo por tema y tendencia a lo largo del tiempo;
+- desempeño en respuesta libre o ejercicio, no solo selección múltiple;
+- confianza declarada comparada con el resultado, para calibrar autoevaluación;
+- tiempo desde el último intento y retención en intentos posteriores;
+- tareas o temas de alto riesgo antes de evaluaciones;
+- balance entre horas planeadas, realizadas y capacidad declarada.
+
+### Evitar
+
+- clasificaciones entre estudiantes o competición de horas;
+- rachas que culpabilicen o conviertan el descanso en fracaso;
+- «porcentaje de dominio» sin suficientes intentos ni explicación;
+- prometer notas futuras con precisión falsa;
+- optimizar el producto por tiempo de pantalla o número de notificaciones.
+
+## 6. Flujo de experiencia recomendado
+
+La pantalla principal debería responder, en orden:
+
+1. ¿Qué evaluación o compromiso importante se aproxima?
+2. ¿Qué tema necesita atención y qué evidencia lo indica?
+3. ¿Cuál es la acción de estudio recomendada y cuánto toma?
+4. ¿Qué debe hacer el alumno durante la sesión?
+5. ¿Qué se aprendió y cuándo conviene comprobarlo de nuevo?
+
+Inicio, calendario, universidad y proyectos pueden conservarse como áreas. La experiencia de aprendizaje debe conectarlas y ofrecer una «siguiente acción» transversal, no obligar a cambiar entre módulos para saber qué hacer.
+
+## 7. Decisiones de alcance y datos
+
+- Mantener prioridad local/offline para preguntas, intentos, planes y apuntes.
+- Incorporar cada nuevo campo al esquema versionado y al JSON portable; probar migración hacia adelante y restauración en instalación limpia.
+- No exigir cuenta ni sincronización para funciones pedagógicas.
+- GitHub sigue siendo un respaldo opcional **Beta**, no una plataforma multiusuario ni una base de datos de aprendizaje en tiempo real.
+- Si se agrega generación con IA: opt-in, alcance por nota, aviso explícito de envío, posibilidad de editar/borrar y modo manual equivalente.
+- Para generación local, ofrecer instalación/descarga y eliminación del modelo por decisión del usuario, mostrar el espacio requerido y no asumir que todo equipo soporta una latencia aceptable. Mantener la inferencia aislada y probar el cierre limpio del proceso local.
+- Para una API remota, explicar que el texto seleccionado sale del equipo; no reutilizar el token de GitHub ni empaquetar secretos del proveedor.
+- Diseñar exportación para incluir preguntas, historial mínimo de repasos y vínculos a notas, respetando el límite actual de 50 MB.
+
+## 8. Estado técnico y operativo
+
+### Plataforma y paquete
+
+- Expo exporta la interfaz web y Electron la carga mediante `study-on://app/`.
+- AppImage es el target configurado; el paquete observado anteriormente rondaba 171 MB.
+- La exportación web más reciente pasó y generó 2.410 módulos, con un bundle JavaScript de 2.97 MB.
+- La última build AppImage conocida falló en Electron Builder por `EAI_AGAIN github.com`; no hay un artefacto reciente verificado en equipo Linux limpio.
+- CI intenta construir AppImage y conservar el artefacto. Falta confirmar una ejecución verde y abrir el artefacto exacto.
+
+### Verificación registrada
+
+- `npm run check` pasó después de los cambios de runtime/seguridad, almacenamiento, respaldo y rendimiento: lint AST de 77 archivos y exportación web de 2.410 módulos (2.97 MB JavaScript).
+- `npm test` pasó con 19 suites en una ejecución anterior; no se repitió tras los cambios recientes de seguridad, almacenamiento, respaldo y rendimiento.
+- El smoke test de Electron no se ejecutó en esta revisión: el entorno local no tiene `xvfb-run`. CI cuenta con el job, pero no se consultó un resultado remoto nuevo.
+
+### Integración y runtime Electron
+
+- Ventana 1440×960, mínimo 760×560; atajos Ctrl+1–4, Ctrl+, y Escape.
+- Preload acotado, IPC restringido al frame principal/origen local, sandbox, `contextIsolation`, `nodeIntegration: false`, webSecurity y bloqueo de navegación/ventanas externas.
+- El protocolo local acepta el host de la app y GET; CSP sin `unsafe-eval` según el bundle inspeccionado.
+- Se permite únicamente permiso de notificaciones desde la app local. Falta verificar smoke en Electron y accesibilidad real.
+
+### Almacenamiento, recuperación y respaldo
+
+- IndexedDB es la persistencia principal; AsyncStorage y espejo ayudan a recuperar. Los cuerpos de notas e imágenes se almacenan aparte.
+- En Linux, `userData` se restringe a `0700`; token/config y archivos exportados a `0600`. Los datos locales no se cifran; safeStorage protege el token de GitHub.
+- El cierre vacía notas, estado y temporizador antes de cerrar; no constituye una transacción global para estado y medios.
+- El respaldo portable incluye notas e imágenes como Data URL, límite total 50 MB. Se estima antes de materializar medios y el import local revisa el tamaño del archivo antes de leerlo.
+- Restore valida forma/tamaño y guarda cuerpos antes de instalar estado; una interrupción puede dejar Blob huérfanos.
+- La sincronización con GitHub detecta SHA remoto, respeta conflictos y revisa límites en el proceso principal; sigue marcada **Beta, no probada de extremo a extremo**. El JSON remoto y el historial de Git no están cifrados.
+
+### Seguridad y dependencias
+
+- Mantener allowlist IPC y no agregar acceso genérico a filesystem, shell o renderer.
+- Falta probar permisos de protocolo, redirecciones, CSP, traversal y permisos del perfil con Electron real.
+- `safeStorage` requiere Secret Service/KWallet/GNOME Keyring disponible; falta validar sesión normal, llave bloqueada y ausencia de DBus.
+- No se ha probado migración/upgrade del perfil existente, disco lleno, permisos denegados ni home cifrado.
+
+### Mantenibilidad y rendimiento
+
+- `Inicio.js` concentra unas 2.355 líneas; `EditorNotas.js` 1.130. Se han separado calificaciones, sincronización, resumen y flujo de cierre, pero Inicio sigue reuniendo estado y composición.
+- Resúmenes memoizados, mapas para búsquedas por ID y cola de sesiones construida al abrir reducen trabajo de render.
+- No existe perfil de arranque, RAM o scroll con datos grandes en equipo Linux modesto. El bundle no se redujo con estos cambios.
+- No separar chunks ni diferir KaTeX sin medir y validar el runtime Expo/CSP.
+
+## 9. Plan de ejecución recomendado
+
+### Fase 0 — Cerrar fiabilidad de escritorio y definir el modelo
+
+1. Obtener build verde de AppImage; probar instalación, inicio, guardado, cierre, actualización y reapertura con perfil nuevo y existente.
+2. Probar el smoke Electron de navegación, permisos, CSP y cierre seguro.
+3. Definir un modelo mínimo: asignatura → tema → resultado de aprendizaje → pregunta/ejercicio → intento → siguiente repaso.
+4. Revisar ese flujo con estudiantes reales y con tipos de materia distintos (por ejemplo, cálculo, historia e idiomas).
+
+### Fase 1 — MVP de aprendizaje
+
+**Completado parcialmente:** banco manual vinculado a asignaturas/notas; respuesta oculta; autoevaluación en cuatro niveles; repaso por fecha; búsqueda, edición y eliminación; serialización y validación del respaldo.
+
+**Pendiente:** registrar confianza, pistas, tipo y corrección del ejercicio; incluir fecha de evaluación/carga diaria, posponer y explicar por qué se programa; recomendar una acción diaria con motivo y duración; validar el flujo con estudiantes y materias distintas. La autoevaluación agregada actual no demuestra dominio.
+
+### Fase 1.5 — Propuestas de preguntas asistidas (propuesta, no implementada)
+
+- Añadir «Proponer preguntas» en una nota y mostrar borradores antes de incorporarlos al banco.
+- Implementar el contrato de salida JSON, límites de contexto y validaciones; conservar vínculo a nota/asignatura y origen para revisión.
+- Comparar primero el flujo local opcional con la alternativa API opt-in; decidir distribución solo tras medir calidad, latencia, memoria, tamaño de modelo y experiencia en Linux.
+- Validar factualidad y utilidad con revisión del estudiante; no llamar «dominio» a la cantidad de preguntas generadas ni automatizar su aceptación.
+
+### Fase 2 — Plan adaptativo y evaluación
+
+- Priorizar temas por evaluación cercana, errores y capacidad semanal.
+- Mezclar preguntas de temas relacionados cuando la tarea lo permita y registrar feedback.
+- Añadir escenario de calificación estimada, separado de dominio.
+- Ajustar repasos según resultados posteriores y tiempo disponible.
+
+### Fase 3 — Validar y ampliar
+
+- Medir utilidad con resultados de recuerdo retrasado, sesiones completadas y carga percibida; comparar con el uso actual sin prometer causalidad.
+- Probar propuestas de preguntas asistidas según la fase 1.5; ampliar generación solo si los borradores se revisan y corrigen útilmente. Mantener modelo local y API remota como decisiones explícitas y separadas.
+- Perfilar bundle, RAM, arranque y listas antes de optimizar estructura de carga.
+
+## 10. Criterios de éxito del producto
+
+- El estudiante puede pasar de «tengo examen» a una acción concreta en pocos pasos.
+- Puede practicar y revisar errores sin salir de la asignatura o nota.
+- Un tema reaparece después de un intervalo según resultado y puede posponerse sin castigo.
+- Las métricas de progreso diferencian explícitamente autoevaluación, tiempo de estudio y evidencia de recuerdo retrasado.
+- El dashboard distingue claramente tiempo, ejecución y evidencia de recuerdo.
+- El producto funciona offline; los datos nuevos migran, se exportan y se restauran.
+- El alumno puede desactivar recomendaciones y notificaciones y conserva control del plan.
+- Éxito se evalúa por retención/desempeño diferido y utilidad percibida, no por más horas dentro de la app.
 
 ## Conclusión
 
-La aplicación tiene una superficie funcional extensa y una cobertura de dominio saludable para un proyecto local; las 17 suites y exportación web pasaron. Las principales mejoras son estructurales y de garantía: probar flujos combinados reales, terminar la validación de distribución Linux, hacer el respaldo resistente a tamaño/fallo parcial, y aclarar/migrar el modelo de calificaciones. Priorizar durabilidad y build reproducible antes de ampliar funciones; después reducir el acoplamiento de `Inicio.js` con refactors guiados por pruebas.
+Study On ya resuelve buena parte de la organización personal y tiene un modelo local que puede sostener un acompañante académico completo. Para acercarse a «la mejor app para ser mejor estudiante», debe pasar de **gestionar tiempo y materiales** a **guiar práctica, comprobar recuerdo y adaptar repasos**, manteniendo autonomía, privacidad y descanso.
+
+El desarrollo debe ir en este orden: fiabilidad del escritorio Linux, ciclo de práctica/feedback/repaso, planificación por carga y evidencia, y solo después automatización avanzada. La app no debe premiar estudiar más por estudiar más; debe ayudar a aprender lo necesario, recordarlo y demostrarlo.

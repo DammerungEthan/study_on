@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CLAVE_ALMACENAMIENTO } from '../datos/constantes';
-import { incluirContenidosNotas } from '../datos/almacenamiento';
+import { exportarRespaldo, incluirContenidosNotas } from '../datos/almacenamiento';
 export function useSincronizacionGithub({
   datos,
   contenidosNotas,
@@ -41,11 +41,7 @@ export function useSincronizacionGithub({
     setMensaje('Subiendo el respaldo privado…');
     try {
       const datosCompletos = await incluirContenidosNotas(datosActualesRef.current, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true);
-      const contenido = JSON.stringify({
-        formato: 'study-on-respaldo',
-        version: 1,
-        datos: datosCompletos
-      }, null, 2);
+      const contenido = exportarRespaldo(datosCompletos);
       const resultado = await api.githubSync(contenido, forzar);
       if (resultado?.conflicto) {
         conflictoRef.current = true;

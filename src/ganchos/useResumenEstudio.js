@@ -12,16 +12,18 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador) {
   const semestreActual = semestres.find(semestre => semestre.id === datos.semestreActivoId) || semestres[semestres.length - 1] || null;
   const asignaturas = semestreActual?.asignaturas || [];
   const hoy = fechaKey(new Date());
-  const hoyDate = parseFecha(hoy);
-  const inicioSemana = lunesDeSemana(hoyDate);
-  const finSemana = new Date(inicioSemana);
-  finSemana.setDate(finSemana.getDate() + 6);
-  const rangos = {
-    anio: [fechaKey(new Date(hoyDate.getFullYear(), 0, 1)), fechaKey(new Date(hoyDate.getFullYear(), 11, 31))],
-    mes: [fechaKey(new Date(hoyDate.getFullYear(), hoyDate.getMonth(), 1)), fechaKey(new Date(hoyDate.getFullYear(), hoyDate.getMonth() + 1, 0))],
-    semana: [fechaKey(inicioSemana), fechaKey(finSemana)],
-    dia: [hoy, hoy]
-  };
+  const rangos = useMemo(() => {
+    const hoyDate = parseFecha(hoy);
+    const inicioSemana = lunesDeSemana(hoyDate);
+    const finSemana = new Date(inicioSemana);
+    finSemana.setDate(finSemana.getDate() + 6);
+    return {
+      anio: [fechaKey(new Date(hoyDate.getFullYear(), 0, 1)), fechaKey(new Date(hoyDate.getFullYear(), 11, 31))],
+      mes: [fechaKey(new Date(hoyDate.getFullYear(), hoyDate.getMonth(), 1)), fechaKey(new Date(hoyDate.getFullYear(), hoyDate.getMonth() + 1, 0))],
+      semana: [fechaKey(inicioSemana), fechaKey(finSemana)],
+      dia: [hoy, hoy]
+    };
+  }, [hoy]);
   const segundosPorFecha = useMemo(() => registros.reduce((acumulado, registro) => {
     acumulado[registro.fecha] = (acumulado[registro.fecha] || 0) + (registro.segundos ?? (registro.minutos || 0) * 60);
     return acumulado;
@@ -32,35 +34,51 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador) {
       if (fechaRegistro >= desde && fechaRegistro <= hasta) segundos += valor;
     }
     return [periodo, segundos];
-  })), [segundosPorFecha, hoy]);
-  const proyectoDelTemporizador = proyectos.find(proyecto => proyecto.id === temporizador?.target?.proyectoId);
+  })), [segundosPorFecha, rangos]);
+  const proyectosPorId = useMemo(() => new Map(proyectos.map(proyecto => [proyecto.id, proyecto])), [proyectos]);
+  const tareasPorId = useMemo(() => new Map((datos.tareas || []).map(tarea => [tarea.id, tarea])), [datos.tareas]);
+  const proyectoDelTemporizador = proyectosPorId.get(temporizador?.target?.proyectoId);
   const asignaturaEnCursoId = temporizador?.target?.asignaturaId
     || proyectoDelTemporizador?.asignaturaId
-    || (datos.tareas || []).find(tarea => tarea.id === temporizador?.target?.tareaId)?.asignaturaId;
-  const bloqueActivo = proyectos.flatMap(proyecto => proyecto.bloques.map(bloque => ({
-    proyecto,
-    bloque
-  }))).find(({
-    bloque
-  }) => {
-    if (!bloque.fecha) return false;
-    const fin = parseFecha(bloque.fecha);
-    fin.setDate(fin.getDate() + Math.max(1, Number(bloque.dias) || 1) - 1);
-    return bloque.fecha <= hoy && fechaKey(fin) >= hoy;
-  });
+    || tareasPorId.get(temporizador?.target?.tareaId)?.asignaturaId;
+  const bloqueActivo = useMemo(() => {
+    for (const proyecto of proyectos) {
+      for (const bloque of proyecto.bloques) {
+        if (!bloque.fecha) continue;
+        const fin = parseFecha(bloque.fecha);
+        fin.setDate(fin.getDate() + Math.max(1, Number(bloque.dias) || 1) - 1);
+        if (bloque.fecha <= hoy && fechaKey(fin) >= hoy) return { proyecto, bloque };
+      }
+    }
+    return null;
+  }, [proyectos, hoy]);
   const proyectoActual = proyectoDelTemporizador || bloqueActivo?.proyecto || null;
-  const proyectosSiguientes = proyectos.flatMap(proyecto => proyecto.bloques.map(bloque => ({
-    proyecto,
-    bloque
-  }))).filter(item => item.bloque.fecha > hoy).sort((a, b) => a.bloque.fecha.localeCompare(b.bloque.fecha));
-  const proyectoSiguiente = proyectosSiguientes[0]?.proyecto || null;
-  const tareasSiguientes = (datos.tareas || []).filter(tarea => !tarea.hecha).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));
-  const tareaSiguiente = tareasSiguientes.find(tarea => (tarea.fecha || '') >= hoy) || tareasSiguientes[0] || null;
+  const proyectoSiguiente = useMemo(() => {
+    let siguiente = null;
+    for (const proyecto of proyectos) {
+      for (const bloque of proyecto.bloques) {
+        if (bloque.fecha > hoy && (!siguiente || bloque.fecha.localeCompare(siguiente.bloque.fecha) < 0)) {
+          siguiente = { proyecto, bloque };
+        }
+      }
+    }
+    return siguiente?.proyecto || null;
+  }, [proyectos, hoy]);
+  const tareaSiguiente = useMemo(() => {
+    let primeraPendiente = null;
+    let primeraFutura = null;
+    for (const tarea of datos.tareas || []) {
+      if (tarea.hecha) continue;
+      const fechaTarea = tarea.fecha || '';
+      if (!primeraPendiente || fechaTarea.localeCompare(primeraPendiente.fecha || '') < 0) primeraPendiente = tarea;
+      if (fechaTarea >= hoy && (!primeraFutura || fechaTarea.localeCompare(primeraFutura.fecha || '') < 0)) primeraFutura = tarea;
+    }
+    return primeraFutura || primeraPendiente;
+  }, [datos.tareas, hoy]);
   const asignaturasOrdenadas = useMemo(() => {
     const tiempoPorAsignatura = Object.fromEntries(asignaturas.map(asignatura => [asignatura.id, 0]));
-    const asignaturaDeRegistro = registro => registro.asignaturaId || proyectos.find(proyecto => proyecto.id === registro.proyectoId)?.asignaturaId || (datos.tareas || []).find(tarea => tarea.id === registro.tareaId)?.asignaturaId;
     for (const registro of registros) {
-      const asignaturaId = asignaturaDeRegistro(registro);
+      const asignaturaId = registro.asignaturaId || proyectosPorId.get(registro.proyectoId)?.asignaturaId || tareasPorId.get(registro.tareaId)?.asignaturaId;
       if (asignaturaId && asignaturaId in tiempoPorAsignatura) {
         tiempoPorAsignatura[asignaturaId] += registro.segundos ?? (registro.minutos || 0) * 60;
       }
@@ -69,9 +87,11 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador) {
       ...asignatura,
       segundos: tiempoPorAsignatura[asignatura.id] || 0
     })).sort((a, b) => b.segundos - a.segundos);
-  }, [asignaturas, datos.tareas, proyectos, registros]);
+  }, [asignaturas, proyectosPorId, registros, tareasPorId]);
   return {
     proyectos,
+    proyectosPorId,
+    tareasPorId,
     tareasDia,
     registros,
     semestres,

@@ -369,33 +369,81 @@ export const incluirImagenesEnHtml = async (html, clave) => {
 
 // Las copias de respaldo sí incluyen los cuerpos de las notas, aunque el estado
 // frecuente de la app los mantenga fuera para evitar serializarlo al teclear.
-export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incluirMedios = false) => ({
+const transformarNotasRespaldo = async (datos, transformar) => ({
   ...datos,
   proyectos: await Promise.all((datos.proyectos || []).map(async proyecto => ({
     ...proyecto,
-    notas: await Promise.all((proyecto.notas || []).map(async nota => {
-      let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
-      if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
-      return { ...nota, contenido };
-    })),
-    notasEliminadas: await Promise.all((proyecto.notasEliminadas || []).map(async nota => {
-      let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
-      if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
-      return { ...nota, contenido };
-    }))
+    notas: await Promise.all((proyecto.notas || []).map(transformar)),
+    notasEliminadas: await Promise.all((proyecto.notasEliminadas || []).map(transformar))
   }))),
   semestres: await Promise.all((datos.semestres || []).map(async semestre => ({
     ...semestre,
     asignaturas: await Promise.all((semestre.asignaturas || []).map(async asignatura => ({
       ...asignatura,
-      notas: await Promise.all((asignatura.notas || []).map(async nota => {
-        let contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
-        if (incluirMedios) contenido = await incluirImagenesEnHtml(contenido, clave);
-        return { ...nota, contenido };
-      }))
+      notas: await Promise.all((asignatura.notas || []).map(transformar)),
+      carpetas: await Promise.all((asignatura.carpetas || []).map(async carpeta => ({
+        ...carpeta,
+        notas: await Promise.all((carpeta.notas || []).map(transformar))
+      })))
     })))
   })))
 });
+
+const estimarTamanoRespaldoPortable = async (datos, clave) => {
+  const estructura = JSON.stringify({
+    formato: 'study-on-respaldo',
+    version: 1,
+    exportadoEn: new Date().toISOString(),
+    datos
+  }, (propiedad, valor) => propiedad === 'contenido' && typeof valor === 'string' ? '' : valor, 2);
+  let estimacion = new Blob([estructura]).size;
+  const tamanoBlobPorId = new Map();
+  const revisar = async valor => {
+    if (Array.isArray(valor)) {
+      for (const elemento of valor) await revisar(elemento);
+      return;
+    }
+    if (!valor || typeof valor !== 'object') return;
+    if (typeof valor.contenido === 'string') {
+      estimacion += Math.max(0, new Blob([JSON.stringify(valor.contenido)]).size - 2);
+      for (const imagenId of referenciasImagen(valor.contenido)) {
+        let medio = tamanoBlobPorId.get(imagenId);
+        if (medio === undefined) {
+          const blob = await leerImagenNota(clave, imagenId);
+          if (!(blob instanceof Blob)) throw new Error(`No se encontró la imagen guardada (${valor.titulo || 'imagen'}).`);
+          medio = { tamano: blob.size, tipo: blob.type || 'application/octet-stream' };
+          tamanoBlobPorId.set(imagenId, medio);
+        }
+        const referencia = `study-on-media:${imagenId}`;
+        const prefijoDataUrl = `data:${medio.tipo};base64,`;
+        // Estima el reemplazo src y agrega margen por serialización del HTML.
+        estimacion += Math.ceil(medio.tamano / 3) * 4 + prefijoDataUrl.length - referencia.length + 64;
+      }
+    }
+    for (const [propiedad, anidado] of Object.entries(valor)) {
+      if (propiedad !== 'contenido') await revisar(anidado);
+    }
+  };
+  await revisar(datos);
+  if (estimacion > MAX_BYTES_RESPALDO) {
+    throw new Error('El respaldo superaría el límite de 50 MB. Reduce o exporta aparte las imágenes grandes antes de generarlo.');
+  }
+  return estimacion;
+};
+
+export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incluirMedios = false) => {
+  const conContenidos = await transformarNotasRespaldo(datos, async nota => {
+    if (!nota || typeof nota !== 'object') return nota;
+    const contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
+    return { ...nota, contenido };
+  });
+  if (!incluirMedios) return conContenidos;
+  await estimarTamanoRespaldoPortable(conContenidos, clave);
+  return transformarNotasRespaldo(conContenidos, async nota => {
+    if (!nota || typeof nota.contenido !== 'string') return nota;
+    return { ...nota, contenido: await incluirImagenesEnHtml(nota.contenido, clave) };
+  });
+};
 
 export const borrarClave = async clave => {
   try {
@@ -511,7 +559,11 @@ export const guardarDatos = async (clave, datos, { inmediato = false } = {}) => 
   }
 };
 
-export const exportarRespaldo = datos => JSON.stringify({ formato: 'study-on-respaldo', version: 1, exportadoEn: new Date().toISOString(), datos }, null, 2);
+export const exportarRespaldo = datos => {
+  const bruto = JSON.stringify({ formato: 'study-on-respaldo', version: 1, exportadoEn: new Date().toISOString(), datos }, null, 2);
+  validarTamanoRespaldo(bruto);
+  return bruto;
+};
 
 export const importarRespaldo = bruto => {
   validarTamanoRespaldo(bruto);
@@ -549,7 +601,11 @@ export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, s
         contenidos[idNota] = cuerpo;
         pendientesRestauracion.push([idNota, cuerpo]);
       }
-      return { ...asignatura, id: idAsignatura, notas };
+      const carpetas = await Promise.all((asignatura.carpetas || []).map(async carpeta => ({
+        ...carpeta,
+        notas: await restaurarNotas(carpeta.notas)
+      })));
+      return { ...asignatura, id: idAsignatura, notas, carpetas };
     }))
   })));
   if (pendientesRestauracion.length) {

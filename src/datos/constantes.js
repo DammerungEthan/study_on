@@ -140,6 +140,7 @@ export const inicial = {
   semestreActivoId: null,
   metaMateriasTotal: 0,
   evaluaciones: [],
+  preguntasEstudio: [],
   eventosSemana: [],
   tema: 'Violeta nocturno',
   tipografia: 'lato',
