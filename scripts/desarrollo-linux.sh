@@ -4,5 +4,5 @@ set -euo pipefail
 carpeta_proyecto="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$carpeta_proyecto"
 
-CI=1 npx expo export --platform web
-STUDY_ON_WATCH=1 npx electron electron/main.js
+CI=1 node node_modules/expo/bin/cli export --platform web
+STUDY_ON_WATCH=1 node node_modules/electron/cli.js electron/main.js

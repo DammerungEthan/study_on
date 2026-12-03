@@ -30,6 +30,7 @@ import { PanelUniversidad } from '../componentes/PanelUniversidad';
 import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniversitario';
 import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
+import { validarCalificacion } from '../datos/calificaciones';
 export default function Inicio() {
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const fechaInicialApp = useRef(new Date()).current;
@@ -554,6 +555,45 @@ export default function Inicio() {
       completada: false
     }]
   } : s));
+  const agregarCalificacion = (semestreId, asignaturaId, evaluacion) => setDatos(prev => {
+    const semestresActualizados = (prev.semestres || []).map(semestre => {
+      if (semestre.id !== semestreId) return semestre;
+      return { ...semestre, asignaturas: (semestre.asignaturas || []).map(asignatura => {
+        if (asignatura.id !== asignaturaId) return asignatura;
+        const evaluaciones = asignatura.evaluaciones || [];
+        const error = validarCalificacion({ evaluacion, evaluaciones });
+        if (error) { setAviso(error); return asignatura; }
+        return { ...asignatura, evaluaciones: [...evaluaciones, evaluacion] };
+      }) };
+    });
+    return { ...prev, semestres: semestresActualizados };
+  });
+  const editarCalificacion = (semestreId, asignaturaId, evaluacionActualizada) => setDatos(prev => ({
+    ...prev,
+    semestres: (prev.semestres || []).map(semestre => semestre.id !== semestreId ? semestre : {
+      ...semestre,
+      asignaturas: (semestre.asignaturas || []).map(asignatura => {
+        if (asignatura.id !== asignaturaId) return asignatura;
+        const evaluaciones = asignatura.evaluaciones || [];
+        const error = validarCalificacion({ evaluacion: evaluacionActualizada, evaluaciones, idEditando: evaluacionActualizada.id });
+        if (error) { setAviso(error); return asignatura; }
+        return { ...asignatura, evaluaciones: evaluaciones.map(item => item.id === evaluacionActualizada.id ? evaluacionActualizada : item) };
+      })
+    })
+  }));
+  const eliminarCalificacion = (semestreId, asignaturaId, evaluacionId) => pedirConfirmacion(
+    'Eliminar nota', 'Se borrará esta calificación y se recalcularán los promedios de la materia y del semestre.',
+    () => setDatos(prev => ({
+      ...prev,
+      semestres: (prev.semestres || []).map(semestre => semestre.id !== semestreId ? semestre : {
+        ...semestre,
+        asignaturas: (semestre.asignaturas || []).map(asignatura => asignatura.id !== asignaturaId ? asignatura : {
+          ...asignatura,
+          evaluaciones: (asignatura.evaluaciones || []).filter(item => item.id !== evaluacionId)
+        })
+      })
+    }))
+  );
   const alternarAsignaturaCompletada = (semestreId, asignaturaId) => actualizarDato('semestres', (datos.semestres || []).map(semestre => semestre.id === semestreId ? {
     ...semestre,
     asignaturas: (semestre.asignaturas || []).map(asignatura => asignatura.id === asignaturaId ? { ...asignatura, completada: !asignatura.completada } : asignatura)
@@ -1329,7 +1369,7 @@ export default function Inicio() {
     setAsignaturaAbierta({ asignaturaId: idAsignatura, notaId: null, carpetaId: null });
     setNotaPendienteAsignatura(idAsignatura);
   };
-  const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
+  const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
     asignaturaId: idAsignatura,
     notaId: null
   })} onCrearNota={crearNotaEnAsignatura} />;

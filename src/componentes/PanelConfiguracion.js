@@ -136,7 +136,10 @@ function PanelGitHub({
 
   return <View style={[C.panel, { padding: 15, gap: 9 }]}>
     <View>
-      <Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Sincronización con GitHub</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+        <Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Sincronización con GitHub</Text>
+        <Text style={{ color: T.orange, fontSize: 8, fontWeight: '800', backgroundColor: T.panel2, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 3 }}>BETA · no probada de extremo a extremo</Text>
+      </View>
       <Text style={{ color: T.muted, fontSize: 9, marginTop: 4 }}>
         Respaldo privado en DammerungEthan/study_on · study-on-data/respaldo.json · rama {estado?.branch || 'main'}
       </Text>

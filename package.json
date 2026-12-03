@@ -10,16 +10,16 @@
     "start": "expo start",
     "lint": "node scripts/revisar-sintaxis.cjs",
     "test": "node --test tests/*.test.cjs",
-    "check": "npm run lint && CI=1 expo export --platform web",
-    "smoke:linux": "CI=1 expo export --platform web && xvfb-run -a env STUDY_ON_SMOKE=1 electron electron/main.js",
+    "check": "npm run lint && CI=1 node node_modules/expo/bin/cli export --platform web",
+    "smoke:linux": "CI=1 node node_modules/expo/bin/cli export --platform web && xvfb-run -a env STUDY_ON_SMOKE=1 node node_modules/electron/cli.js electron/main.js",
     "clean:release": "node scripts/limpiar-release.cjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "dev:linux": "bash scripts/desarrollo-linux.sh",
-    "desktop:linux": "expo export --platform web && electron electron/main.js",
-    "pack:linux": "expo export --platform web && electron-builder --linux dir",
-    "build:linux": "expo export --platform web && electron-builder --linux AppImage"
+    "desktop:linux": "node node_modules/expo/bin/cli export --platform web && node node_modules/electron/cli.js electron/main.js",
+    "pack:linux": "node node_modules/expo/bin/cli export --platform web && node node_modules/electron-builder/cli.js --linux dir",
+    "build:linux": "node node_modules/expo/bin/cli export --platform web && node node_modules/electron-builder/cli.js --linux AppImage"
   },
   "dependencies": {
     "@expo/metro-runtime": "~5.0.5",
