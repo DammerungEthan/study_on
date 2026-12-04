@@ -1,14 +1,14 @@
 // Gestión de semestres y materias de la sección Universidad.
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { BookOpen, BookOpenCheck, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { BotonNavegacion, ContenidoDeslizable } from './ElementosBase';
 import { calcularPromedioMateria, calcularPromedioSemestre, validarCalificacion } from '../datos/calificaciones';
 import { id } from '../datos/constantes';
 
 export function PanelSemestres({
   semestres, activoId, ancho, T, C, onSeleccionar, onCrear, onEliminarSemestre,
-  onAgregarAsignatura, onRenombrarAsignatura, onEliminarAsignatura,
+  onAgregarAsignatura, onRenombrarAsignatura, onEliminarAsignatura, onAbrirEstudioActivo,
   onAlternarAsignatura, onAbrirAsignatura, onAgregarCalificacion, onEditarCalificacion, onEliminarCalificacion
 }) {
   const [nuevaAsignatura, setNuevaAsignatura] = useState('');
@@ -83,6 +83,7 @@ export function PanelSemestres({
             <Pressable onPress={() => onAlternarAsignatura?.(semestre.id, asignatura.id)} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(asignatura.completada) }} accessibilityLabel={`${asignatura.completada ? 'Marcar pendiente' : 'Marcar completada'}: ${asignatura.nombre}`} style={{ width: 18, height: 18, borderRadius: 5, borderWidth: 1, borderColor: asignatura.completada ? T.accent2 : T.line, backgroundColor: asignatura.completada ? T.accent2 : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{asignatura.completada && <Check size={12} color="white" />}</Pressable>
             {editandoId === asignatura.id ? <TextInput autoFocus value={asignatura.nombre} onChangeText={nombre => onRenombrarAsignatura(semestre.id, asignatura.id, nombre)} onBlur={() => setEditandoId(null)} placeholder="Materia" placeholderTextColor={T.muted} style={{ flex: 1, color: T.text, fontSize: 10, paddingVertical: 8 }} /> : <Pressable onPress={() => onAbrirAsignatura(asignatura.id)} style={{ flex: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7 }}><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10, fontWeight: '700', textDecorationLine: asignatura.completada ? 'line-through' : 'none' }}>{asignatura.nombre}</Text><BookOpen size={13} color={T.accent} /></Pressable>}
             {(() => { const resumen = calcularPromedioMateria(asignatura.evaluaciones); return <Pressable onPress={() => { setCalificacionAbierta({ asignaturaId: asignatura.id, nombre: asignatura.nombre }); limpiarEditorCalificacion(); }} accessibilityRole="button" accessibilityLabel={`Ver notas de ${asignatura.nombre}. Promedio ${resumen.promedio.toFixed(2)} sobre 5`} title={`Notas: ${resumen.porcentajeEvaluado}% evaluado`} style={{ minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, paddingVertical: 5, borderRadius: 7, backgroundColor: T.accent + '25' }}><Text style={{ color: T.accent, fontSize: 8, fontWeight: '800' }}>{resumen.promedio.toFixed(2)}/5</Text></Pressable>; })()}
+            <Pressable onPress={() => onAbrirEstudioActivo?.(asignatura.id)} accessibilityRole="button" accessibilityLabel={`Abrir mazo de estudio de ${asignatura.nombre}`} title="Estudiar tarjetas" style={{ minWidth: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: T.accent2 + '25' }}><BookOpenCheck size={14} color={T.accent2} /></Pressable>
             <Pressable onPress={() => setEditandoId(editandoId === asignatura.id ? null : asignatura.id)} accessibilityLabel={`Editar nombre de ${asignatura.nombre}`} hitSlop={6}><Pencil size={12} color={T.muted} /></Pressable>
             <Pressable onPress={() => onEliminarAsignatura(semestre.id, asignatura.id)} accessibilityLabel={`Eliminar ${asignatura.nombre}`} hitSlop={6}><X size={13} color={T.muted} /></Pressable>
           </View>)}

@@ -21,7 +21,7 @@ npm run dev:linux
 
 Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Expo recompilará la app y la ventana se recargará automáticamente. La terminal muestra los errores de compilación.
 
-La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+1` a `Ctrl+4` para abrir Inicio, Calendario, Universidad y Proyectos; `Ctrl+,` abre Configuración y `Esc` cierra primero el diálogo o panel lateral activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
+La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+1` a `Ctrl+4` para abrir Inicio, Calendario, Universidad y Proyectos; `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
 
 El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Los respaldos JSON y los PDF exportados pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación.
 
@@ -59,7 +59,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 
 ## Sincronización con GitHub
 
-En el panel lateral, abre **Configuración y temas** y luego **Sincronización con GitHub**. La app escribe un único respaldo JSON en `DammerungEthan/study_on`, en la rama predeterminada del repositorio. La sincronización automática está activada por defecto y puede pausarse desde esa tarjeta. También se puede subir manualmente o restaurar el respaldo remoto, que reemplaza los datos locales tras confirmación.
+Desde **Configuración y temas** en el panel lateral, o con `Ctrl+,`, abre la ventana independiente de Configuración y selecciona **Sincronización**. La app escribe un único respaldo JSON en `DammerungEthan/study_on`, en la rama predeterminada del repositorio. La sincronización automática está activada por defecto y puede pausarse desde esa tarjeta. También se puede subir manualmente o restaurar el respaldo remoto, que reemplaza los datos locales tras confirmación.
 
 Para conectar la cuenta, crea un token personal **fine-grained** limitado al repositorio `study_on` y concede únicamente el permiso de repositorio **Contents: Read and write**. Pégalo en la tarjeta de configuración. Study On valida que el repositorio sea privado y almacena el token mediante Electron `safeStorage`; en Linux se requiere GNOME Keyring, KWallet o Secret Service disponible. El token no se guarda en los datos de la app ni se sube al repositorio.
 

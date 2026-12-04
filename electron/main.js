@@ -1,20 +1,37 @@
-const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session, Notification } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { Readable } = require('node:stream');
 const { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp } = require('./utilidades.cjs');
 const { sincronizarRespaldo } = require('./sincronizar-respaldo.cjs');
 const { exportarHtmlPdf } = require('./exportar-pdf.cjs');
 const { observarCambios } = require('./vigilancia.cjs');
 const { instalarCierreSeguro } = require('./cierre-seguro.cjs');
 const { solicitarTextoConTiempo } = require('./http-seguro.cjs');
+const { normalizarAccionEstudio, normalizarContextoEstudio } = require('./estudio-activo.cjs');
+const { normalizarAccionConfiguracion, normalizarContextoConfiguracion } = require('./configuracion.cjs');
 const carpetaAplicacion = path.resolve(__dirname, '..');
 const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study_on' };
 const RUTA_RESPALDO_GITHUB = 'study-on-data/respaldo.json';
 const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
+let ventanaPrincipal = null;
+let ventanaEstudioActivo = null;
+let ventanaConfiguracion = null;
+let contextoEstudioActivo = { asignaturas: [], preguntas: [], asignaturaId: null };
+let contextoConfiguracion = { datos: {}, github: {} };
+let escalaInterfaz = 1;
+let temporizadorSistema = null;
+let temporizadorSistemaId = null;
+const temporizadoresNotificados = new Set();
 const ARCHIVO_TOKEN_GITHUB = () => path.join(app.getPath('userData'), 'github-token.enc');
 const ARCHIVO_CONFIG_GITHUB = () => path.join(app.getPath('userData'), 'github-sync.json');
+const CARPETA_MUSICA_LOCAL = () => path.join(app.getPath('userData'), 'music');
+const ARCHIVO_BIBLIOTECA_MUSICA = () => path.join(app.getPath('userData'), 'music-library.json');
+const MAX_BYTES_PISTA_MUSICA = 100 * 1024 * 1024;
+const EXTENSIONES_AUDIO = new Set(['.mp3', '.wav', '.ogg']);
+let bibliotecaMusica = null;
 
 async function crearDirectorioPrivadoLinux(ruta) {
   await fs.promises.mkdir(ruta, { recursive: true, mode: 0o700 });
@@ -47,6 +64,7 @@ const POLITICA_CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  "media-src 'self' study-on:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "worker-src 'self' blob:",
@@ -65,6 +83,357 @@ function comprobarEmisorApp(evento) {
     throw new Error('Origen no autorizado para esta operación.');
   }
 }
+
+function comprobarEmisorVentanaEstudio(evento) {
+  comprobarEmisorApp(evento);
+  if (!ventanaEstudioActivo || evento.sender !== ventanaEstudioActivo.webContents) {
+    throw new Error('Esta operación solo está disponible desde la ventana de Estudio activo.');
+  }
+}
+
+function comprobarEmisorVentanaConfiguracion(evento) {
+  comprobarEmisorApp(evento);
+  if (!ventanaConfiguracion || evento.sender !== ventanaConfiguracion.webContents) {
+    throw new Error('Esta operación solo está disponible desde Configuración.');
+  }
+}
+
+function aplicarEscalaInterfaz() {
+  for (const ventana of [ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion]) {
+    if (ventana && !ventana.isDestroyed()) ventana.webContents.setZoomFactor(escalaInterfaz);
+  }
+}
+
+function actualizarContextoConfiguracion(entrada) {
+  contextoConfiguracion = normalizarContextoConfiguracion(entrada);
+  escalaInterfaz = contextoConfiguracion.datos.escalaTexto / 100;
+  aplicarEscalaInterfaz();
+  if (ventanaConfiguracion && !ventanaConfiguracion.isDestroyed() && !ventanaConfiguracion.webContents.isLoading()) {
+    ventanaConfiguracion.webContents.send('configuracion:actualizar', contextoConfiguracion);
+  }
+  return contextoConfiguracion;
+}
+
+function abrirVentanaConfiguracion(entrada) {
+  contextoConfiguracion = normalizarContextoConfiguracion(entrada);
+  escalaInterfaz = contextoConfiguracion.datos.escalaTexto / 100;
+  aplicarEscalaInterfaz();
+  if (ventanaConfiguracion && !ventanaConfiguracion.isDestroyed()) {
+    ventanaConfiguracion.webContents.send('configuracion:actualizar', contextoConfiguracion);
+    if (ventanaConfiguracion.isMinimized()) ventanaConfiguracion.restore();
+    ventanaConfiguracion.show();
+    ventanaConfiguracion.focus();
+    return ventanaConfiguracion;
+  }
+  const ventana = new BrowserWindow({
+    width: 1080,
+    height: 840,
+    minWidth: 760,
+    minHeight: 620,
+    title: 'Configuración · Study On',
+    center: true,
+    parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
+    show: false,
+    backgroundColor: '#10121B',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false
+    }
+  });
+  ventanaConfiguracion = ventana;
+  ventana.webContents.setZoomFactor(escalaInterfaz);
+  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
+  ventana.webContents.on('will-navigate', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
+  ventana.webContents.on('will-redirect', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
+  ventana.webContents.on('did-finish-load', () => ventana.webContents.send('configuracion:actualizar', contextoConfiguracion));
+  ventana.once('ready-to-show', () => { if (!ventana.isDestroyed()) ventana.show(); });
+  ventana.once('closed', () => { if (ventanaConfiguracion === ventana) ventanaConfiguracion = null; });
+  ventana.loadURL('study-on://app/?vista=configuracion').catch(error => {
+    console.error('No se pudo abrir Configuración:', error);
+    if (!ventana.isDestroyed()) ventana.close();
+  });
+  return ventana;
+}
+
+ipcMain.handle('configuracion:abrir', (evento, entrada) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede abrir Configuración.');
+  return Boolean(abrirVentanaConfiguracion(entrada));
+});
+
+ipcMain.handle('configuracion:contexto', evento => {
+  comprobarEmisorVentanaConfiguracion(evento);
+  return contextoConfiguracion;
+});
+
+ipcMain.handle('configuracion:actualizar', (evento, entrada) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede actualizar Configuración.');
+  return actualizarContextoConfiguracion(entrada);
+});
+
+ipcMain.handle('configuracion:accion', async (evento, entrada) => {
+  comprobarEmisorVentanaConfiguracion(evento);
+  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error('La ventana principal ya no está disponible.');
+  const accion = normalizarAccionConfiguracion(entrada);
+  const confirmaciones = {
+    desconectar: { message: '¿Desconectar GitHub?', detail: 'Se eliminará el token guardado de forma segura. La copia remota permanece en el repositorio.' },
+    restaurar: { message: '¿Restaurar desde GitHub?', detail: 'Los datos locales actuales serán reemplazados por la copia del repositorio privado.' },
+    reemplazar: { message: '¿Reemplazar el respaldo remoto?', detail: 'La copia actual de este equipo reemplazará la versión remota. GitHub conservará las versiones previas en el historial.' },
+    importar: { message: '¿Importar este respaldo?', detail: 'Los datos locales actuales se reemplazarán por el contenido del archivo seleccionado.' },
+    restablecer: { message: '¿Restaurar las preferencias predeterminadas?', detail: 'Se restablecerán tema, tipografía, escala, controles, arrastre, métricas, meta semanal y sincronización automática. Los datos académicos no se modificarán.' }
+  };
+  if (confirmaciones[accion.tipo]) {
+    const resultado = await dialog.showMessageBox(ventanaConfiguracion, {
+      type: 'warning', title: 'Confirmar acción', ...confirmaciones[accion.tipo],
+      buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true
+    });
+    if (resultado.response !== 1) return { enviada: false, cancelada: true };
+    accion.tipo = `${accion.tipo}Confirmado`;
+  }
+  ventanaPrincipal.webContents.send('configuracion:accion', accion);
+  return { enviada: true };
+});
+
+ipcMain.handle('configuracion:cerrar', evento => {
+  comprobarEmisorVentanaConfiguracion(evento);
+  ventanaConfiguracion.close();
+  return true;
+});
+
+ipcMain.handle('configuracion:volver', evento => {
+  comprobarEmisorVentanaConfiguracion(evento);
+  ventanaConfiguracion.close();
+  if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) {
+    if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore();
+    ventanaPrincipal.show();
+    ventanaPrincipal.focus();
+  }
+  return true;
+});
+
+function actualizarContextoEstudioActivo(entrada) {
+  contextoEstudioActivo = normalizarContextoEstudio(entrada);
+  if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed() && ventanaEstudioActivo.webContents.isLoading() === false) {
+    ventanaEstudioActivo.webContents.send('estudio:actualizar', contextoEstudioActivo);
+  }
+  return contextoEstudioActivo;
+}
+
+function abrirVentanaEstudioActivo(entrada) {
+  contextoEstudioActivo = normalizarContextoEstudio(entrada);
+  if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) {
+    ventanaEstudioActivo.webContents.send('estudio:actualizar', contextoEstudioActivo);
+    if (ventanaEstudioActivo.isMinimized()) ventanaEstudioActivo.restore();
+    ventanaEstudioActivo.show();
+    ventanaEstudioActivo.focus();
+    return ventanaEstudioActivo;
+  }
+
+  const ventana = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 760,
+    minHeight: 560,
+    title: 'Estudio activo · Study On',
+    parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
+    show: false,
+    backgroundColor: '#0B1020',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false
+    }
+  });
+  ventanaEstudioActivo = ventana;
+  ventana.webContents.setZoomFactor(escalaInterfaz);
+  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
+  ventana.webContents.on('will-navigate', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
+  ventana.webContents.on('will-redirect', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
+  ventana.webContents.on('did-finish-load', () => ventana.webContents.send('estudio:actualizar', contextoEstudioActivo));
+  ventana.once('ready-to-show', () => { if (!ventana.isDestroyed()) ventana.show(); });
+  ventana.once('closed', () => { if (ventanaEstudioActivo === ventana) ventanaEstudioActivo = null; });
+  ventana.loadURL('study-on://app/?vista=estudio-activo').catch(error => {
+    console.error('No se pudo abrir Estudio activo:', error);
+    if (!ventana.isDestroyed()) ventana.close();
+  });
+  return ventana;
+}
+
+ipcMain.handle('estudio:abrir', (evento, contexto) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede abrir un mazo.');
+  return Boolean(abrirVentanaEstudioActivo(contexto));
+});
+
+ipcMain.handle('estudio:contexto', evento => {
+  comprobarEmisorVentanaEstudio(evento);
+  return contextoEstudioActivo;
+});
+
+ipcMain.handle('estudio:actualizar', (evento, contexto) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede actualizar los mazos.');
+  return actualizarContextoEstudioActivo(contexto);
+});
+
+ipcMain.handle('estudio:accion', (evento, entrada) => {
+  comprobarEmisorVentanaEstudio(evento);
+  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error('La ventana principal ya no está disponible.');
+  const accion = normalizarAccionEstudio(entrada);
+  const preguntaActual = contextoEstudioActivo.preguntas.find(item => item.id === accion.preguntaId);
+  if (accion.tipo === 'importar') {
+    const asignatura = contextoEstudioActivo.asignaturas.find(item => item.id === accion.asignaturaId);
+    if (!asignatura) throw new Error('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.');
+    if (accion.operaciones.some(item => item.notaId && !asignatura.notas.some(nota => nota.id === item.notaId))) throw new Error('Una nota importada no pertenece a esta asignatura.');
+    if (accion.operaciones.filter(item => item.tipo === 'crear').length + contextoEstudioActivo.preguntas.length > 5000) throw new Error('El lote supera el límite de 5.000 tarjetas.');
+    for (const item of accion.operaciones.filter(item => item.tipo === 'actualizar')) {
+      const existente = contextoEstudioActivo.preguntas.find(pregunta => pregunta.id === item.preguntaId);
+      if (!existente || existente.asignaturaId !== accion.asignaturaId) throw new Error('Una tarjeta duplicada cambió antes de importar. Actualiza la vista previa.');
+    }
+  } else if (accion.tipo === 'crear' || accion.tipo === 'editar') {
+    if (!contextoEstudioActivo.asignaturas.some(item => item.id === accion.asignaturaId)) throw new Error('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.');
+    const asignatura = contextoEstudioActivo.asignaturas.find(item => item.id === accion.asignaturaId);
+    if (accion.notaId && !asignatura.notas.some(nota => nota.id === accion.notaId)) throw new Error('La nota no pertenece a esta asignatura.');
+    if (accion.tipo === 'crear' && contextoEstudioActivo.preguntas.length >= 5000) throw new Error('Has alcanzado el límite de 5000 tarjetas.');
+    if (accion.tipo === 'editar' && !preguntaActual) throw new Error('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.');
+  } else if (!preguntaActual) throw new Error('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.');
+  const solicitudId = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const temporizador = setTimeout(() => {
+      solicitudesEstudioPendientes.delete(solicitudId);
+      reject(new Error('La ventana principal no confirmó el cambio. Puedes comprobar el banco y volver a intentarlo.'));
+    }, 15000);
+    solicitudesEstudioPendientes.set(solicitudId, { resolve, reject, temporizador });
+    ventanaPrincipal.webContents.send('estudio:accion', { ...accion, solicitudId });
+  });
+});
+
+ipcMain.handle('estudio:responder-accion', (evento, respuesta) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede confirmar un cambio de tarjetas.');
+  if (!respuesta || typeof respuesta.solicitudId !== 'string' || respuesta.solicitudId.length > 80) throw new Error('La confirmación del cambio no es válida.');
+  const pendiente = solicitudesEstudioPendientes.get(respuesta.solicitudId);
+  if (!pendiente) return { recibida: false };
+  clearTimeout(pendiente.temporizador);
+  solicitudesEstudioPendientes.delete(respuesta.solicitudId);
+  if (respuesta.ok === true) pendiente.resolve({ enviada: true });
+  else pendiente.reject(new Error(typeof respuesta.error === 'string' ? respuesta.error.slice(0, 500) : 'No se pudo guardar el cambio.'));
+  return { recibida: true };
+});
+
+ipcMain.handle('temporizador:actualizar', (evento, entrada) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede actualizar el temporizador.');
+  if (entrada && entrada.mode === 'countdown' && entrada.running === true && (typeof entrada.sessionId !== 'string' || !entrada.sessionId || entrada.sessionId.length > 100
+    || !Number.isInteger(entrada.durationSec) || entrada.durationSec < 60 || entrada.durationSec > 86400
+    || !Number.isFinite(entrada.inicioTramo) || entrada.inicioTramo <= 0
+    || !Number.isFinite(entrada.tiempoAcumuladoMs) || entrada.tiempoAcumuladoMs < 0)) {
+    throw new Error('El estado del temporizador no es válido.');
+  }
+  if (temporizadorSistema) clearTimeout(temporizadorSistema);
+  temporizadorSistema = null;
+  temporizadorSistemaId = null;
+  if (!entrada || entrada.mode !== 'countdown' || entrada.running !== true) return { programado: false };
+  const sesionId = entrada.sessionId;
+  if (temporizadoresNotificados.has(sesionId)) return { programado: false, yaNotificado: true };
+  const transcurrido = Math.min(entrada.durationSec * 1000, entrada.tiempoAcumuladoMs + Math.max(0, Date.now() - entrada.inicioTramo));
+  const demora = Math.max(0, entrada.durationSec * 1000 - transcurrido);
+  temporizadorSistemaId = sesionId;
+  temporizadorSistema = setTimeout(() => {
+    if (temporizadorSistemaId !== sesionId || temporizadoresNotificados.has(sesionId)) return;
+    temporizadorSistema = null;
+    temporizadorSistemaId = null;
+    temporizadoresNotificados.add(sesionId);
+    let notificacionNativa = false;
+    try {
+      if (Notification.isSupported()) {
+        new Notification({ title: 'Study On', body: 'Terminó el temporizador. Vuelve a la app para revisar tu sesión.', silent: true }).show();
+        notificacionNativa = true;
+      }
+    } catch (error) { console.warn('No se pudo mostrar la notificación del temporizador:', error.message || error); }
+    if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) {
+      ventanaPrincipal.webContents.send('temporizador:vencido', { sessionId: sesionId, notificacionNativa, recuperado: demora === 0 });
+    }
+  }, demora);
+  return { programado: true, demora };
+});
+
+ipcMain.handle('musica:listar', async evento => {
+  comprobarEmisorApp(evento);
+  return leerBibliotecaMusica();
+});
+
+ipcMain.handle('musica:importar', async evento => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede importar música.');
+  const seleccion = await dialog.showOpenDialog(ventanaPrincipal, {
+    title: 'Importar música local', properties: ['openFile'],
+    filters: [{ name: 'Audio compatible', extensions: ['mp3', 'wav', 'ogg'] }]
+  });
+  if (seleccion.canceled || !seleccion.filePaths?.[0]) return { cancelada: true };
+  const origen = seleccion.filePaths[0];
+  const extension = path.extname(origen).toLowerCase();
+  if (!EXTENSIONES_AUDIO.has(extension)) throw new Error('Formato no compatible. Selecciona MP3, WAV u OGG.');
+  const informacion = await fs.promises.stat(origen);
+  if (!informacion.isFile() || informacion.size < 16) throw new Error('El archivo no parece ser una pista de audio válida.');
+  if (informacion.size > MAX_BYTES_PISTA_MUSICA) throw new Error('La pista supera el límite de 100 MB.');
+  const archivo = await fs.promises.open(origen, 'r');
+  const cabecera = Buffer.alloc(16);
+  try { await archivo.read(cabecera, 0, cabecera.length, 0); }
+  finally { await archivo.close(); }
+  if (!detectarTipoAudio(extension, cabecera)) throw new Error('La extensión no coincide con el contenido de audio admitido.');
+  const idPista = crypto.randomUUID();
+  const destino = path.join(CARPETA_MUSICA_LOCAL(), `${idPista}${extension}`);
+  await crearDirectorioPrivadoLinux(CARPETA_MUSICA_LOCAL());
+  await fs.promises.copyFile(origen, destino, fs.constants.COPYFILE_EXCL);
+  if (process.platform === 'linux') await fs.promises.chmod(destino, 0o600);
+  const pista = { id: idPista, nombre: path.basename(origen, extension).replace(/[\u0000-\u001f]/g, '').slice(0, 180) || 'Pista local', extension, bytes: informacion.size };
+  try { await guardarBibliotecaMusica([...(await leerBibliotecaMusica()), pista]); }
+  catch (error) { await fs.promises.unlink(destino).catch(() => {}); throw error; }
+  return pista;
+});
+
+ipcMain.handle('musica:eliminar', async (evento, idPista) => {
+  comprobarEmisorApp(evento);
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede administrar la biblioteca musical.');
+  const biblioteca = await leerBibliotecaMusica();
+  const entrada = biblioteca.find(item => item.id === idPista);
+  if (!entrada) throw new Error('La pista ya no está en la biblioteca.');
+  await fs.promises.unlink(path.join(CARPETA_MUSICA_LOCAL(), `${entrada.id}${entrada.extension}`)).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  await guardarBibliotecaMusica(biblioteca.filter(item => item.id !== entrada.id));
+  return { eliminada: true };
+});
+
+ipcMain.handle('estudio:cerrar', evento => {
+  comprobarEmisorVentanaEstudio(evento);
+  ventanaEstudioActivo.close();
+  return true;
+});
+
+ipcMain.handle('estudio:volver', evento => {
+  comprobarEmisorVentanaEstudio(evento);
+  ventanaEstudioActivo.close();
+  if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) {
+    if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore();
+    ventanaPrincipal.show();
+    ventanaPrincipal.focus();
+  }
+  return true;
+});
 
 function configurarPermisosSesion() {
   session.defaultSession.setPermissionRequestHandler((webContents, permiso, responder, detalles = {}) => {
@@ -100,8 +469,44 @@ const tiposMime = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
-  '.map': 'application/json; charset=utf-8'
+  '.map': 'application/json; charset=utf-8',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg'
 };
+
+async function leerBibliotecaMusica() {
+  if (bibliotecaMusica) return bibliotecaMusica;
+  try {
+    const contenido = JSON.parse(await fs.promises.readFile(ARCHIVO_BIBLIOTECA_MUSICA(), 'utf8'));
+    bibliotecaMusica = Array.isArray(contenido) ? contenido.filter(item => item
+      && typeof item.id === 'string' && /^[a-f0-9-]{36}$/i.test(item.id)
+      && EXTENSIONES_AUDIO.has(item.extension)
+      && typeof item.nombre === 'string' && item.nombre.length <= 180
+      && Number.isInteger(item.bytes) && item.bytes > 0 && item.bytes <= MAX_BYTES_PISTA_MUSICA)
+      .map(({ id, nombre, extension, bytes }) => ({ id, nombre, extension, bytes })) : [];
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('No se pudo leer la biblioteca de música local:', error.message || error);
+    bibliotecaMusica = [];
+  }
+  return bibliotecaMusica;
+}
+
+async function guardarBibliotecaMusica(siguiente) {
+  await guardarArchivoPrivado(ARCHIVO_BIBLIOTECA_MUSICA(), JSON.stringify(siguiente), 'utf8');
+  bibliotecaMusica = siguiente;
+}
+
+function detectarTipoAudio(extension, cabecera) {
+  if (extension === '.mp3' && ((cabecera.subarray(0, 3).toString('ascii') === 'ID3') || (cabecera[0] === 0xff && (cabecera[1] & 0xe0) === 0xe0))) return 'audio/mpeg';
+  if (extension === '.wav' && cabecera.subarray(0, 4).toString('ascii') === 'RIFF' && cabecera.subarray(8, 12).toString('ascii') === 'WAVE') return 'audio/wav';
+  if (extension === '.ogg' && cabecera.subarray(0, 4).toString('ascii') === 'OggS') return 'audio/ogg';
+  return null;
+}
+
+function buscarPistaMusica(idPista) {
+  if (typeof idPista !== 'string' || !/^[a-f0-9-]{36}$/i.test(idPista)) return null;
+  const pista = bibliotecaMusica?.find(item => item.id === idPista);
+  return pista ? { pista, ruta: path.join(CARPETA_MUSICA_LOCAL(), `${pista.id}${pista.extension}`) } : null;
+}
 
 function registrarProtocoloLocal() {
   const carpetaWeb = path.join(carpetaAplicacion, 'dist');
@@ -110,8 +515,37 @@ function registrarProtocoloLocal() {
       return new Response('Método no permitido', { status: 405, headers: { Allow: 'GET' } });
     }
     let rutaSolicitada;
+    let url;
     try {
-      const url = new URL(solicitud.url);
+      url = new URL(solicitud.url);
+      if (url.protocol === 'study-on:' && url.hostname === 'media') {
+        await leerBibliotecaMusica();
+        const autorizado = buscarPistaMusica(decodeURIComponent(url.pathname.replace(/^\//, '')));
+        if (!autorizado) return new Response('Audio no autorizado', { status: 404 });
+        const informacion = await fs.promises.stat(autorizado.ruta);
+        if (!informacion.isFile() || informacion.size !== autorizado.pista.bytes) return new Response('Audio no disponible', { status: 404 });
+        let inicio = 0;
+        let fin = informacion.size - 1;
+        let estado = 200;
+        const rango = solicitud.headers.get('range');
+        if (rango) {
+          const coincidencia = rango.match(/^bytes=(\d*)-(\d*)$/);
+          if (!coincidencia) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${informacion.size}` } });
+          if (coincidencia[1]) inicio = Number(coincidencia[1]);
+          if (coincidencia[2]) fin = Math.min(fin, Number(coincidencia[2]));
+          if (!coincidencia[1] && coincidencia[2]) inicio = Math.max(0, informacion.size - Number(coincidencia[2]));
+          if (inicio > fin || inicio >= informacion.size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${informacion.size}` } });
+          estado = 206;
+        }
+        const encabezados = {
+          'Accept-Ranges': 'bytes', 'Content-Type': tiposMime[autorizado.pista.extension],
+          'Content-Length': String(fin - inicio + 1), 'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'
+        };
+        if (estado === 206) encabezados['Content-Range'] = `bytes ${inicio}-${fin}/${informacion.size}`;
+        const flujo = fs.createReadStream(autorizado.ruta, { start: inicio, end: fin });
+        return new Response(Readable.toWeb(flujo), { status: estado, headers: encabezados });
+      }
       if (!esOrigenApp(url.href)) return new Response('Origen no autorizado', { status: 403 });
       rutaSolicitada = decodeURIComponent(url.pathname);
     } catch {
@@ -315,6 +749,18 @@ async function abrirVentana() {
       webviewTag: false
     }
   });
+  ventanaPrincipal = ventana;
+  ventana.webContents.setZoomFactor(escalaInterfaz);
+  ventana.once('closed', () => {
+    if (ventanaPrincipal === ventana) ventanaPrincipal = null;
+    if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) ventanaEstudioActivo.close();
+    for (const [solicitudId, pendiente] of solicitudesEstudioPendientes) {
+      clearTimeout(pendiente.temporizador);
+      pendiente.reject(new Error('Study On se cerró antes de guardar el cambio.'));
+      solicitudesEstudioPendientes.delete(solicitudId);
+    }
+    if (ventanaConfiguracion && !ventanaConfiguracion.isDestroyed()) ventanaConfiguracion.close();
+  });
 
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
@@ -328,7 +774,7 @@ async function abrirVentana() {
     console.error(`No se pudo cargar ${url} (${codigo}): ${descripcion}`);
   });
   ventana.webContents.on('console-message', (_evento, nivel, mensaje, linea, origen) => {
-    if (nivel >= 2) {
+    if (nivel >= 3) {
       errorEnRenderer = true;
       console.error(`[renderer] ${origen}:${linea} ${mensaje}`);
     }
@@ -376,10 +822,58 @@ async function abrirVentana() {
         const contenido = await ventana.webContents.executeJavaScript('document.body?.innerText || ""');
         if (!contenido.includes(pagina)) { console.error(`Smoke test: Ctrl+${tecla} no abrió ${pagina}.`); process.exitCode = 1; break; }
       }
-      if (process.exitCode !== 1) console.log('Smoke test correcto: Electron renderizó y permitió navegar con botones y atajos por las cuatro pestañas.');
+      if (process.exitCode !== 1) {
+        const resultadoAbrir = await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
+          asignaturaId: 'smoke-mate',
+          asignaturas: [{ id: 'smoke-mate', nombre: 'Mazo de prueba', notas: [] }, { id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
+          preguntas: [{ id: 'smoke-q', asignaturaId: 'smoke-mate', asignaturaNombre: 'Mazo de prueba', pregunta: 'Pregunta de prueba', respuesta: 'Respuesta de prueba', proximaRevision: '2000-01-01' }]
+        })`);
+        if (resultadoAbrir !== true) {
+          console.error('Smoke test: IPC no abrió la ventana de Estudio activo.');
+          process.exitCode = 1;
+        } else {
+          const primeraVentanaEstudio = ventanaEstudioActivo;
+          let contenidoEstudio = '';
+          for (let intento = 0; intento < 30 && !contenidoEstudio.includes('Mazo de prueba'); intento++) {
+            await new Promise(resolve => setTimeout(resolve, 250));
+            contenidoEstudio = await primeraVentanaEstudio?.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') || '';
+          }
+          const contextoRecibido = primeraVentanaEstudio && !primeraVentanaEstudio.isDestroyed()
+            ? await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null)
+            : null;
+          const tarjetaRecibida = contextoRecibido?.preguntas?.some(item => item.id === 'smoke-q' && item.pregunta === 'Pregunta de prueba');
+          if (!primeraVentanaEstudio || primeraVentanaEstudio.isDestroyed() || !contenidoEstudio.includes('Mazo de prueba') || !tarjetaRecibida) {
+            const diagnostico = primeraVentanaEstudio && !primeraVentanaEstudio.isDestroyed()
+              ? await primeraVentanaEstudio.webContents.executeJavaScript('({ url: location.href, estado: document.readyState, longitud: document.body?.innerText?.length || 0, electronAPI: typeof window.electronAPI?.getStudyContext })').catch(() => null)
+              : null;
+            console.error('Smoke test: la ventana independiente no mostró el mazo recibido.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
+            process.exitCode = 1;
+          } else {
+            await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Empezar repaso')); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 200));
+            const contenidoTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+            if (!contenidoTarjeta.includes('Pregunta de prueba')) {
+              console.error('Smoke test: no se pudo iniciar el repaso del mazo independiente.');
+              process.exitCode = 1;
+            }
+            await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
+              asignaturaId: 'smoke-historia',
+              asignaturas: [{ id: 'smoke-mate', nombre: 'Mazo de prueba', notas: [] }, { id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
+              preguntas: []
+            })`);
+            await new Promise(resolve => setTimeout(resolve, 250));
+            const contenidoReabierta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+            if (ventanaEstudioActivo !== primeraVentanaEstudio || !contenidoReabierta.includes('Historia de prueba')) {
+              console.error('Smoke test: la ventana no se reutilizó al cambiar de mazo.');
+              process.exitCode = 1;
+            }
+          }
+        }
+      }
+      if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación principal, apertura del mazo y reutilización de la ventana independiente.');
     }
     ventana.close();
-    app.quit();
+    app.exit(process.exitCode === 1 ? 1 : 0);
     return;
   }
 

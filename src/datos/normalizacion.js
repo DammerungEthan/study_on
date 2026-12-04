@@ -1,7 +1,7 @@
 import { fechaKey, fechaValida, pad, id, PALETAS, inicial } from './constantes';
 import { acumularSegundosPorFecha } from './estadisticas';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
-import { normalizarPreguntasEstudio } from './repasoEstudio';
+import { normalizarHistorialRepasos, normalizarPreguntasEstudio } from './repasoEstudio';
 
 const crearDiasDelAnio = (anio, registros) => {
   const porFecha = acumularSegundosPorFecha(registros);
@@ -108,7 +108,11 @@ const normalizarDatos = guardado => {
     },
     tema: PALETAS[fuente.tema] ? fuente.tema : inicial.tema,
     tipografia: TIPOGRAFIAS.some(opcion => opcion.id === fuente.tipografia) ? fuente.tipografia : inicial.tipografia,
+    escalaTexto: Math.max(85, Math.min(130, Math.round(Number(fuente.escalaTexto) || inicial.escalaTexto))),
     estiloControles: ESTILOS_CONTROLES.some(opcion => opcion.id === fuente.estiloControles) ? fuente.estiloControles : inicial.estiloControles,
+    paginaInicial: ['inicio', 'calendario', 'universidad', 'proyectos'].includes(fuente.paginaInicial) ? fuente.paginaInicial : inicial.paginaInicial,
+    tonoTemporizador: ['silencio', 'suave', 'campana', 'doble'].includes(fuente.tonoTemporizador) ? fuente.tonoTemporizador : inicial.tonoTemporizador,
+    volumenTemporizador: Number.isFinite(Number(fuente.volumenTemporizador)) ? Math.max(0, Math.min(100, Math.round(Number(fuente.volumenTemporizador)))) : inicial.volumenTemporizador,
     distribucion: ['ahora', 'planificar', 'revision'].includes(fuente.distribucion)
       ? fuente.distribucion
       : fuente.distribucion === 'agenda' ? 'planificar' : inicial.distribucion,
@@ -145,6 +149,7 @@ const normalizarDatos = guardado => {
     tareas: (Array.isArray(fuente.tareas) ? fuente.tareas : []).map(normalizarFechaElemento),
     evaluaciones: (Array.isArray(fuente.evaluaciones) ? fuente.evaluaciones : []).map(normalizarEvaluacion),
     preguntasEstudio: normalizarPreguntasEstudio(fuente.preguntasEstudio),
+    historialRepasosEstudio: normalizarHistorialRepasos(fuente.historialRepasosEstudio),
     registros: (Array.isArray(fuente.registros) ? fuente.registros : []).map(normalizarFechaElemento),
     eventosSemana: (Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : []).map(normalizarFechaElemento),
     semestres,

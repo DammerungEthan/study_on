@@ -1,6 +1,8 @@
 import { fechaKey, fechaValida, id, parseFecha } from './constantes';
 
 export const LIMITE_PREGUNTAS_ESTUDIO = 5000;
+export const LIMITE_HISTORIAL_REPASOS = 100000;
+export const RESULTADOS_REPASO = ['otra_vez', 'dificil', 'bien', 'facil'];
 export const LIMITE_TEXTO_PREGUNTA = 10000;
 export const LIMITE_TEXTO_RESPUESTA = 20000;
 
@@ -28,11 +30,31 @@ export const normalizarPreguntasEstudio = lista => (Array.isArray(lista) ? lista
   };
 });
 
+
+export const normalizarHistorialRepasos = lista => (Array.isArray(lista) ? lista : [])
+  .slice(-LIMITE_HISTORIAL_REPASOS)
+  .filter(item => item && typeof item === 'object' && !Array.isArray(item)
+    && typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 100
+    && typeof item.preguntaId === 'string' && item.preguntaId.length > 0 && item.preguntaId.length <= 160
+    && typeof item.asignaturaId === 'string' && item.asignaturaId.length > 0 && item.asignaturaId.length <= 160
+    && fechaValida(item.fecha) && RESULTADOS_REPASO.includes(item.resultado))
+  .map(item => ({ id: item.id, preguntaId: item.preguntaId, asignaturaId: item.asignaturaId, fecha: item.fecha, resultado: item.resultado }));
+
+export const crearEventoRepaso = (pregunta, resultado, fecha = fechaKey(new Date())) => {
+  if (!pregunta || typeof pregunta.id !== 'string' || typeof pregunta.asignaturaId !== 'string' || !pregunta.asignaturaId) {
+    throw new Error('Solo se registra el repaso de una tarjeta vinculada a una asignatura.');
+  }
+  if (!RESULTADOS_REPASO.includes(resultado) || !fechaValida(fecha)) throw new Error('El evento de repaso no es válido.');
+  return { id: id(), preguntaId: pregunta.id, asignaturaId: pregunta.asignaturaId, fecha, resultado };
+};
+
 export const crearPreguntaEstudio = ({ asignatura, nota, tema, pregunta, respuesta }, hoy = fechaKey(new Date())) => {
   const textoPregunta = String(pregunta || '').trim();
   const textoRespuesta = String(respuesta || '').trim();
   if (!textoPregunta || !textoRespuesta) throw new Error('Escribe una pregunta y su respuesta antes de guardar.');
   if (textoPregunta.length > LIMITE_TEXTO_PREGUNTA || textoRespuesta.length > LIMITE_TEXTO_RESPUESTA) throw new Error('El texto supera el límite permitido.');
+  if (!asignatura || typeof asignatura.id !== 'string' || !asignatura.id.trim()) throw new Error('Selecciona una asignatura para guardar la pregunta.');
+  if (nota && (!Array.isArray(asignatura.notas) || !asignatura.notas.some(item => item?.id === nota.id))) throw new Error('La nota debe pertenecer a la asignatura seleccionada.');
   return normalizarPreguntasEstudio([{
     id: id(), asignaturaId: asignatura?.id || null, asignaturaNombre: asignatura?.nombre || '',
     notaId: nota?.id || null, notaTitulo: nota?.titulo || '', tema, pregunta: textoPregunta,
@@ -56,11 +78,11 @@ export const actualizarPreguntaEstudio = (actual, valores) => {
 };
 
 export const obtenerPreguntasVencidas = (preguntas, hoy = fechaKey(new Date())) => normalizarPreguntasEstudio(preguntas)
-  .filter(item => item.pregunta && item.respuesta && item.proximaRevision <= hoy)
+  .filter(item => item.asignaturaId && item.pregunta && item.respuesta && item.proximaRevision <= hoy)
   .sort((a, b) => a.proximaRevision.localeCompare(b.proximaRevision) || a.creadaEn - b.creadaEn);
 
 export const calificarPregunta = (pregunta, resultado, hoy = fechaKey(new Date())) => {
-  if (!['otra_vez', 'dificil', 'bien', 'facil'].includes(resultado)) throw new Error('La calificación no es válida.');
+  if (!RESULTADOS_REPASO.includes(resultado)) throw new Error('La calificación no es válida.');
   const actual = normalizarPreguntasEstudio([pregunta])[0];
   const siguienteRepeticion = resultado === 'otra_vez' ? 0 : actual.repeticiones + 1;
   const anterior = actual.intervaloDias;

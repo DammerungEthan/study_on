@@ -1,0 +1,96 @@
+const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
+const METRICAS = ['anio', 'mes', 'semana', 'dia', 'racha'];
+const PAGINAS_INICIALES = ['inicio', 'calendario', 'universidad', 'proyectos'];
+const TONOS_TEMPORIZADOR = ['silencio', 'suave', 'campana', 'doble'];
+const CAMPOS_PREFERENCIAS = ['tema', 'tipografia', 'estiloControles', 'escalaTexto', 'paginaInicial', 'tonoTemporizador', 'volumenTemporizador', 'arrastrarHabilitado', 'metaSemanalMinutos', 'preferenciasMetricas', 'sincronizacionGithub'];
+
+function normalizarContextoConfiguracion(entrada = {}) {
+  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error('El estado de Configuración no es válido.');
+  const datos = entrada.datos;
+  if (!datos || typeof datos !== 'object' || Array.isArray(datos)) throw new Error('Faltan las preferencias de Configuración.');
+  const preferenciasMetricas = datos.preferenciasMetricas || {};
+  const lista = valor => Array.isArray(valor) ? [...new Set(valor.filter(item => METRICAS.includes(item)))].slice(0, METRICAS.length) : [];
+  const estadoEntrada = entrada.github?.estado || {};
+  const github = {
+    estado: {
+      disponible: estadoEntrada.disponible === true,
+      conectado: estadoEntrada.conectado === true,
+      almacenamientoSeguro: estadoEntrada.almacenamientoSeguro === true,
+      branch: typeof estadoEntrada.branch === 'string' ? estadoEntrada.branch.slice(0, 100) : 'main',
+      ultimaSincronizacion: typeof estadoEntrada.ultimaSincronizacion === 'string' ? estadoEntrada.ultimaSincronizacion.slice(0, 40) : null
+    },
+    mensaje: typeof entrada.github?.mensaje === 'string' ? entrada.github.mensaje.slice(0, 1000) : '',
+    sincronizando: entrada.github?.sincronizando === true,
+    conflicto: entrada.github?.conflicto === true,
+    automatico: datos.sincronizacionGithub !== false
+  };
+  return {
+    datos: {
+      tema: typeof datos.tema === 'string' ? datos.tema.slice(0, 80) : 'Violeta nocturno',
+      tipografia: typeof datos.tipografia === 'string' ? datos.tipografia.slice(0, 80) : 'lato',
+      estiloControles: typeof datos.estiloControles === 'string' ? datos.estiloControles.slice(0, 80) : 'clasico',
+      escalaTexto: Math.max(85, Math.min(130, Math.round(Number(datos.escalaTexto) || 100))),
+      paginaInicial: PAGINAS_INICIALES.includes(datos.paginaInicial) ? datos.paginaInicial : 'inicio',
+      tonoTemporizador: TONOS_TEMPORIZADOR.includes(datos.tonoTemporizador) ? datos.tonoTemporizador : 'suave',
+      volumenTemporizador: Number.isFinite(Number(datos.volumenTemporizador)) ? Math.max(0, Math.min(100, Math.round(Number(datos.volumenTemporizador)))) : 45,
+      arrastrarHabilitado: datos.arrastrarHabilitado === true,
+      metaSemanalMinutos: Math.max(0, Math.min(10080, Math.round(Number(datos.metaSemanalMinutos) || 0))),
+      preferenciasMetricas: { orden: lista(preferenciasMetricas.orden), visibles: lista(preferenciasMetricas.visibles) },
+      sincronizacionGithub: datos.sincronizacionGithub !== false
+    },
+    github
+  };
+}
+
+function normalizarAccionConfiguracion(entrada) {
+  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error('La acción de Configuración no es válida.');
+  if (entrada.tipo === 'preferencia') {
+    const campo = entrada.campo;
+    if (!CAMPOS_PREFERENCIAS.includes(campo)) throw new Error('Esta preferencia no se puede modificar desde Configuración.');
+    let valor = entrada.valor;
+    if (campo === 'escalaTexto') {
+      if (!Number.isFinite(Number(valor))) throw new Error('La escala de interfaz debe ser un número.');
+      valor = Math.max(85, Math.min(130, Math.round(Number(valor))));
+    } else if (campo === 'paginaInicial') {
+      if (!PAGINAS_INICIALES.includes(valor)) throw new Error('La pestaña inicial no es válida.');
+    } else if (campo === 'tonoTemporizador') {
+      if (!TONOS_TEMPORIZADOR.includes(valor)) throw new Error('El tono del temporizador no es válido.');
+    } else if (campo === 'volumenTemporizador') {
+      if (!Number.isFinite(Number(valor))) throw new Error('El volumen del tono no es válido.');
+      valor = Math.max(0, Math.min(100, Math.round(Number(valor))));
+    } else if (campo === 'arrastrarHabilitado') {
+      if (typeof valor !== 'boolean') throw new Error('La preferencia de arrastre no es válida.');
+    } else if (campo === 'metaSemanalMinutos') {
+      if (!Number.isFinite(Number(valor))) throw new Error('La meta semanal debe ser un número.');
+      valor = Math.max(0, Math.min(10080, Math.round(Number(valor))));
+    } else if (campo === 'sincronizacionGithub') {
+      if (typeof valor !== 'boolean') throw new Error('El estado de sincronización no es válido.');
+    } else if (campo === 'preferenciasMetricas') {
+      if (!valor || typeof valor !== 'object' || Array.isArray(valor)) throw new Error('Las métricas no son válidas.');
+      const normalizar = lista => Array.isArray(lista) ? [...new Set(lista.filter(item => METRICAS.includes(item)))].slice(0, METRICAS.length) : [];
+      valor = { orden: normalizar(valor.orden), visibles: normalizar(valor.visibles) };
+      if (!valor.visibles.length) throw new Error('Deja al menos una métrica visible.');
+    } else {
+      if (typeof valor !== 'string' || valor.length > 80 || !valor) throw new Error('El valor de esta preferencia no es válido.');
+    }
+    return { tipo: 'preferencia', campo, valor };
+  }
+  if (entrada.tipo === 'token') {
+    if (typeof entrada.valor !== 'string' || entrada.valor.length > 500) throw new Error('El token supera el límite permitido.');
+    return { tipo: 'token', valor: entrada.valor };
+  }
+  if (entrada.tipo === 'conectar') {
+    if (typeof entrada.token !== 'string' || entrada.token.length > 500) throw new Error('El token supera el límite permitido.');
+    return { tipo: 'conectar', token: entrada.token };
+  }
+  const acciones = ['desconectar', 'subir', 'restaurar', 'reemplazar', 'exportar', 'restablecer'];
+  if (acciones.includes(entrada.tipo)) return { tipo: entrada.tipo };
+  if (entrada.tipo === 'importar') {
+    if (typeof entrada.contenido !== 'string' || !entrada.contenido) throw new Error('El archivo de respaldo está vacío.');
+    if (Buffer.byteLength(entrada.contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el límite de 50 MB.');
+    return { tipo: 'importar', contenido: entrada.contenido };
+  }
+  throw new Error('Esta acción de Configuración no está permitida.');
+}
+
+module.exports = { normalizarContextoConfiguracion, normalizarAccionConfiguracion };

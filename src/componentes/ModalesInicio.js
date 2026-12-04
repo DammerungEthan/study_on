@@ -30,6 +30,8 @@ export function ModalesInicio(props) {
     guardarEventoSemanal,
     guardarProyecto,
     iniciarTemporizador,
+    minutosTemporizador,
+    setMinutosTemporizador,
     onOpenBlockNotes,
     modal,
     proyectos,
@@ -228,11 +230,11 @@ export function ModalesInicio(props) {
             } : t));
             setModal('');
           } : agregarTarea} onClose={() => setModal('')} />}
- {modal === 'temporizador' && <ConfigurarTemporizador T={T} C={C} onClose={() => setModal('')} onStart={m => {
+ {modal === 'temporizador' && <ConfigurarTemporizador T={T} C={C} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onClose={() => setModal('')} onStart={m => {
             setModal('');
             iniciarTemporizador(null, 'countdown', m);
           }} />}
- {modal === 'detalle' && seleccion && <DetalleBloque bloque={seleccion} T={T} C={C} enabled={datos.arrastrarHabilitado} onOpenNotes={() => onOpenBlockNotes?.(seleccion.proyecto, seleccion.id)} onToggleDrag={() => actualizarDato('arrastrarHabilitado', !datos.arrastrarHabilitado)} onAddSubtask={text => {
+ {modal === 'detalle' && seleccion && <DetalleBloque bloque={seleccion} T={T} C={C} onOpenNotes={() => onOpenBlockNotes?.(seleccion.proyecto, seleccion.id)} onAddSubtask={text => {
             const st = {
               id: id(),
               texto: text,

@@ -23,8 +23,8 @@ export const PanelTemporizador = memo(function PanelTemporizador({
   const [ahora, setAhora] = useState(Date.now);
   const [mostrarNotaReanudacion, setMostrarNotaReanudacion] = useState(Boolean(notaReanudacion));
   const [borradorReanudacion, setBorradorReanudacion] = useState(notaReanudacion);
-  const claveObjetivo = timer?.target?.subtareaId || timer?.target?.tareaId || timer?.target?.bloqueId || timer?.target?.proyectoId || timer?.target?.asignaturaId || 'personal';
   const finalizadoRef = useRef(false);
+  const claveObjetivo = timer?.target?.subtareaId || timer?.target?.tareaId || timer?.target?.bloqueId || timer?.target?.proyectoId || timer?.target?.asignaturaId || 'personal';
   useEffect(() => {
     setAhora(Date.now());
     if (!timer?.running) return undefined;
@@ -46,16 +46,14 @@ export const PanelTemporizador = memo(function PanelTemporizador({
     : 0;
   const current = !timer ? 0 : timer.mode === 'countdown' ? restante : Math.floor(transcurridoMs / 1000);
   useEffect(() => {
-    if (!timer || timer.mode !== 'countdown' || current > 0) {
-      finalizadoRef.current = false;
-      return;
-    }
+    if (typeof window !== 'undefined' && window.electronAPI?.updateTimer) return;
+    if (!timer || timer.mode !== 'countdown' || current > 0) { finalizadoRef.current = false; return; }
     if (timer.running && !finalizadoRef.current) {
       finalizadoRef.current = true;
       if (notaReanudacion !== borradorReanudacion) onSaveNotaReanudacion?.(borradorReanudacion);
       onComplete?.();
     }
-  }, [timer?.mode, timer?.running, current, onComplete, notaReanudacion, borradorReanudacion, onSaveNotaReanudacion]);
+  }, [timer?.mode, timer?.running, current, notaReanudacion, borradorReanudacion, onSaveNotaReanudacion, onComplete]);
   return <View style={[C.panel, {
     padding: 16,
     backgroundColor: T.accent + '14'
@@ -169,11 +167,14 @@ export const PanelTemporizador = memo(function PanelTemporizador({
 });
 
 // Controles compactos para mantener el cronómetro siempre disponible en el encabezado.
-export function TemporizadorEncabezado({ T, C, timer, onStart, onPause, onResume, onStop, onComplete, onOpenSettings, contextoActual }) {
+export function TemporizadorEncabezado({ T, C, timer, onStart, onPause, onResume, onStop, onComplete, onOpenSettings, contextoActual, minutosIniciales = 25, onCambiarMinutos = () => {} }) {
   const [modo, setModo] = useState('stopwatch');
-  const [minutos, setMinutos] = useState(25);
+  const [minutosTexto, setMinutosTexto] = useState('25');
+  const [errorMinutos, setErrorMinutos] = useState('');
+  const minutos = minutosIniciales;
   const [ahora, setAhora] = useState(Date.now);
   const finalizadoRef = useRef(false);
+  useEffect(() => setMinutosTexto(String(minutosIniciales)), [minutosIniciales]);
   useEffect(() => {
     setAhora(Date.now());
     if (!timer?.running) return undefined;
@@ -186,14 +187,9 @@ export function TemporizadorEncabezado({ T, C, timer, onStart, onPause, onResume
     : 0;
   const segundos = !timer ? 0 : timer.mode === 'countdown' ? restante : Math.floor(transcurrido / 1000);
   useEffect(() => {
-    if (!timer || timer.mode !== 'countdown' || segundos > 0) {
-      finalizadoRef.current = false;
-      return;
-    }
-    if (timer.running && !finalizadoRef.current) {
-      finalizadoRef.current = true;
-      onComplete?.();
-    }
+    if (typeof window !== 'undefined' && window.electronAPI?.updateTimer) return;
+    if (!timer || timer.mode !== 'countdown' || segundos > 0) { finalizadoRef.current = false; return; }
+    if (timer.running && !finalizadoRef.current) { finalizadoRef.current = true; onComplete?.(); }
   }, [timer?.mode, timer?.running, segundos, onComplete]);
   const boton = activo => ({
     minHeight: 29,
@@ -209,10 +205,10 @@ export function TemporizadorEncabezado({ T, C, timer, onStart, onPause, onResume
     {!timer ? <>
       <Pressable onPress={() => setModo('stopwatch')} accessibilityRole="button" accessibilityState={{ selected: modo === 'stopwatch' }} style={boton(modo === 'stopwatch')}><Text style={{ color: modo === 'stopwatch' ? T.accent : T.muted, fontSize: 9, fontWeight: '800' }}>Cronómetro</Text></Pressable>
       <Pressable onPress={() => setModo('countdown')} accessibilityRole="button" accessibilityState={{ selected: modo === 'countdown' }} style={boton(modo === 'countdown')}><Text style={{ color: modo === 'countdown' ? T.accent : T.muted, fontSize: 9, fontWeight: '800' }}>Temporizador</Text></Pressable>
-      {modo === 'countdown' && <View style={{ flexDirection: 'row', gap: 3 }}>{[15, 25, 45].map(valor => <Pressable key={valor} onPress={() => setMinutos(valor)} style={{ ...boton(minutos === valor), minHeight: 27, paddingHorizontal: 6 }}><Text style={{ color: minutos === valor ? T.accent : T.muted, fontSize: 8, fontWeight: '700' }}>{valor}m</Text></Pressable>)}</View>}
+      {modo === 'countdown' && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>{[15, 25, 45].map(valor => <Pressable key={valor} onPress={() => { onCambiarMinutos(valor); setMinutosTexto(String(valor)); setErrorMinutos(''); }} accessibilityRole="button" accessibilityState={{ selected: minutos === valor }} style={{ ...boton(minutos === valor), minHeight: 27, paddingHorizontal: 6 }}><Text style={{ color: minutos === valor ? T.accent : T.muted, fontSize: 8, fontWeight: '700' }}>{valor}m</Text></Pressable>)}<TextInput value={minutosTexto} onChangeText={valor => { setMinutosTexto(valor); const numero = Number(valor); if (/^\d{1,4}$/.test(valor) && numero >= 1 && numero <= 1440) { onCambiarMinutos(numero); setErrorMinutos(''); } else setErrorMinutos('Usa de 1 a 1.440 minutos.'); }} keyboardType="number-pad" inputMode="numeric" maxLength={4} accessibilityLabel="Duración personalizada en minutos" placeholder="min" placeholderTextColor={T.muted} style={{ width: 48, minHeight: 27, paddingHorizontal: 5, borderRadius: 7, borderWidth: 1, borderColor: errorMinutos ? T.danger : T.line, backgroundColor: T.panel2, color: T.text, fontSize: 9, textAlign: 'center' }} /></View>}
     </> : <Text numberOfLines={1} style={{ maxWidth: 120, color: T.muted, fontSize: 9, fontWeight: '700' }}>{contextoActual || (timer.mode === 'countdown' ? 'Temporizador' : 'Cronómetro')}</Text>}
     <Text accessibilityLabel="Tiempo del temporizador" style={{ minWidth: 55, color: T.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' }}>{formatearSegundos(segundos)}</Text>
-    {!timer ? <Pressable onPress={() => modo === 'countdown' ? onStart(null, 'countdown', minutos) : onStart(null, 'stopwatch')} accessibilityRole="button" accessibilityLabel="Iniciar cronómetro o temporizador" style={[C.button, { minHeight: 29, paddingHorizontal: 9, paddingVertical: 4 }]}><Play size={13} color="white" /><Text style={{ color: 'white', fontSize: 9, fontWeight: '800' }}>Iniciar</Text></Pressable> : <>
+    {!timer ? <Pressable disabled={modo === 'countdown' && (Boolean(errorMinutos) || !minutosTexto)} onPress={() => modo === 'countdown' ? onStart(null, 'countdown', minutos) : onStart(null, 'stopwatch')} accessibilityRole="button" accessibilityLabel="Iniciar cronómetro o temporizador" style={[C.button, { minHeight: 29, paddingHorizontal: 9, paddingVertical: 4, opacity: modo === 'countdown' && (Boolean(errorMinutos) || !minutosTexto) ? .5 : 1 }]}><Play size={13} color="white" /><Text style={{ color: 'white', fontSize: 9, fontWeight: '800' }}>Iniciar</Text></Pressable> : <>
       <Pressable onPress={timer.running ? onPause : onResume} accessibilityRole="button" accessibilityLabel={timer.running ? 'Pausar temporizador' : 'Continuar temporizador'} style={[boton(false), { flexDirection: 'row', gap: 4 }]}>{timer.running ? <Pause size={12} color={T.text} /> : <Play size={12} color={T.accent} />}<Text style={{ color: T.text, fontSize: 9, fontWeight: '700' }}>{timer.running ? 'Pausa' : 'Seguir'}</Text></Pressable>
       <Pressable onPress={onStop} accessibilityRole="button" accessibilityLabel="Detener y guardar sesión" style={[boton(false), { paddingHorizontal: 7 }]}><RotateCcw size={12} color={T.danger} /></Pressable>
     </>}
@@ -223,35 +219,20 @@ export function TemporizadorEncabezado({ T, C, timer, onStart, onPause, onResume
 export function ConfigurarTemporizador({
   T,
   C,
+  minutosIniciales = 25,
+  onCambiarMinutos = () => {},
   onStart,
   onClose
 }) {
-  const [m, setM] = useState(25);
-  return <View><Text style={{
-      color: T.muted,
-      fontSize: 12,
-      marginBottom: 14
-    }}>Elige cuánto tiempo quieres estudiar.</Text><View style={{
-      flexDirection: 'row',
-      gap: 8
-    }}>{[15, 25, 45, 60].map(n => <Pressable onPress={() => setM(n)} key={n} style={{
-        flex: 1,
-        padding: 12,
-        borderRadius: 11,
-        backgroundColor: m === n ? T.accent + '25' : T.panel2,
-        alignItems: 'center'
-      }}><Text style={{
-          color: m === n ? T.accent : T.text,
-          fontWeight: '700'
-        }}>{n}m</Text></Pressable>)}</View><Pressable onPress={() => onStart(m)} style={[C.button, {
-      marginTop: 20
-    }]}><Play color="white" size={15} /><Text style={{
-        color: 'white',
-        fontWeight: '700'
-      }}>Iniciar temporizador</Text></Pressable><Pressable onPress={onClose} style={{
-      padding: 12,
-      alignItems: 'center'
-    }}><Text style={{
-        color: T.muted
-      }}>Cancelar</Text></Pressable></View>;
+  const [textoMinutos, setTextoMinutos] = useState(String(minutosIniciales));
+  const numeroValido = /^\d{1,4}$/.test(textoMinutos) && Number(textoMinutos) >= 1 && Number(textoMinutos) <= 1440;
+  const elegir = valor => { onCambiarMinutos(valor); setTextoMinutos(String(valor)); };
+  return <View style={{ gap: 10 }}>
+    <Text style={{ color: T.muted, fontSize: 12 }}>Elige una duración entre 1 y 1.440 minutos. Los atajos son opcionales.</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[15, 25, 45, 60].map(n => <Pressable onPress={() => elegir(n)} key={n} accessibilityRole="button" accessibilityState={{ selected: Number(textoMinutos) === n }} style={{ flex: 1, minWidth: 55, padding: 12, borderRadius: 11, backgroundColor: Number(textoMinutos) === n ? T.accent + '25' : T.panel2, alignItems: 'center' }}><Text style={{ color: Number(textoMinutos) === n ? T.accent : T.text, fontWeight: '700' }}>{n}m</Text></Pressable>)}</View>
+    <TextInput value={textoMinutos} onChangeText={valor => { setTextoMinutos(valor); if (/^\d{1,4}$/.test(valor) && Number(valor) >= 1 && Number(valor) <= 1440) onCambiarMinutos(Number(valor)); }} keyboardType="number-pad" inputMode="numeric" maxLength={4} accessibilityLabel="Duración personalizada en minutos" placeholder="Minutos" placeholderTextColor={T.muted} style={{ color: T.text, fontSize: 12, backgroundColor: T.panel2, borderWidth: 1, borderColor: numeroValido ? T.line : T.danger, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9 }} />
+    {!numeroValido && <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 9 }}>Escribe un número entero entre 1 y 1.440.</Text>}
+    <Pressable disabled={!numeroValido} onPress={() => onStart(Number(textoMinutos))} style={[C.button, { marginTop: 8, opacity: numeroValido ? 1 : .5 }]}><Play color="white" size={15} /><Text style={{ color: 'white', fontWeight: '700' }}>Iniciar temporizador</Text></Pressable>
+    <Pressable onPress={onClose} style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable>
+  </View>;
 }

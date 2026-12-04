@@ -5,6 +5,7 @@ const MAX_MATERIAS_POR_SEMESTRE = 1000;
 const MAX_NOTAS_POR_CARPETA = 20000;
 const MAX_BYTES_NOTA = 12 * 1024 * 1024;
 const MAX_PREGUNTAS_ESTUDIO = 5000;
+const MAX_HISTORIAL_REPASOS = 100000;
 export const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 
 const esObjeto = valor => Boolean(valor && typeof valor === 'object' && !Array.isArray(valor));
@@ -44,12 +45,26 @@ export const validarDatosRespaldo = datos => {
   const registros = listaOpcional(datos, 'registros');
   const eventos = listaOpcional(datos, 'eventosSemana');
   const preguntasEstudio = listaOpcional(datos, 'preguntasEstudio', MAX_PREGUNTAS_ESTUDIO);
+  const historialRepasosEstudio = listaOpcional(datos, 'historialRepasosEstudio', MAX_HISTORIAL_REPASOS);
   validarObjetos(proyectos, 'Proyecto');
   validarObjetos(tareas, 'Tarea');
   validarObjetos(evaluaciones, 'Evaluación');
   validarObjetos(registros, 'Sesión');
   validarObjetos(eventos, 'Evento');
   validarObjetos(preguntasEstudio, 'Pregunta de estudio');
+  validarObjetos(historialRepasosEstudio, 'Evento de repaso');
+  for (const [indice, evento] of historialRepasosEstudio.entries()) {
+    if (typeof evento.id !== 'string' || !evento.id || evento.id.length > 100
+      || typeof evento.preguntaId !== 'string' || !evento.preguntaId || evento.preguntaId.length > 160
+      || typeof evento.asignaturaId !== 'string' || !evento.asignaturaId || evento.asignaturaId.length > 160
+      || typeof evento.fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(evento.fecha)
+      || !['otra_vez', 'dificil', 'bien', 'facil'].includes(evento.resultado)) {
+      throw new Error('El evento de repaso ' + (indice + 1) + ' no es válido.');
+    }
+    const [anio, mes, dia] = evento.fecha.split('-').map(Number);
+    const fecha = new Date(0); fecha.setUTCFullYear(anio, mes - 1, dia);
+    if (fecha.getUTCFullYear() !== anio || fecha.getUTCMonth() !== mes - 1 || fecha.getUTCDate() !== dia) throw new Error('La fecha del evento de repaso ' + (indice + 1) + ' no es válida.');
+  }
   for (const [indice, item] of preguntasEstudio.entries()) {
     if (typeof item.pregunta !== 'string' || item.pregunta.trim().length === 0 || item.pregunta.length > 10000) {
       throw new Error(`La pregunta de estudio ${indice + 1} tiene un enunciado vacío o demasiado largo.`);

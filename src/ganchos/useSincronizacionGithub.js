@@ -83,19 +83,20 @@ export function useSincronizacionGithub({
       setMensaje(`No se pudo consultar GitHub: ${error.message || error}`);
     }
   };
-  const conectar = async () => {
+  const conectar = async tokenSuministrado => {
     const api = typeof window === 'undefined' ? null : window.electronAPI;
     if (!api?.githubConnect) {
       setMensaje('La sincronización requiere la aplicación de escritorio Linux.');
       return;
     }
-    if (!token.trim()) {
+    const tokenAConectar = typeof tokenSuministrado === 'string' ? tokenSuministrado : token;
+    if (!tokenAConectar.trim()) {
       setMensaje('Pega el token personal de GitHub en el campo.');
       return;
     }
     setSincronizando(true);
     try {
-      await api.githubConnect(token.trim());
+      await api.githubConnect(tokenAConectar.trim());
       setToken('');
       limpiarConflicto();
       await refrescarEstado();

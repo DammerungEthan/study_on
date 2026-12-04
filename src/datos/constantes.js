@@ -57,6 +57,26 @@ export const PALETAS = {
     text: '#F0F3F8', muted: '#ADB8C8', accent: '#426A9F', accent2: '#368875',
     orange: '#B57B3C', pink: '#A45D80', danger: '#D65D6B', input: '#151E2B'
   },
+  'Pizarra azul': {
+    bg: '#171C24', panel: '#202833', panel2: '#2B3644', line: '#3B4858',
+    text: '#F0F3F7', muted: '#B3BFCC', accent: '#83A9D5', accent2: '#75B79F',
+    orange: '#D3A16C', pink: '#D08EAA', danger: '#EA8088', input: '#1B222C'
+  },
+  'Bosque apagado': {
+    bg: '#171D1A', panel: '#222A25', panel2: '#2D3831', line: '#405047',
+    text: '#EFF4EF', muted: '#B7C4BA', accent: '#94B99A', accent2: '#78BCAA',
+    orange: '#D0A16B', pink: '#D095A8', danger: '#E88382', input: '#1B241F'
+  },
+  'Ciruela nocturna': {
+    bg: '#1D1921', panel: '#29232E', panel2: '#362E3B', line: '#4B4053',
+    text: '#F5F0F6', muted: '#C2B6C8', accent: '#BD9BCD', accent2: '#83B8A7',
+    orange: '#D2A56E', pink: '#D49AB8', danger: '#EA858D', input: '#241E29'
+  },
+  'Arena nocturna': {
+    bg: '#211D19', panel: '#2D2822', panel2: '#3B332A', line: '#51463A',
+    text: '#F5F1E9', muted: '#C9BFAF', accent: '#D6B07A', accent2: '#8FBA9B',
+    orange: '#D9A866', pink: '#D49BAA', danger: '#E8887C', input: '#28231D'
+  },
   'Arcilla': {
     bg: '#F2EEE9', panel: '#FFFCF8', panel2: '#EAE2D9', line: '#DCD2C7',
     text: '#302B26', muted: '#655D54', accent: '#92563C', accent2: '#3D745B',
@@ -141,10 +161,15 @@ export const inicial = {
   metaMateriasTotal: 0,
   evaluaciones: [],
   preguntasEstudio: [],
+  historialRepasosEstudio: [],
   eventosSemana: [],
   tema: 'Violeta nocturno',
   tipografia: 'lato',
+  escalaTexto: 100,
   estiloControles: 'clasico',
+  paginaInicial: 'inicio',
+  tonoTemporizador: 'suave',
+  volumenTemporizador: 45,
   espacioTrabajo: 'ahora',
   distribucion: 'clasica',
   pantalla: 'Inicio',

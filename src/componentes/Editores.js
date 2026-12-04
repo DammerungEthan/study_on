@@ -272,8 +272,6 @@ export function DetalleBloque({
   bloque,
   T,
   C,
-  enabled,
-  onToggleDrag,
   onAddSubtask,
   onToggleSubtask,
   onTimeSubtask,
@@ -297,19 +295,7 @@ export function DetalleBloque({
         color: T.muted,
         fontSize: 11,
         marginTop: 5
-      }}>{bloque.fecha} · {bloque.dias || 1} día(s)</Text></View><Pressable onPress={onToggleDrag} style={{
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 9,
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderColor: T.line
-    }}><CasillaVerificacion checked={enabled} T={T} /><Text style={{
-        flex: 1,
-        color: T.text,
-        fontSize: 12,
-        fontWeight: '700'
-      }}>Permitir arrastrar bloques</Text><GripVertical size={16} color={T.muted} /></Pressable><Text style={{
+      }}>{bloque.fecha} · {bloque.dias || 1} día(s)</Text></View><Text style={{
       color: T.text,
       fontSize: 14,
       fontWeight: '800',

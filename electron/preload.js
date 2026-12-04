@@ -40,5 +40,48 @@ contextBridge.exposeInMainWorld('electronAPI', {
   githubConnect: async token => ipcRenderer.invoke('github:conectar', token),
   githubDisconnect: async () => ipcRenderer.invoke('github:desconectar'),
   githubSync: async (contenido, forzar = false) => ipcRenderer.invoke('github:sincronizar', { contenido, forzar }),
-  githubDownload: async () => ipcRenderer.invoke('github:descargar')
+  githubDownload: async () => ipcRenderer.invoke('github:descargar'),
+  openStudyWindow: contexto => ipcRenderer.invoke('estudio:abrir', contexto),
+  getStudyContext: () => ipcRenderer.invoke('estudio:contexto'),
+  updateStudyContext: contexto => ipcRenderer.invoke('estudio:actualizar', contexto),
+  studyAction: accion => ipcRenderer.invoke('estudio:accion', accion),
+  replyStudyAction: respuesta => ipcRenderer.invoke('estudio:responder-accion', respuesta),
+  updateTimer: timer => ipcRenderer.invoke('temporizador:actualizar', timer),
+  listMusic: () => ipcRenderer.invoke('musica:listar'),
+  importMusic: () => ipcRenderer.invoke('musica:importar'),
+  removeMusic: id => ipcRenderer.invoke('musica:eliminar', id),
+  musicUrl: id => `study-on://media/${encodeURIComponent(String(id || ''))}`,
+  onTimerExpired: callback => {
+    const listener = (_evento, detalle) => callback(detalle);
+    ipcRenderer.on('temporizador:vencido', listener);
+    return () => ipcRenderer.removeListener('temporizador:vencido', listener);
+  },
+  closeStudyWindow: () => ipcRenderer.invoke('estudio:cerrar'),
+  returnToMainWindow: () => ipcRenderer.invoke('estudio:volver'),
+  onStudyUpdate: callback => {
+    const listener = (_evento, contexto) => callback(contexto);
+    ipcRenderer.on('estudio:actualizar', listener);
+    return () => ipcRenderer.removeListener('estudio:actualizar', listener);
+  },
+  onStudyAction: callback => {
+    const listener = (_evento, accion) => callback(accion);
+    ipcRenderer.on('estudio:accion', listener);
+    return () => ipcRenderer.removeListener('estudio:accion', listener);
+  },
+  openSettingsWindow: contexto => ipcRenderer.invoke('configuracion:abrir', contexto),
+  getSettingsContext: () => ipcRenderer.invoke('configuracion:contexto'),
+  updateSettingsContext: contexto => ipcRenderer.invoke('configuracion:actualizar', contexto),
+  settingsAction: accion => ipcRenderer.invoke('configuracion:accion', accion),
+  closeSettingsWindow: () => ipcRenderer.invoke('configuracion:cerrar'),
+  returnToMainFromSettings: () => ipcRenderer.invoke('configuracion:volver'),
+  onSettingsUpdate: callback => {
+    const listener = (_evento, contexto) => callback(contexto);
+    ipcRenderer.on('configuracion:actualizar', listener);
+    return () => ipcRenderer.removeListener('configuracion:actualizar', listener);
+  },
+  onSettingsAction: callback => {
+    const listener = (_evento, accion) => callback(accion);
+    ipcRenderer.on('configuracion:accion', listener);
+    return () => ipcRenderer.removeListener('configuracion:accion', listener);
+  }
 });
