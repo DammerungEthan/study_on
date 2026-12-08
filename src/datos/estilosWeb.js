@@ -126,6 +126,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       outline: 2px solid ${tema.accent};
       outline-offset: 2px;
     }
+    
 
     [role="button"]:active, button:active { transform: translateY(1px); }
 
