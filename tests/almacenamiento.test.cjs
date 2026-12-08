@@ -5,11 +5,14 @@ const { cargarModulo } = require('./cargarModulo.cjs');
 const almacen = new Map();
 let fallarLectura = false;
 let fallarEscritura = false;
+let fallarBorrado = false;
+let fallarEnClave = null;
+let nombreErrorEscritura = 'QuotaExceededError';
 const asyncStorage = {
   async getItem(clave) { if (fallarLectura) throw new Error('cuota/lectura denegada'); return almacen.get(clave) ?? null; },
   async getAllKeys() { return [...almacen.keys()]; },
-  async setItem(clave, valor) { if (fallarEscritura) throw new Error('cuota agotada'); almacen.set(clave, valor); },
-  async removeItem(clave) { almacen.delete(clave); }
+  async setItem(clave, valor) { if (fallarEscritura || clave === fallarEnClave) throw Object.assign(new Error('fallo interno de almacenamiento'), { name: nombreErrorEscritura }); almacen.set(clave, valor); },
+  async removeItem(clave) { if (fallarBorrado) throw new Error('permiso denegado'); almacen.delete(clave); }
 };
 const storage = cargarModulo('src/datos/almacenamiento.js', { '@react-native-async-storage/async-storage': asyncStorage });
 
@@ -34,6 +37,28 @@ test('no entrega un estado para instalar si falla guardar una nota restaurada', 
   }), /No se pudieron guardar todos los apuntes/);
 });
 
+test('permite preparar las notas sin escribirlas antes de confirmar el estado principal', async () => {
+  let escrituras = 0;
+  const resultado = await storage.restaurarContenidosRespaldo({ semestres: [{ asignaturas: [{ notas: [{ id: 'n', contenido: '<p>nueva</p>' }] }] }] }, {
+    clave: 'restauracion-diferida', sanitizar: html => html, separarImagenes: async html => html,
+    guardarContenidos: async () => { escrituras += 1; return true; }, generarId: () => 'id', diferirGuardado: true
+  });
+  assert.equal(escrituras, 0);
+  assert.equal(resultado.contenidos.n, '<p>nueva</p>');
+});
+
+test('instala metadatos y notas como un lote y revierte el fallback si falla una escritura', async () => {
+  almacen.clear();
+  almacen.set('perfil', 'estado anterior');
+  almacen.set('perfil:nota:n1', 'nota anterior');
+  fallarEnClave = 'perfil:nota:n1';
+  const resultado = await storage.guardarDatosConContenidos('perfil', { tareas: [{ id: 'nueva' }] }, { n1: '<p>nueva nota</p>' });
+  fallarEnClave = null;
+  assert.equal(resultado.ok, false);
+  assert.equal(almacen.get('perfil'), 'estado anterior');
+  assert.equal(almacen.get('perfil:nota:n1'), 'nota anterior');
+});
+
 test('guarda, carga y respalda el cuerpo de una nota con fórmula e imagen referenciada', async () => {
   almacen.clear();
   const datos = { proyectos: [], semestres: [{ asignaturas: [{ notas: [{ id: 'n-1', titulo: 'Cálculo' }] }] }] };
@@ -47,19 +72,41 @@ test('guarda, carga y respalda el cuerpo de una nota con fórmula e imagen refer
 
 test('el respaldo portable conserva calificaciones por asignatura y es importable', () => {
   const datos = {
+    preferenciasMetricas: { orden: ['actividad'], visibles: ['actividad'] },
+    preguntasEstudio: [{ id: 'q1', pregunta: '¿Qué es una integral? $$\\int f(x)dx$$', respuesta: 'Una operación de acumulación.', imagenesPregunta: ['data:image/png;base64,AAAA'], imagenesRespuesta: ['data:image/jpeg;base64,BBBB'], asignaturaId: 'mat-1', proximaRevision: '2026-12-06' }],
+    historialRepasosEstudio: [{ id: 'r1', preguntaId: 'q1', asignaturaId: 'mat-1', fecha: '2026-12-05', resultado: 'bien' }],
     semestres: [{ id: 's1', asignaturas: [{ id: 'a1', nombre: 'Cálculo', evaluaciones: [
       { id: 'c1', nombre: 'Parcial', nota: 4.2, porcentaje: 30 }
     ] }] }],
     evaluaciones: [{ id: 'programada', titulo: 'Quiz', fecha: '2026-12-10' }]
   };
   const importado = storage.importarRespaldo(storage.exportarRespaldo(datos));
+  const exportado = JSON.parse(storage.exportarRespaldo(datos));
+  assert.equal(exportado.schemaVersion, 1);
+  assert.equal(exportado.appVersion, '1.0.0');
+  assert.deepEqual(importado.preferenciasMetricas, datos.preferenciasMetricas);
+  assert.deepEqual(importado.preguntasEstudio, datos.preguntasEstudio);
+  assert.deepEqual(importado.historialRepasosEstudio, datos.historialRepasosEstudio);
   assert.deepEqual(importado.semestres[0].asignaturas[0].evaluaciones, datos.semestres[0].asignaturas[0].evaluaciones);
   assert.equal(importado.evaluaciones[0].id, 'programada');
+});
+
+test('mantiene compatibilidad con respaldo antiguo y rechaza un esquema futuro sin tocarlo', () => {
+  const antiguo = JSON.stringify({ formato: 'study-on-respaldo', version: 1, datos: { tareas: [{ id: 't1', texto: 'Anterior' }] } });
+  assert.equal(storage.importarRespaldo(antiguo).tareas[0].id, 't1');
+  assert.equal(storage.importarRespaldo(JSON.stringify({ tareas: [{ id: 't2', texto: 'Formato directo' }] })).tareas[0].id, 't2');
+  const futuro = JSON.stringify({ formato: 'study-on-respaldo', schemaVersion: 2, appVersion: '2.0.0', datos: { tareas: [] } });
+  assert.throws(() => storage.importarRespaldo(futuro), /versión de Study On más nueva/);
+  assert.match(futuro, /schemaVersion/);
 });
 
 test('rechaza exportar un JSON que después no podría importarse por tamaño', () => {
   const grande = { tareas: [{ texto: 'x'.repeat(50 * 1024 * 1024) }] };
   assert.throws(() => storage.exportarRespaldo(grande), /no se podrá importar/);
+});
+
+test('prepara la estimación de tamaño portable sin referencia de límite indefinida', async () => {
+  await assert.doesNotReject(storage.incluirContenidosNotas({ proyectos: [], semestres: [] }, 'exportar-vacio', {}, true));
 });
 
 test('incluye y restaura los cuerpos de notas en la papelera de proyectos', async () => {
@@ -100,6 +147,18 @@ test('elimina el cuerpo guardado de forma idempotente', async () => {
   assert.equal(await storage.leerContenidoNota('test', 'borrar'), null);
 });
 
+test('informa si no pudo borrar un contenido en el almacenamiento local', async () => {
+  almacen.clear();
+  await storage.guardarContenidoNota('test', 'borrar-falla', '<p>Conservar</p>');
+  fallarBorrado = true;
+  try {
+    await assert.rejects(storage.borrarContenidoNota('test', 'borrar-falla'), /No se pudo borrar el contenido/);
+  } finally {
+    fallarBorrado = false;
+  }
+  assert.equal(await storage.leerContenidoNota('test', 'borrar-falla'), '<p>Conservar</p>');
+});
+
 test('un almacenamiento vacío no se confunde con una lectura fallida', async () => {
   almacen.clear();
   fallarLectura = false;
@@ -111,13 +170,46 @@ test('un almacenamiento vacío no se confunde con una lectura fallida', async ()
   fallarLectura = false;
 });
 
+test('informa si no pudo apartar el respaldo corrupto para recuperación', async () => {
+  almacen.clear();
+  fallarLectura = false;
+  almacen.set('corrupto-sin-copia', '{ roto');
+  fallarEscritura = true;
+  try {
+    const resultado = await storage.cargarDatos('corrupto-sin-copia');
+    assert.equal(resultado.copiaDañadaNoArchivada, true);
+    assert.match(resultado.error, /No se pudo apartar/);
+  } finally {
+    fallarEscritura = false;
+    almacen.clear();
+  }
+});
+
 test('informa el fallo de escritura cuando se agota la cuota del fallback', async () => {
   almacen.clear();
   fallarEscritura = true;
   const resultado = await storage.guardarDatos('cuota', { notas: [] });
   assert.equal(resultado.ok, false);
-  assert.match(resultado.error, /cuota agotada/);
+  assert.equal(resultado.errorCode, 'espacio');
   fallarEscritura = false;
+});
+
+test('clasifica permisos y fallos generales sin devolver mensajes técnicos del almacenamiento', async () => {
+  almacen.clear();
+  fallarEscritura = true;
+  try {
+    nombreErrorEscritura = 'SecurityError';
+    const permisos = await storage.guardarDatos('permisos', { tareas: [] });
+    assert.equal(permisos.errorCode, 'permisos');
+    assert.equal(permisos.error, undefined);
+    nombreErrorEscritura = 'UnknownError';
+    const generico = await storage.guardarDatos('fallo', { tareas: [] });
+    assert.equal(generico.errorCode, 'escritura');
+    assert.equal(generico.error, undefined);
+  } finally {
+    fallarEscritura = false;
+    nombreErrorEscritura = 'QuotaExceededError';
+  }
 });
 
 test('migra imagen base64 a Blob y cambia el HTML solo tras guardar con éxito', async () => {

@@ -84,7 +84,7 @@ export function ModalesInicio(props) {
           fontWeight: '800'
         }}>{vistaArrastre.nombre}</Text><Text style={{
           color: T.accent,
-          fontSize: 8,
+          fontSize: 10,
           fontWeight: '700',
           marginTop: 2
         }}>Suelta sobre otra fila</Text></View><GripVertical size={14} color={T.accent} /></View>}
@@ -161,7 +161,7 @@ export function ModalesInicio(props) {
                   borderColor: color.borde
                 }} /><Text style={{
                   color: T.text,
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: borradorNota.colorHoja === color.id ? '800' : '600'
                 }}>{color.nombre}</Text></Pressable>)}</View></View><View style={{
             flexDirection: 'row',
@@ -346,7 +346,7 @@ export function ModalesInicio(props) {
                 fontSize: 10,
                 fontWeight: '800'
               }}>Eliminar</Text></Pressable></View></Pressable></Pressable></Modal>}
- {aviso ? <Pressable onPress={() => setAviso('')} style={{
+ {aviso ? <Pressable onPress={() => setAviso('')} accessibilityRole="alert" accessibilityLabel={`Aviso: ${aviso}. Toca para cerrar.`} style={{
       position: 'absolute',
       left: 16,
       right: 16,

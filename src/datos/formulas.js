@@ -43,7 +43,7 @@ const obtenerCssKatex = async () => {
     }
     return reglas.join('\n');
   } catch (error) {
-    console.error('No se pudo obtener el CSS de KaTeX:', error);
+    console.error('No se pudo obtener el estilo de KaTeX.', error?.name || 'Error');
     return '';
   }
 };

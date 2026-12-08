@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { normalizarDimensionesTabla } from '../datos/tablasNotas';
 export function DialogoTabla(props) {
   const {
     visible,
@@ -75,7 +76,7 @@ export function DialogoTabla(props) {
           color: T.muted,
           fontSize: 10,
           textAlign: 'center'
-        }}>{Math.max(1, Number.parseInt(filas, 10) || 1)} filas × {Math.max(1, Number.parseInt(columnas, 10) || 1)} columnas</Text><View style={{
+        }}>{(() => { const medida = normalizarDimensionesTabla(filas, columnas); return `${medida.filas} filas × ${medida.columnas} columnas (${medida.celdas} celdas; máximo 120)`; })()}</Text><View style={{
           flexDirection: 'row',
           justifyContent: 'flex-end',
           gap: 8

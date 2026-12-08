@@ -24,6 +24,17 @@ test('normaliza un cronómetro persistido válido', () => {
   assert.equal(timer.target.tareaId, 't-1');
 });
 
+test('una cuenta atrás activa conserva su marca de vencimiento al restaurar', () => {
+  const timer = normalizarTemporizadorPersistido({
+    running: true, mode: 'countdown', inicioTramo: 1000, tiempoAcumuladoMs: 0,
+    durationSec: 600, dueAt: 601000, target: { asignaturaId: 'a1' }
+  });
+  assert.equal(timer.running, true);
+  assert.equal(timer.dueAt, 601000);
+  assert.equal(timer.durationSec, 600);
+  assert.equal(timer.target.asignaturaId, 'a1');
+});
+
 test('rechaza valores corruptos sin lanzar y preserva un temporizador completo', () => {
   assert.equal(normalizarTemporizadorPersistido('{ json roto'), null);
   assert.equal(normalizarTemporizadorPersistido('null'), null);

@@ -30,4 +30,21 @@ function hayConflictoGitHub(shaRemoto, ultimoShaConocido, forzar = false) {
   return !forzar && (shaRemoto || null) !== (ultimoShaConocido || null);
 }
 
-module.exports = { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp, hayConflictoGitHub };
+function clasificarErrorEscritura(error) {
+  const codigo = typeof error?.code === 'string' ? error.code : '';
+  if (['ENOSPC', 'EDQUOT'].includes(codigo)) return 'espacio';
+  if (['EACCES', 'EPERM', 'EROFS'].includes(codigo)) return 'permisos';
+  if (codigo === 'EFBIG') return 'limite';
+  return 'escritura';
+}
+
+function mostrarVentanaPantallaCompleta(ventana) {
+  if (!ventana || ventana.isDestroyed()) return false;
+  if (ventana.isMinimized()) ventana.restore();
+  ventana.setFullScreen(true);
+  ventana.show();
+  ventana.focus();
+  return true;
+}
+
+module.exports = { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp, hayConflictoGitHub, clasificarErrorEscritura, mostrarVentanaPantallaCompleta };

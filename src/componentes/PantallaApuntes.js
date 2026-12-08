@@ -122,7 +122,7 @@ export function PantallaApuntes(props) {
                   borderColor: ordenArbol === valor ? T.accent : T.line
                 }}><Text style={{
                     color: ordenArbol === valor ? T.accent : T.muted,
-                    fontSize: 8,
+                    fontSize: 10,
                     fontWeight: '700'
                   }}>{texto}</Text></Pressable>)}</View></ScrollView>
         <ScrollView style={{
@@ -150,7 +150,7 @@ export function PantallaApuntes(props) {
                 }}><GripVertical size={12} color={T.muted} /></View><BookOpen size={12} color={T.muted} /><Text numberOfLines={2} style={{
                   flex: 1,
                   color: T.text,
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: notaActiva?.id === n.id ? '800' : '600'
                 }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
           {carpetasOrdenadas.map(carpeta => {
@@ -194,11 +194,11 @@ export function PantallaApuntes(props) {
                       }} /><Folder size={13} color={T.accent} /><Text numberOfLines={1} style={{
                         flex: 1,
                         color: T.text,
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: '700'
                       }}>{carpeta.nombre}</Text><Text style={{
                         color: T.muted,
-                        fontSize: 8
+                        fontSize: 10
                       }}>{notasCarpeta.length}</Text></Pressable>
                 <Pressable onPress={() => abrirFormularioNota(carpeta.id)} accessibilityLabel="Crear nota en carpeta" style={{
                       padding: 6
@@ -229,14 +229,14 @@ export function PantallaApuntes(props) {
                     }}><GripVertical size={11} color={T.muted} /></View><BookOpen size={11} color={T.muted} /><Text numberOfLines={2} style={{
                       flex: 1,
                       color: T.text,
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: notaActiva?.id === n.id ? '800' : '500'
                     }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
             </View>;
               })}
           {!notasAsignatura.length && !carpetasAsignatura.length && <Text style={{
                 color: T.muted,
-                fontSize: 9,
+                fontSize: 10,
                 padding: 5
               }}>Crea una nota o carpeta para empezar.</Text>}
         </ScrollView>

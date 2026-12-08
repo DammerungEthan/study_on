@@ -27,14 +27,14 @@ export function useSincronizacionGithub({
     const api = typeof window === 'undefined' ? null : window.electronAPI;
     if (!api?.githubSync) {
       setMensaje('La sincronización con GitHub está disponible en la aplicación de escritorio Linux.');
-      return;
+      return false;
     }
     if (enCursoRef.current) {
       if (!forzar) {
         clearTimeout(temporizadorRef.current);
         temporizadorRef.current = setTimeout(() => sincronizarRef.current?.(), 1500);
       }
-      return;
+      return false;
     }
     enCursoRef.current = true;
     setSincronizando(true);
@@ -47,18 +47,24 @@ export function useSincronizacionGithub({
         conflictoRef.current = true;
         setConflicto(true);
         setMensaje('La copia de GitHub cambió desde la última sincronización. Descárgala o confirma que quieres reemplazarla.');
+        return false;
       } else if (resultado?.ok) {
         limpiarConflicto();
         setMensaje(resultado.sinCambios ? 'GitHub ya tiene la versión más reciente.' : `Respaldo sincronizado · ${new Date(resultado.ultimaSincronizacion).toLocaleString('es')}`);
-        setEstado({
-          ...(await api.githubStatus()),
-          disponible: true
-        });
+        try {
+          setEstado({ ...(await api.githubStatus()), disponible: true });
+        } catch (error) {
+          console.error('No se pudo actualizar el estado después de sincronizar.', error?.name || 'Error');
+          setMensaje('El respaldo se sincronizó, pero no se pudo actualizar el estado de GitHub. Vuelve a consultar el estado.');
+        }
+        return true;
       } else {
         throw new Error('GitHub no confirmó la sincronización.');
       }
     } catch (error) {
-      setMensaje(`No se pudo sincronizar: ${error.message || error}`);
+      console.error('No se pudo sincronizar el respaldo de GitHub.', error?.name || 'Error');
+      setMensaje('No se pudo sincronizar el respaldo. Revisa la conexión, los permisos y el estado del repositorio.');
+      return false;
     } finally {
       enCursoRef.current = false;
       setSincronizando(false);
@@ -80,19 +86,21 @@ export function useSincronizacionGithub({
         disponible: true
       });
     } catch (error) {
-      setMensaje(`No se pudo consultar GitHub: ${error.message || error}`);
+      console.error('No se pudo consultar el estado de GitHub.', error?.name || 'Error');
+      setMensaje('No se pudo consultar GitHub. Revisa la conexión e inténtalo de nuevo.');
+      return false;
     }
   };
   const conectar = async tokenSuministrado => {
     const api = typeof window === 'undefined' ? null : window.electronAPI;
     if (!api?.githubConnect) {
       setMensaje('La sincronización requiere la aplicación de escritorio Linux.');
-      return;
+      return false;
     }
     const tokenAConectar = typeof tokenSuministrado === 'string' ? tokenSuministrado : token;
     if (!tokenAConectar.trim()) {
       setMensaje('Pega el token personal de GitHub en el campo.');
-      return;
+      return false;
     }
     setSincronizando(true);
     try {
@@ -103,8 +111,11 @@ export function useSincronizacionGithub({
       setMensaje('Cuenta conectada. Comprobando si ya existe un respaldo remoto…');
       clearTimeout(temporizadorRef.current);
       temporizadorRef.current = setTimeout(() => sincronizarRef.current?.(), 800);
+      return true;
     } catch (error) {
-      setMensaje(`No se pudo conectar: ${error.message || error}`);
+      console.error('No se pudo conectar la cuenta de GitHub.', error?.name || 'Error');
+      setMensaje('No se pudo conectar con GitHub. Revisa el token y los permisos del repositorio.');
+      return false;
     } finally {
       setSincronizando(false);
     }
@@ -116,8 +127,11 @@ export function useSincronizacionGithub({
       limpiarConflicto();
       setMensaje('GitHub desconectado. El archivo remoto permanece en el repositorio.');
       await refrescarEstado();
+      return true;
     } catch (error) {
-      setMensaje(`No se pudo desconectar: ${error.message || error}`);
+      console.error('No se pudo desconectar GitHub.', error?.name || 'Error');
+      setMensaje('No se pudo desconectar GitHub. El respaldo remoto no se modificó; vuelve a intentarlo.');
+      return false;
     }
   };
   useEffect(() => {

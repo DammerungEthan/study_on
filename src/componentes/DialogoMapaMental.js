@@ -44,12 +44,12 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
           <Pressable onPress={agregarRama} disabled={mapa.ramas.length >= 12} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: T.accent, opacity: mapa.ramas.length >= 12 ? 0.5 : 1 }}><Plus size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>Rama</Text></Pressable>
         </View>
         <TextInput value={mapa.centro} onChangeText={centro => setMapa(actual => ({ ...actual, centro: centro.slice(0, 120) }))} placeholder="Tema central" placeholderTextColor={T.muted} accessibilityLabel="Tema central del mapa mental" style={{ color: T.text, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line, borderRadius: 8, padding: 9, fontSize: 11 }} />
-        {errorValidacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 9 }}>{errorValidacion}</Text> : null}
+        {errorValidacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10 }}>{errorValidacion}</Text> : null}
 
         <ScrollView style={{ maxHeight: compacto ? 220 : 300 }} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
           {mapa.ramas.map((rama, indice) => <View key={rama.id} style={{ padding: 9, borderWidth: 1, borderColor: T.line, borderRadius: 10, backgroundColor: T.panel2, gap: 7 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ width: 22, color: T.muted, fontSize: 9, fontWeight: '700' }}>{String(indice + 1).padStart(2, '0')}</Text>
+              <Text style={{ width: 22, color: T.muted, fontSize: 10, fontWeight: '700' }}>{String(indice + 1).padStart(2, '0')}</Text>
               <TextInput value={rama.texto} onChangeText={texto => actualizarRama(rama.id, { texto: texto.slice(0, 120) })} placeholder="Idea principal" placeholderTextColor={T.muted} accessibilityLabel={`Rama ${indice + 1}`} style={{ flex: 1, minWidth: 80, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 7, fontSize: 10 }} />
               {botonIcono(ArrowUp, 'Mover rama hacia arriba', () => moverRama(indice, -1), T, indice === 0)}
               {botonIcono(ArrowDown, 'Mover rama hacia abajo', () => moverRama(indice, 1), T, indice === mapa.ramas.length - 1)}
@@ -58,19 +58,19 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
             </View>
             {rama.hijos.map((hijo, hijoIndice) => <View key={hijo.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 28 }}>
               <Text style={{ color: T.accent, fontSize: 12 }}>↳</Text>
-              <TextInput value={hijo.texto} onChangeText={texto => actualizarRama(rama.id, { hijos: rama.hijos.map(item => item.id === hijo.id ? { ...item, texto: texto.slice(0, 120) } : item) })} placeholder={`Subidea ${hijoIndice + 1}`} placeholderTextColor={T.muted} accessibilityLabel={`Subidea ${hijoIndice + 1} de la rama ${indice + 1}`} style={{ flex: 1, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 6, fontSize: 9 }} />
+              <TextInput value={hijo.texto} onChangeText={texto => actualizarRama(rama.id, { hijos: rama.hijos.map(item => item.id === hijo.id ? { ...item, texto: texto.slice(0, 120) } : item) })} placeholder={`Subidea ${hijoIndice + 1}`} placeholderTextColor={T.muted} accessibilityLabel={`Subidea ${hijoIndice + 1} de la rama ${indice + 1}`} style={{ flex: 1, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 6, fontSize: 10 }} />
               {botonIcono(Trash2, 'Eliminar subidea', () => actualizarRama(rama.id, { hijos: rama.hijos.filter(item => item.id !== hijo.id) }), T)}
             </View>)}
           </View>)}
         </ScrollView>
 
         <View style={{ gap: 7 }}>
-          <Text style={{ color: T.muted, fontSize: 9, fontWeight: '700', letterSpacing: 0.7 }}>VISTA PREVIA · {mapa.ramas.length} RAMAS</Text>
+          <Text style={{ color: T.muted, fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }}>VISTA PREVIA · {mapa.ramas.length} RAMAS</Text>
           <View style={{ alignItems: 'center', padding: 12, borderWidth: 1, borderColor: T.line, borderRadius: 12, backgroundColor: T.panel2, gap: 10 }}>
             <View style={{ maxWidth: '90%', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: T.accent }}><Text numberOfLines={2} style={{ color: '#fff', fontSize: 10, fontWeight: '800', textAlign: 'center' }}>{mapa.centro || 'Tema central'}</Text></View>
             <View style={{ width: 1, height: 12, backgroundColor: T.accent }} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7 }}>
-              {mapa.ramas.map(rama => <View key={rama.id} style={{ maxWidth: compacto ? 135 : 180, minWidth: 82, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.accent + '88', gap: 5 }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 9, fontWeight: '700', textAlign: 'center' }}>{rama.texto || 'Nueva rama'}</Text>{rama.hijos.filter(hijo => hijo.texto.trim()).map(hijo => <Text key={hijo.id} numberOfLines={1} style={{ color: T.muted, fontSize: 8, textAlign: 'center' }}>↳ {hijo.texto}</Text>)}</View>)}
+              {mapa.ramas.map(rama => <View key={rama.id} style={{ maxWidth: compacto ? 135 : 180, minWidth: 82, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.accent + '88', gap: 5 }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 10, fontWeight: '700', textAlign: 'center' }}>{rama.texto || 'Nueva rama'}</Text>{rama.hijos.filter(hijo => hijo.texto.trim()).map(hijo => <Text key={hijo.id} numberOfLines={1} style={{ color: T.muted, fontSize: 10, textAlign: 'center' }}>↳ {hijo.texto}</Text>)}</View>)}
             </View>
           </View>
         </View>

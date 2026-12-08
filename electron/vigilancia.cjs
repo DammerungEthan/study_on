@@ -1,4 +1,6 @@
 // Watcher de desarrollo: recompila y recarga la ventana tras cambios de fuente.
+const path = require('node:path');
+
 function observarCambios({ ventana, carpetaAplicacion, fs, spawn }) {
   const carpetas = ['src', 'src/pantallas', 'src/componentes', 'src/datos'];
   const archivos = ['App.js', 'app.json', 'package.json', 'babel.config.js', 'metro.config.js', 'tsconfig.json'];
@@ -49,7 +51,7 @@ function observarCambios({ ventana, carpetaAplicacion, fs, spawn }) {
     try {
       observadores.push(fs.watch(path.join(carpetaAplicacion, archivo), () => programar('.', archivo)));
     } catch (error) {
-      if (error.code !== 'ENOENT') console.warn(`No se pudo observar ${archivo}:`, error.message);
+      if (error.code !== 'ENOENT') console.warn('No se pudo observar un archivo de desarrollo.', error?.name || 'Error');
     }
   }
 
@@ -57,7 +59,7 @@ function observarCambios({ ventana, carpetaAplicacion, fs, spawn }) {
     try {
       observadores.push(fs.watch(path.join(carpetaAplicacion, carpeta), (_tipo, nombre) => programar(carpeta, nombre)));
     } catch (error) {
-      console.warn(`No se pudo observar ${carpeta}:`, error.message);
+      console.warn('No se pudo observar una carpeta de desarrollo.', error?.name || 'Error');
     }
   }
 

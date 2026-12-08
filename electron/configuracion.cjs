@@ -2,7 +2,7 @@ const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 const METRICAS = ['anio', 'mes', 'semana', 'dia', 'racha'];
 const PAGINAS_INICIALES = ['inicio', 'calendario', 'universidad', 'proyectos'];
 const TONOS_TEMPORIZADOR = ['silencio', 'suave', 'campana', 'doble'];
-const CAMPOS_PREFERENCIAS = ['tema', 'tipografia', 'estiloControles', 'escalaTexto', 'paginaInicial', 'tonoTemporizador', 'volumenTemporizador', 'arrastrarHabilitado', 'metaSemanalMinutos', 'preferenciasMetricas', 'sincronizacionGithub'];
+const CAMPOS_PREFERENCIAS = ['tema', 'tipografia', 'estiloControles', 'escalaTexto', 'paginaInicial', 'tonoTemporizador', 'volumenTemporizador', 'playlistMusicaInicial', 'volumenMusicaInicial', 'repetirMusica', 'aleatorioMusica', 'pausarMusicaAlTerminarTemporizador', 'mostrarAppAlVencerTemporizador', 'reducirMovimiento', 'arrastrarHabilitado', 'metaSemanalMinutos', 'preferenciasMetricas', 'sincronizacionGithub'];
 
 function normalizarContextoConfiguracion(entrada = {}) {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error('El estado de Configuración no es válido.');
@@ -29,10 +29,17 @@ function normalizarContextoConfiguracion(entrada = {}) {
       tema: typeof datos.tema === 'string' ? datos.tema.slice(0, 80) : 'Violeta nocturno',
       tipografia: typeof datos.tipografia === 'string' ? datos.tipografia.slice(0, 80) : 'lato',
       estiloControles: typeof datos.estiloControles === 'string' ? datos.estiloControles.slice(0, 80) : 'clasico',
-      escalaTexto: Math.max(85, Math.min(130, Math.round(Number(datos.escalaTexto) || 100))),
+      escalaTexto: Math.max(85, Math.min(125, Math.round(Number(datos.escalaTexto) || 100))),
       paginaInicial: PAGINAS_INICIALES.includes(datos.paginaInicial) ? datos.paginaInicial : 'inicio',
       tonoTemporizador: TONOS_TEMPORIZADOR.includes(datos.tonoTemporizador) ? datos.tonoTemporizador : 'suave',
       volumenTemporizador: Number.isFinite(Number(datos.volumenTemporizador)) ? Math.max(0, Math.min(100, Math.round(Number(datos.volumenTemporizador)))) : 45,
+      playlistMusicaInicial: ['general', 'concentracion'].includes(datos.playlistMusicaInicial) ? datos.playlistMusicaInicial : 'general',
+      volumenMusicaInicial: Number.isFinite(Number(datos.volumenMusicaInicial)) ? Math.max(0, Math.min(100, Math.round(Number(datos.volumenMusicaInicial)))) : 45,
+      repetirMusica: datos.repetirMusica === true,
+      aleatorioMusica: datos.aleatorioMusica === true,
+      pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador === true,
+      mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador === true,
+      reducirMovimiento: datos.reducirMovimiento === true,
       arrastrarHabilitado: datos.arrastrarHabilitado === true,
       metaSemanalMinutos: Math.max(0, Math.min(10080, Math.round(Number(datos.metaSemanalMinutos) || 0))),
       preferenciasMetricas: { orden: lista(preferenciasMetricas.orden), visibles: lista(preferenciasMetricas.visibles) },
@@ -50,7 +57,7 @@ function normalizarAccionConfiguracion(entrada) {
     let valor = entrada.valor;
     if (campo === 'escalaTexto') {
       if (!Number.isFinite(Number(valor))) throw new Error('La escala de interfaz debe ser un número.');
-      valor = Math.max(85, Math.min(130, Math.round(Number(valor))));
+      valor = Math.max(85, Math.min(125, Math.round(Number(valor))));
     } else if (campo === 'paginaInicial') {
       if (!PAGINAS_INICIALES.includes(valor)) throw new Error('La pestaña inicial no es válida.');
     } else if (campo === 'tonoTemporizador') {
@@ -58,6 +65,13 @@ function normalizarAccionConfiguracion(entrada) {
     } else if (campo === 'volumenTemporizador') {
       if (!Number.isFinite(Number(valor))) throw new Error('El volumen del tono no es válido.');
       valor = Math.max(0, Math.min(100, Math.round(Number(valor))));
+    } else if (campo === 'volumenMusicaInicial') {
+      if (!Number.isFinite(Number(valor))) throw new Error('El volumen de música no es válido.');
+      valor = Math.max(0, Math.min(100, Math.round(Number(valor))));
+    } else if (campo === 'playlistMusicaInicial') {
+      if (!['general', 'concentracion'].includes(valor)) throw new Error('La playlist inicial no es válida.');
+    } else if (['repetirMusica', 'aleatorioMusica', 'pausarMusicaAlTerminarTemporizador', 'mostrarAppAlVencerTemporizador', 'reducirMovimiento'].includes(campo)) {
+      if (typeof valor !== 'boolean') throw new Error('La preferencia debe ser booleana.');
     } else if (campo === 'arrastrarHabilitado') {
       if (typeof valor !== 'boolean') throw new Error('La preferencia de arrastre no es válida.');
     } else if (campo === 'metaSemanalMinutos') {

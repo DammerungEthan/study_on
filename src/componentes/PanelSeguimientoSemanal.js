@@ -56,27 +56,27 @@ export function PanelSeguimientoSemanal({ registros, tareas, eventos, rango, tem
         <CalendarClock size={14} color={T.accent} />
         <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Planificado y estudiado</Text>
       </View>
-      <Text style={{ color: T.muted, fontSize: 9 }}>Semana del {etiquetaSemana}</Text>
+      <Text style={{ color: T.muted, fontSize: 10 }}>Semana del {etiquetaSemana}</Text>
     </View>
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1, padding: 9, borderRadius: 9, backgroundColor: T.panel2 }}>
-        <Text style={{ color: T.muted, fontSize: 9 }}>Planificado</Text>
+        <Text style={{ color: T.muted, fontSize: 10 }}>Planificado</Text>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{formatearAcumulado(resumen.planificado * 60)}</Text>
       </View>
       <View style={{ flex: 1, padding: 9, borderRadius: 9, backgroundColor: T.panel2 }}>
-        <Text style={{ color: T.muted, fontSize: 9 }}>Estudiado</Text>
+        <Text style={{ color: T.muted, fontSize: 10 }}>Estudiado</Text>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{formatearAcumulado(resumen.estudiado)}</Text>
       </View>
     </View>
     {resumen.planificado > 0 && <View style={{ gap: 5 }}>
       {barra(porcentajePlan)}
-      <Text style={{ color: T.muted, fontSize: 9 }}>{Math.round(porcentajePlan)}% del tiempo estimado</Text>
+      <Text style={{ color: T.muted, fontSize: 10 }}>{Math.round(porcentajePlan)}% del tiempo estimado</Text>
     </View>}
     {metaSegundos > 0 && <View style={{ gap: 5 }}>
       {barra(porcentajeMeta)}
-      <Text style={{ color: T.muted, fontSize: 9 }}>Meta semanal: {formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
+      <Text style={{ color: T.muted, fontSize: 10 }}>Meta semanal: {formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
     </View>}
-    <Text style={{ color: T.muted, fontSize: 8, lineHeight: 12 }}>
+    <Text style={{ color: T.muted, fontSize: 10, lineHeight: 12 }}>
       Planeado = estimaciones de tareas (incluidas las completadas) + duración de eventos horarios; puede haber solapamientos. Todas las sesiones cuentan en el total, tengan o no proyecto o asignatura; las pausas no suman.
     </Text>
   </View>;

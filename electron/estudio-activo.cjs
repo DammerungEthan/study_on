@@ -2,6 +2,7 @@ const MAX_ASIGNATURAS_ESTUDIO = 10000;
 const MAX_PREGUNTAS_ESTUDIO = 5000;
 const MAX_HISTORIAL_REPASOS = 100000;
 const MAX_BYTES_ESTUDIO = 50 * 1024 * 1024;
+const TIPOS_EJERCICIO = ['recordar', 'explicar', 'comparar', 'resolver', 'aplicar'];
 
 const texto = (valor, maximo, etiqueta, permitirVacio = false) => {
   if (typeof valor !== 'string' || valor.length > maximo || (!permitirVacio && !valor.trim())) {
@@ -11,6 +12,37 @@ const texto = (valor, maximo, etiqueta, permitirVacio = false) => {
 };
 
 const identificador = (valor, etiqueta) => texto(valor, 160, etiqueta);
+const normalizarTipoEjercicio = valor => {
+  const tipo = valor || 'recordar';
+  if (!TIPOS_EJERCICIO.includes(tipo)) throw new Error('El tipo de ejercicio no es válido.');
+  return tipo;
+};
+const normalizarImagenesTarjeta = (imagenes, etiqueta) => {
+  if (imagenes === undefined) return [];
+  if (!Array.isArray(imagenes) || imagenes.length > 4) throw new Error(`${etiqueta} supera el máximo de 4 imágenes.`);
+  return imagenes.map(imagen => {
+    if (typeof imagen !== 'string' || !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]*={0,2}$/.test(imagen)) throw new Error(`${etiqueta} contiene un formato de imagen no permitido.`);
+    const bytes = Math.floor(imagen.slice(imagen.indexOf(',') + 1).length * 3 / 4);
+    if (bytes > 2 * 1024 * 1024) throw new Error('Cada imagen de tarjeta debe ocupar como máximo 2 MB.');
+    return imagen;
+  });
+};
+const normalizarMediosTarjeta = (pregunta, respuesta) => {
+  const imagenesPregunta = normalizarImagenesTarjeta(pregunta, 'La pregunta');
+  const imagenesRespuesta = normalizarImagenesTarjeta(respuesta, 'La respuesta');
+  const bytes = [...imagenesPregunta, ...imagenesRespuesta].reduce((total, imagen) => total + Math.floor(imagen.slice(imagen.indexOf(',') + 1).length * 3 / 4), 0);
+  if (bytes > 8 * 1024 * 1024) throw new Error('Las imágenes de una tarjeta no pueden superar 8 MB en total.');
+  return { imagenesPregunta, imagenesRespuesta };
+};
+const normalizarOclusiones = lista => {
+  if (lista === undefined) return [];
+  if (!Array.isArray(lista) || lista.length > 100) throw new Error('La tarjeta contiene demasiadas regiones de oclusión.');
+  return lista.filter(item => item && ['rect', 'ellipse', 'polygon', 'text'].includes(item.tipo)).map(item => {
+    const porcentaje = valor => Number.isFinite(Number(valor)) ? Math.max(0, Math.min(1, Number(valor))) : 0;
+    const points = Array.isArray(item.points) ? item.points.slice(0, 200).filter(p => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))).map(p => ({ x: porcentaje(p.x), y: porcentaje(p.y) })) : [];
+    return { tipo: item.tipo, top: porcentaje(item.top), left: porcentaje(item.left), width: porcentaje(item.width), height: porcentaje(item.height), rx: porcentaje(item.rx), ry: porcentaje(item.ry), angle: Number.isFinite(Number(item.angle)) ? Math.max(-360, Math.min(360, Number(item.angle))) : 0, points, texto: texto(item.texto || '', 300, 'La etiqueta de oclusión', true) };
+  });
+};
 const fechaCivilValida = valor => {
   if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
   const [anio, mes, dia] = valor.split('-').map(Number);
@@ -50,8 +82,12 @@ function normalizarContextoEstudio(entrada = {}) {
       notaId: typeof item.notaId === 'string' ? item.notaId : null,
       notaTitulo: texto(item.notaTitulo || '', 200, 'El título de nota de tarjeta', true),
       tema: texto(item.tema || '', 200, 'El tema de tarjeta', true),
+      pista: texto(item.pista || '', 1000, 'La pista de tarjeta', true),
+      tipoEjercicio: TIPOS_EJERCICIO.includes(item.tipoEjercicio) ? item.tipoEjercicio : 'recordar',
       pregunta: texto(item.pregunta, 10000, 'El enunciado de tarjeta'),
       respuesta: texto(item.respuesta, 20000, 'La respuesta de tarjeta'),
+      ...normalizarMediosTarjeta(item.imagenesPregunta, item.imagenesRespuesta),
+      oclusionesPregunta: normalizarOclusiones(item.oclusionesPregunta),
       creadaEn: Number.isFinite(item.creadaEn) ? item.creadaEn : 0,
       proximaRevision: texto(item.proximaRevision || '', 10, 'La fecha de repaso', true),
       intervaloDias: Math.max(0, Math.min(365, Math.round(Number(item.intervaloDias) || 0))),
@@ -72,10 +108,22 @@ function normalizarContextoEstudio(entrada = {}) {
   const asignaturaId = typeof entrada.asignaturaId === 'string' && idsAsignaturas.has(entrada.asignaturaId) ? entrada.asignaturaId : null;
   const contexto = {
     asignaturas, preguntas, historialRepasos, asignaturaId,
-    tema: typeof entrada.tema === 'string' && entrada.tema.length <= 80 ? entrada.tema : 'Violeta nocturno'
+    tema: typeof entrada.tema === 'string' && entrada.tema.length <= 80 ? entrada.tema : 'Violeta nocturno',
+    estiloControles: ['clasico', 'plano', 'moderno'].includes(entrada.estiloControles) ? entrada.estiloControles : 'clasico',
+    tipografia: ['lato', 'noto-sans', 'academica'].includes(entrada.tipografia) ? entrada.tipografia : 'lato',
+    escalaTexto: Math.max(85, Math.min(125, Math.round(Number(entrada.escalaTexto) || 100))),
+    reducirMovimiento: entrada.reducirMovimiento === true
   };
   if (Buffer.byteLength(JSON.stringify(contexto), 'utf8') > MAX_BYTES_ESTUDIO) throw new Error('El estado de Estudio activo supera el límite de 50 MB.');
   return contexto;
+}
+
+function combinarContextoEstudio(entrada, anterior) {
+  const fuente = { ...(entrada || {}) };
+  if (fuente.historialRepasos === undefined && Array.isArray(anterior?.historialRepasos)) {
+    fuente.historialRepasos = anterior.historialRepasos;
+  }
+  return normalizarContextoEstudio(fuente);
 }
 
 function normalizarAccionEstudio(entrada) {
@@ -90,8 +138,12 @@ function normalizarAccionEstudio(entrada) {
       asignaturaId: identificador(valores.asignaturaId, 'El identificador de asignatura'),
       notaId: valores.notaId === null || valores.notaId === undefined || valores.notaId === '' ? null : identificador(valores.notaId, 'El identificador de nota'),
       tema: texto(valores.tema || '', 200, 'El tema de tarjeta', true),
+      pista: texto(valores.pista || '', 1000, 'La pista de tarjeta', true),
+      tipoEjercicio: normalizarTipoEjercicio(valores.tipoEjercicio),
       pregunta: texto(valores.pregunta, 10000, 'El enunciado de tarjeta'),
-      respuesta: texto(valores.respuesta, 20000, 'La respuesta de tarjeta')
+      respuesta: texto(valores.respuesta, 20000, 'La respuesta de tarjeta'),
+      ...normalizarMediosTarjeta(valores.imagenesPregunta, valores.imagenesRespuesta),
+      oclusionesPregunta: normalizarOclusiones(valores.oclusionesPregunta)
     };
   }
   if (entrada.tipo === 'importar') {
@@ -105,8 +157,12 @@ function normalizarAccionEstudio(entrada) {
         asignaturaId,
         notaId: item.notaId === null || item.notaId === undefined || item.notaId === '' ? null : identificador(item.notaId, 'El identificador de nota'),
         tema: texto(item.tema || '', 200, 'El tema de tarjeta', true),
+        pista: texto(item.pista || '', 1000, 'La pista de tarjeta', true),
+        tipoEjercicio: normalizarTipoEjercicio(item.tipoEjercicio),
         pregunta: texto(item.pregunta, 10000, 'El enunciado de tarjeta'),
-        respuesta: texto(item.respuesta, 20000, 'La respuesta de tarjeta')
+        respuesta: texto(item.respuesta, 20000, 'La respuesta de tarjeta'),
+        ...normalizarMediosTarjeta(item.imagenesPregunta, item.imagenesRespuesta),
+        oclusionesPregunta: normalizarOclusiones(item.oclusionesPregunta)
       };
     });
     return { tipo: 'importar', asignaturaId, operaciones };
@@ -119,4 +175,4 @@ function normalizarAccionEstudio(entrada) {
   throw new Error('La acción de Estudio activo no está permitida.');
 }
 
-module.exports = { normalizarContextoEstudio, normalizarAccionEstudio };
+module.exports = { normalizarContextoEstudio, combinarContextoEstudio, normalizarAccionEstudio };

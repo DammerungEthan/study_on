@@ -1,16 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { crearDiasDelAnio, formatearAcumulado, normalizarDatos } from '../datos/normalizacion';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { crearDiasActividadDelAnio, crearDiasDelAnio, formatearAcumulado, normalizarDatos } from '../datos/normalizacion';
 import { crearEstilosGlobales } from '../datos/estilosWeb';
 import { calcularDesplazamientoTimeline } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
-import { Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
 import { Activity, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
-import { cargarDatos, guardarDatos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
+import { desvincularRegistrosProyecto } from '../datos/eliminacionProyecto';
+import { desvincularAsignaturas, resumirEliminacionAsignaturas } from '../datos/desvincularAsignaturas';
+import { eliminarTareaConVinculos } from '../datos/eliminacionTarea';
+import { cargarDatos, guardarDatos, guardarDatosConContenidos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
-import { MAX_BYTES_RESPALDO } from '../datos/validacionRespaldo';
+import { MAX_BYTES_RESPALDO, mensajeErrorImportacionRespaldo } from '../datos/validacionRespaldo';
 import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../datos/estadisticas';
 import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { prepararAudioTemporizador, reproducirTonoTemporizador } from '../datos/sonidoTemporizador';
@@ -29,13 +32,20 @@ import { ModalesInicio } from '../componentes/ModalesInicio';
 import { PanelEstadisticas, PanelResumenEstudio } from '../componentes/PanelResumenEstudio';
 import { PantallaApuntes } from '../componentes/PantallaApuntes';
 import { PanelUniversidad } from '../componentes/PanelUniversidad';
+import { MapaCalorEstudio } from '../componentes/MapaCalorEstudio';
 import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniversitario';
 import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
 import { useCalificaciones } from '../ganchos/useCalificaciones';
 import { guardarAntesDeCerrar } from '../datos/flujoPersistencia';
 import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO } from '../datos/repasoEstudio';
+import { actualizarSerieEventosCalendario, crearSerieEventosCalendario, eliminarEventoCalendario, validarEventoCalendario, MAX_EVENTOS_CALENDARIO, COLOR_EVENTO_PREDETERMINADO } from '../datos/eventosCalendario';
 const ICONOS_METRICAS = { anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame };
+const mensajePersistencia = codigo => ({
+  espacio: 'No se guardaron los últimos cambios porque el almacenamiento está lleno. Libera espacio y vuelve a intentarlo; conserva el borrador abierto.',
+  permisos: 'No se guardaron los últimos cambios porque el sistema bloqueó el acceso al almacenamiento. Revisa los permisos del perfil y vuelve a intentarlo; conserva el borrador abierto.',
+  escritura: 'No se guardaron los últimos cambios por un fallo del almacenamiento local. Conserva el borrador abierto y vuelve a intentarlo.'
+}[codigo] || 'No se guardaron los últimos cambios. Conserva el borrador abierto y vuelve a intentarlo.');
 export default function Inicio() {
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const fechaInicialApp = useRef(new Date()).current;
@@ -84,7 +94,7 @@ export default function Inicio() {
     reanudarTemporizador
   } = useTemporizador();
   const iniciarTemporizadorConAudio = useCallback((...argumentos) => {
-    if (argumentos[1] === 'countdown') prepararAudioTemporizador().catch(error => console.warn('No se pudo preparar el audio del temporizador:', error.message || error));
+    if (argumentos[1] === 'countdown') prepararAudioTemporizador().catch(error => { console.warn('No se pudo preparar el audio del temporizador.', error?.name || 'Error'); setAviso('El temporizador seguirá activo, pero no se pudo preparar el sonido de fin.'); });
     iniciarTemporizador(...argumentos);
   }, [iniciarTemporizador]);
   const [asignaturaAbierta, setAsignaturaAbierta] = useState(null);
@@ -111,9 +121,10 @@ export default function Inicio() {
   const temporizadorActualRef = useRef(temporizador);
   const prepararCierreRef = useRef(null);
   const bloquearPersistenciaTemporizadorRef = useRef(false);
+  const errorContextoEstudioMostradoRef = useRef(false);
   datosActualesRef.current = datos;
   temporizadorActualRef.current = temporizador;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (cargando || !cargaSegura || rutaInicialAplicada.current) return;
     const permitidas = ['inicio', 'calendario', 'universidad', 'proyectos'];
     setPaginaActiva(permitidas.includes(datos.paginaInicial) ? datos.paginaInicial : 'inicio');
@@ -145,10 +156,10 @@ export default function Inicio() {
   useEffect(() => {
     Animated.timing(anchoPanelLateralAnimado, {
       toValue: panelLateralAbierto ? anchoPanelLateral : 0,
-      duration: 210,
+      duration: datos.reducirMovimiento ? 0 : 210,
       useNativeDriver: false
     }).start();
-  }, [panelLateralAbierto, anchoPanelLateral, anchoPanelLateralAnimado]);
+  }, [panelLateralAbierto, anchoPanelLateral, anchoPanelLateralAnimado, datos.reducirMovimiento]);
   const T = PALETAS[datos.tema] || PALETAS['Violeta nocturno'];
   const controles = obtenerEstiloControles(datos.estiloControles);
   const fecha = fechaKey(dia);
@@ -199,14 +210,10 @@ export default function Inicio() {
           const contenidos = {};
           const contenidosSinMigrar = {};
           const semestres = Array.isArray(bruto.semestres) ? bruto.semestres : [];
-          const sanearContenidoGuardado = async (contenidoOriginal, notaId) => {
-            const contenido = sanitizarHtmlNotas(typeof contenidoOriginal === 'string' ? contenidoOriginal : '');
-            if (typeof contenidoOriginal === 'string' && contenido !== contenidoOriginal
-              && !(await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido))) {
-              setEstadoGuardado('Aviso: una nota se abrió saneada, pero no se pudo guardar la copia segura en el almacenamiento local.');
-            }
-            return contenido;
-          };
+          // El saneado se aplica a la copia que se muestra. No reescribir cuerpos
+          // históricos al abrir: una nueva regla de seguridad no debe migrar notas
+          // antiguas de forma destructiva sin que el usuario las edite.
+          const sanearContenidoGuardado = async contenidoOriginal => sanitizarHtmlNotas(typeof contenidoOriginal === 'string' ? contenidoOriginal : '');
           for (const semestre of semestres) for (const asignatura of semestre.asignaturas || []) {
             asignatura.id ||= id();
             for (const nota of asignatura.notas || []) {
@@ -214,7 +221,7 @@ export default function Inicio() {
               nota.id ||= id();
               let contenido = await leerContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
               if (contenido === null && typeof nota.contenido === 'string') {
-                contenido = sanitizarHtmlNotas(nota.contenido);
+                contenido = nota.contenido;
                 const migrado = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, contenido);
                 if (!migrado) {
                   contenidosSinMigrar[nota.id] = contenido;
@@ -222,13 +229,6 @@ export default function Inicio() {
                 }
               }
               contenido = await sanearContenidoGuardado(contenido, nota.id);
-              if (typeof contenido === 'string' && contenido.includes('data:image/')) {
-                const separado = await separarImagenesDeNota(contenido, CLAVE_ALMACENAMIENTO, nota.id);
-                if (separado !== contenido) {
-                  if (await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, separado)) contenido = separado;
-                  else setEstadoGuardado('Aviso: no se pudo mover una imagen al almacenamiento local; se conserva dentro de la nota.');
-                }
-              }
               contenidos[nota.id] = typeof contenido === 'string' ? contenido : '';
             }
             // Compatibilidad con apuntes creados antes del sistema de notas.
@@ -236,7 +236,7 @@ export default function Inicio() {
               const notaId = `nota-anterior-${asignatura.id || 'sin-id'}`;
               let contenido = await leerContenidoNota(CLAVE_ALMACENAMIENTO, notaId);
               if (contenido === null) {
-                contenido = sanitizarHtmlNotas(asignatura.apuntes);
+                contenido = asignatura.apuntes;
                 const migrado = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido);
                 if (!migrado) {
                   contenidosSinMigrar[notaId] = contenido;
@@ -244,13 +244,6 @@ export default function Inicio() {
                 }
               }
               contenido = await sanearContenidoGuardado(contenido, notaId);
-              if (typeof contenido === 'string' && contenido.includes('data:image/')) {
-                const separado = await separarImagenesDeNota(contenido, CLAVE_ALMACENAMIENTO, notaId);
-                if (separado !== contenido) {
-                  if (await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, separado)) contenido = separado;
-                  else setEstadoGuardado('Aviso: no se pudo separar una imagen de una nota antigua; se conserva dentro de la nota.');
-                }
-              }
               contenidos[notaId] = contenido || '';
             }
           }
@@ -259,17 +252,13 @@ export default function Inicio() {
             nota.id ||= id();
             let contenido = await leerContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
             if (contenido === null && typeof nota.contenido === 'string') {
-              contenido = sanitizarHtmlNotas(nota.contenido);
+              contenido = nota.contenido;
               if (!await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, contenido)) {
                 contenidosSinMigrar[nota.id] = contenido;
                 setEstadoGuardado('Aviso: no se pudo migrar el contenido de una nota de proyecto.');
               }
             }
             contenido = await sanearContenidoGuardado(contenido, nota.id);
-            if (typeof contenido === 'string' && contenido.includes('data:image/')) {
-              const separado = await separarImagenesDeNota(contenido, CLAVE_ALMACENAMIENTO, nota.id);
-              if (separado !== contenido && await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, separado)) contenido = separado;
-            }
             contenidos[nota.id] = typeof contenido === 'string' ? contenido : '';
           }
           setContenidosNotas(contenidos);
@@ -313,7 +302,8 @@ export default function Inicio() {
             }
           } catch (error) {
             bloquearPersistenciaTemporizadorRef.current = true;
-            setAviso(`No se pudo leer el temporizador (${error.message || error}). El resto de tus datos se cargó sin modificar esa copia.`);
+            console.error('No se pudo leer el temporizador guardado.', error?.name || 'Error');
+            setAviso('No se pudo recuperar el temporizador guardado. El resto de tus datos está disponible y esa copia se dejó intacta.');
           }
           if (resultado.corruptos) setEstadoGuardado('Datos recuperados; había una copia dañada');
           else if (resultado.avisosLectura?.length) setEstadoGuardado(`Datos cargados desde ${resultado.origen}; otra copia no se pudo leer.`);
@@ -326,18 +316,25 @@ export default function Inicio() {
             setCargaSegura(true);
           } else {
             setEstadoGuardado('No se pudieron leer los datos. La persistencia está pausada para proteger el contenido recuperable.');
+            setAviso(resultado.copiaDañadaNoArchivada
+              ? 'Se encontró una copia dañada y no se pudo apartar para recuperación. No se modificó; revisa espacio y permisos antes de volver a intentarlo.'
+              : 'No hay una copia local válida para cargar. Study On pausó los cambios para evitar reemplazar contenido recuperable. Revisa el almacenamiento o restaura un respaldo.');
             setCargaSegura(false);
           }
         } else if (resultado.error) {
-          setEstadoGuardado(`No se pudo comprobar el almacenamiento local (${resultado.error}). La persistencia está pausada para proteger tus datos.`);
+          setEstadoGuardado('No se pudo comprobar el almacenamiento local. La persistencia está pausada para proteger tus datos.');
+          setAviso(resultado.copiaDañadaNoArchivada
+            ? 'Se encontró una copia dañada y no se pudo apartar para recuperación. No se guardaron cambios; revisa espacio y permisos antes de volver a intentarlo.'
+            : 'Study On no pudo comprobar el almacenamiento local y pausó los cambios para proteger tus datos. Revisa espacio y permisos antes de volver a intentarlo.');
           setCargaSegura(false);
         } else {
           setDatos(normalizarDatos(inicial));
           setCargaSegura(true);
         }
       } catch (error) {
-        console.error('Error al cargar Study On:', error);
-        setEstadoGuardado(`Error de lectura: ${error.message || error}`);
+        console.error('Error al cargar Study On.', error?.name || 'Error');
+        setEstadoGuardado('No se pudieron cargar los datos; la persistencia está pausada para protegerlos.');
+        setAviso('No se pudieron cargar tus datos y Study On pausó los cambios para evitar sobrescribirlos. Revisa el almacenamiento local y vuelve a abrir la app.');
         setCargaSegura(false);
       } finally {
         setCargando(false);
@@ -355,7 +352,9 @@ export default function Inicio() {
             inmediato: true
           });
           if (!resultado?.ok) {
-            throw new Error(resultado?.error || 'No se pudo escribir en el almacenamiento local.');
+            const error = new Error('No se pudo escribir en el almacenamiento local.');
+            error.code = resultado?.errorCode || 'escritura';
+            throw error;
           }
           setEstadoGuardado(resultado.aviso ? `Guardado con respaldo (${resultado.almacenamiento})` : 'Guardado');
           const unDia = 24 * 60 * 60 * 1000;
@@ -365,16 +364,17 @@ export default function Inicio() {
             if (version) {
               ultimoRespaldoRef.current = Date.now();
             } else {
-              setEstadoGuardado('Datos guardados; no se pudo crear la versión automática. Revisa el espacio disponible.');
+              setEstadoGuardado('Datos guardados; no se pudo crear la versión automática. Puedes exportar un respaldo desde Configuración.');
             }
           }
           limpiarEspejo();
         } catch (error) {
-          console.error('Error al guardar Study On:', error);
-          setEstadoGuardado(`Error de guardado: ${error.message || error}`);
+          console.error('Error al guardar Study On.', error?.name || 'Error');
+          setEstadoGuardado('No se guardaron los últimos cambios.');
+          setAviso(mensajePersistencia(error?.code));
         }
       };
-      colaGuardado.current = colaGuardado.current.catch(() => {}).then(persistir);
+      colaGuardado.current = colaGuardado.current.then(persistir);
     }, 650);
     return () => clearTimeout(temporizadorGuardadoRef.current);
   }, [datos, cargando, cargaSegura]);
@@ -385,11 +385,19 @@ export default function Inicio() {
       bloquearPersistenciaTemporizadorRef.current = false;
     }
     const persistirTemporizador = temporizador ? escribirClave(`${CLAVE_ALMACENAMIENTO}:temporizador`, JSON.stringify(temporizador)) : borrarClave(`${CLAVE_ALMACENAMIENTO}:temporizador`);
-    persistirTemporizador.catch(error => console.error('No se pudo guardar el temporizador:', error));
+    Promise.resolve(persistirTemporizador).then(resultado => {
+      if (resultado === false) throw new Error('No se pudo persistir el temporizador.');
+    }).catch(error => {
+      console.error('No se pudo guardar el temporizador.', error?.name || 'Error');
+      setAviso('No se pudo guardar el temporizador. La sesión puede seguir activa, pero el tiempo podría no recuperarse al reiniciar la app.');
+    });
   }, [temporizador, cargando, cargaSegura]);
   useEffect(() => {
     if (cargando || !cargaSegura || !window.electronAPI?.updateTimer) return;
-    window.electronAPI.updateTimer(temporizador).catch(error => console.error('No se pudo programar el aviso del temporizador:', error));
+    window.electronAPI.updateTimer(temporizador).catch(error => {
+      console.error('No se pudo programar el aviso del temporizador.', error?.name || 'Error');
+      setAviso('No se pudo programar el aviso de escritorio. Mantén Study On abierta y revisa los permisos de notificación.');
+    });
   }, [temporizador, cargando, cargaSegura]);
   prepararCierreRef.current = async () => {
     await guardarAntesDeCerrar({
@@ -424,14 +432,18 @@ export default function Inicio() {
         await prepararCierreRef.current?.();
         if (activo) await window.electronAPI.confirmClose(true);
       } catch (error) {
-        console.error('No se pudieron guardar todos los cambios antes de cerrar:', error);
-        setEstadoGuardado(`No se pudo cerrar sin riesgo: ${error.message || error}`);
-        await window.electronAPI.confirmClose(false).catch(() => {});
+        console.error('No se pudieron guardar todos los cambios antes de cerrar.', error?.name || 'Error');
+        setEstadoGuardado('No se pudo confirmar el guardado; la app seguirá abierta.');
+        setAviso(`No se pudo guardar todo antes del cierre. Study On seguirá abierta para proteger tus cambios. ${mensajePersistencia(error?.code)}`);
+        await window.electronAPI.confirmClose(false).catch(errorConfirmacion => {
+          console.error('No se pudo cancelar el cierre coordinado.', errorConfirmacion?.name || 'Error');
+          setAviso('No se pudo confirmar el guardado ni cancelar el cierre. Si la ventana sigue abierta, exporta un respaldo antes de continuar.');
+        });
       }
     });
     const quitarFallo = window.electronAPI.onCloseFailed(() => {
       setCerrandoApp(false);
-      setEstadoGuardado(actual => actual.startsWith('No se pudo cerrar sin riesgo:')
+      setEstadoGuardado(actual => actual.startsWith('No se pudo confirmar el guardado;')
         ? actual
         : 'Guardado pendiente; vuelve a intentar cerrar la app.');
     });
@@ -456,8 +468,9 @@ export default function Inicio() {
       style.id = 'study-on-scrollbars';
       document.head.appendChild(style);
     }
-    style.textContent = crearEstilosGlobales(T, datos.tipografia, datos.estiloControles);
-  }, [T, datos.tipografia, datos.estiloControles]);
+    style.textContent = crearEstilosGlobales(T, datos.tipografia, datos.estiloControles, datos.reducirMovimiento, datos.escalaTexto);
+    document.documentElement.dataset.studyReduceMotion = datos.reducirMovimiento ? 'true' : 'false';
+  }, [T, datos.tipografia, datos.estiloControles, datos.reducirMovimiento, datos.escalaTexto]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
     const moverPuntero = e => {
@@ -531,7 +544,8 @@ export default function Inicio() {
     const asignaturasDelSemestre = semestre.asignaturas || [];
     const idsAsignaturas = new Set(asignaturasDelSemestre.map(asignatura => asignatura.id));
     const idsNotas = asignaturasDelSemestre.flatMap(asignatura => (asignatura.notas || []).map(nota => nota.id).filter(Boolean));
-    pedirConfirmacion('Eliminar semestre', `Se eliminará “${semestre.nombre}” y sus ${idsAsignaturas.size} materias con sus apuntes. Las tareas, evaluaciones, eventos, proyectos y sesiones vinculados se conservarán desvinculados. Esta acción no se puede deshacer.`, () => {
+    const resumen = resumirEliminacionAsignaturas(datos, idsAsignaturas);
+    pedirConfirmacion('Eliminar semestre', `Se eliminará “${semestre.nombre}”: ${resumen.asignaturas} materias y ${resumen.notas} apuntes (incluidas sus imágenes). Se conservarán desvinculados ${resumen.tareas} tareas, ${resumen.evaluaciones} evaluaciones, ${resumen.eventos} eventos, ${resumen.proyectos} proyectos y ${resumen.sesiones} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.`, () => {
       for (const notaId of idsNotas) {
         clearTimeout(temporizadoresNotasRef.current[notaId]);
         delete temporizadoresNotasRef.current[notaId];
@@ -543,20 +557,18 @@ export default function Inicio() {
         return siguiente;
       });
       Promise.all(idsNotas.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
-        .catch(error => setEstadoGuardado(`Aviso: no se pudieron limpiar todos los apuntes eliminados: ${error.message || error}`));
+        .catch(error => { console.error('No se pudieron limpiar los apuntes del semestre eliminado.', error?.name || 'Error'); setAviso('El semestre se eliminó, pero algunos datos de sus apuntes no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.'); });
       setDatos(prev => {
         const restantes = (prev.semestres || []).filter(actual => actual.id !== semestre.id);
-        return {
+        return desvincularAsignaturas({
           ...prev,
           semestres: restantes,
-          semestreActivoId: restantes[restantes.length - 1]?.id || null,
-          proyectos: (prev.proyectos || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
-          tareas: (prev.tareas || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
-          eventosSemana: (prev.eventosSemana || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
-          evaluaciones: (prev.evaluaciones || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item),
-          registros: (prev.registros || []).map(item => idsAsignaturas.has(item.asignaturaId) ? { ...item, asignaturaId: null } : item)
-        };
+          semestreActivoId: restantes[restantes.length - 1]?.id || null
+        }, idsAsignaturas, idsNotas);
       });
+      setTemporizador(actual => actual?.target?.asignaturaId && idsAsignaturas.has(actual.target.asignaturaId)
+        ? { ...actual, target: { ...actual.target, asignaturaId: null } }
+        : actual);
       setAsignaturaAbierta(actual => actual && idsAsignaturas.has(actual.asignaturaId) ? null : actual);
     });
   };
@@ -584,31 +596,26 @@ export default function Inicio() {
       nombre
     } : a)
   } : s));
-  const ejecutarEliminarAsignatura = (semestreId, asignaturaId) => setDatos(prev => ({
-    ...prev,
-    semestres: (prev.semestres || []).map(s => s.id === semestreId ? {
-      ...s,
-      asignaturas: s.asignaturas.filter(a => a.id !== asignaturaId)
-    } : s),
-    proyectos: (prev.proyectos || []).map(p => p.asignaturaId === asignaturaId ? {
-      ...p,
-      asignaturaId: null
-    } : p),
-    tareas: (prev.tareas || []).map(t => t.asignaturaId === asignaturaId ? {
-      ...t,
-      asignaturaId: null
-    } : t),
-    registros: (prev.registros || []).map(r => r.asignaturaId === asignaturaId ? {
-      ...r,
-      asignaturaId: null
-    } : r)
-  }));
+  const ejecutarEliminarAsignatura = (semestreId, asignaturaId, notaIds) => setDatos(prev => {
+    const datosActualizados = {
+      ...prev,
+      semestres: (prev.semestres || []).map(s => s.id === semestreId ? {
+        ...s,
+        asignaturas: s.asignaturas.filter(a => a.id !== asignaturaId)
+      } : s)
+    };
+    return desvincularAsignaturas(datosActualizados, new Set([asignaturaId]), notaIds);
+  });
   const eliminarAsignatura = (semestreId, asignaturaId) => {
     const asignatura = semestres.flatMap(s => s.asignaturas || []).find(a => a.id === asignaturaId);
     const notaIds = (asignatura?.notas || []).map(nota => nota.id).filter(Boolean);
     if (!notaIds.length && asignatura && typeof asignatura.apuntes === 'string') notaIds.push(`nota-anterior-${asignatura.id || 'sin-id'}`);
-    pedirConfirmacion('Eliminar asignatura', `Se eliminará “${asignatura?.nombre || 'esta asignatura'}”, sus notas y se desvincularán sus proyectos, tareas y registros.`, () => {
-      ejecutarEliminarAsignatura(semestreId, asignaturaId);
+    const resumen = resumirEliminacionAsignaturas(datos, new Set([asignaturaId]));
+    pedirConfirmacion('Eliminar asignatura', `Se eliminará “${asignatura?.nombre || 'esta asignatura'}” y ${resumen.notas} apuntes (incluidas sus imágenes). Se conservarán desvinculados ${resumen.proyectos} proyectos, ${resumen.tareas} tareas, ${resumen.evaluaciones} evaluaciones, ${resumen.eventos} eventos y ${resumen.sesiones} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.`, () => {
+      ejecutarEliminarAsignatura(semestreId, asignaturaId, notaIds);
+      setTemporizador(actual => actual?.target?.asignaturaId === asignaturaId
+        ? { ...actual, target: { ...actual.target, asignaturaId: null } }
+        : actual);
       for (const notaId of notaIds) {
         clearTimeout(temporizadoresNotasRef.current[notaId]);
         delete temporizadoresNotasRef.current[notaId];
@@ -620,7 +627,7 @@ export default function Inicio() {
         return siguiente;
       });
       Promise.all(notaIds.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
-        .catch(error => setEstadoGuardado(`Aviso: no se pudieron limpiar todas las notas eliminadas: ${error.message || error}`));
+        .catch(error => { console.error('No se pudieron limpiar las notas de la asignatura eliminada.', error?.name || 'Error'); setAviso('La asignatura se eliminó, pero algunos datos de sus notas no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.'); });
     });
   };
   // Datos derivados y estadísticas del tablero.
@@ -706,7 +713,8 @@ export default function Inicio() {
       : '¡Terminó el temporizador! La sesión se guardó.');
     if (!detalle.recuperado && timerActual?.mode === 'countdown') {
       const preferencias = datosActualesRef.current;
-      reproducirTonoTemporizador(preferencias.tonoTemporizador, preferencias.volumenTemporizador).catch(error => console.warn('No se pudo reproducir el tono de fin:', error.message || error));
+      if (preferencias.pausarMusicaAlTerminarTemporizador && typeof window !== 'undefined') window.dispatchEvent(new Event('study-on:temporizador-vencido'));
+      reproducirTonoTemporizador(preferencias.tonoTemporizador, preferencias.volumenTemporizador).catch(error => { console.warn('No se pudo reproducir el tono de fin.', error?.name || 'Error'); setAviso('Terminó el temporizador, pero no se pudo reproducir el sonido. La sesión quedó guardada.'); });
     }
   }, [guardarTiempoEstudio]);
   useEffect(() => {
@@ -727,6 +735,19 @@ export default function Inicio() {
     ...prev,
     registros: (prev.registros || []).filter(registro => registro.id !== registroId)
   }));
+  const eliminarTarea = tarea => {
+    if (!tarea?.id || !(datos.tareas || []).some(actual => actual.id === tarea.id)) {
+      setAviso('Esta tarea ya no está disponible. Actualiza la vista antes de volver a intentarlo.');
+      return;
+    }
+    const { cantidadRegistros } = eliminarTareaConVinculos(datos, tarea.id);
+    pedirConfirmacion('Eliminar tarea', `¿Eliminar “${tarea.texto}”? Se conservarán ${cantidadRegistros} sesiones de estudio, pero quedarán desvinculadas de la tarea. Esta acción no se puede deshacer.`, () => {
+      setDatos(prev => eliminarTareaConVinculos(prev, tarea.id).datos);
+      setTemporizador(actual => actual?.target?.tareaId === tarea.id
+        ? { ...actual, target: { ...actual.target, tareaId: null } }
+        : actual);
+    });
+  };
   const exportarRespaldoLocal = async () => {
     try {
       const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true);
@@ -740,8 +761,12 @@ export default function Inicio() {
             extensions: ['json']
           }]
         }, contenido);
-        if (resultado?.canceled) return;
-        if (resultado?.success === false) throw new Error(resultado.error || 'No se pudo guardar el respaldo.');
+        if (resultado?.canceled) return { cancelada: true };
+        if (resultado?.success === false) {
+          const error = new Error('No se pudo guardar el respaldo.');
+          error.code = resultado.errorCode || 'escritura';
+          throw error;
+        }
       } else {
         const enlace = document.createElement('a');
         const url = URL.createObjectURL(new Blob([contenido], {
@@ -755,8 +780,23 @@ export default function Inicio() {
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
       setEstadoGuardado('Respaldo exportado');
+      return { exportado: true };
     } catch (error) {
-      setEstadoGuardado(`Error al exportar respaldo: ${error.message || error}`);
+      console.error('No se pudo exportar el respaldo local.', error?.name || 'Error');
+      const codigo = ['espacio', 'permisos', 'limite', 'escritura'].includes(error?.code)
+        ? error.code
+        : /supera|superaría.*límite|límite de 50 MB/i.test(error?.message || '') ? 'tamano' : 'preparacion';
+      const mensajes = {
+        tamano: 'El respaldo supera el límite de 50 MB. Reduce o exporta aparte las imágenes grandes.',
+        limite: 'El archivo supera el límite permitido. Elige una ubicación o contenido más pequeño.',
+        espacio: 'No hay espacio suficiente para guardar el respaldo. Libera espacio y vuelve a intentarlo.',
+        permisos: 'Study On no tiene permiso para guardar en esa carpeta. Elige otra ubicación o revisa sus permisos.',
+        escritura: 'No se pudo escribir el archivo. Elige otra ubicación y comprueba que permita guardar.',
+        preparacion: 'No se pudo preparar el respaldo. Comprueba el almacenamiento local y vuelve a intentarlo.'
+      };
+      setEstadoGuardado('No se pudo exportar el respaldo.');
+      setAviso(mensajes[codigo]);
+      return { exportado: false, codigo, mensaje: mensajes[codigo] };
     }
   };
   const aplicarDatosRespaldo = async paquete => {
@@ -766,10 +806,18 @@ export default function Inicio() {
       separarImagenes: separarImagenesDeNota,
       guardarContenido: guardarContenidoNota,
       guardarContenidos: guardarContenidosNotasEnLote,
-      generarId: id
+      generarId: id,
+      diferirGuardado: true
     });
+    const datosRestaurados = normalizarDatos(restaurado.datos);
+    const resultadoGuardado = await guardarDatosConContenidos(CLAVE_ALMACENAMIENTO, datosRestaurados, restaurado.contenidos);
+    if (!resultadoGuardado?.ok) {
+      const error = new Error('No se pudo instalar el respaldo completo. El perfil anterior se conserva.');
+      error.code = resultadoGuardado?.errorCode || 'escritura';
+      throw error;
+    }
     setContenidosNotas(restaurado.contenidos);
-    setDatos(normalizarDatos(restaurado.datos));
+    setDatos(datosRestaurados);
     setEstadoGuardado('Respaldo importado; guardando…');
   };
   const importarRespaldoLocal = async archivo => {
@@ -779,7 +827,9 @@ export default function Inicio() {
       const contenido = await archivo.text();
       await aplicarDatosRespaldo(importarRespaldo(contenido));
     } catch (error) {
-      setEstadoGuardado(`No se importó el respaldo: ${error.message || error}`);
+      console.error('No se pudo importar el respaldo seleccionado.', error?.name || 'Error');
+      setEstadoGuardado('No se importó el respaldo.');
+      setAviso(mensajeErrorImportacionRespaldo(error));
     }
   };
   const descargarGithub = (confirmar = true) => {
@@ -791,8 +841,11 @@ export default function Inicio() {
       limpiarConflictoGithub();
       await refrescarEstadoGithub();
       setMensajeGithub('Copia remota restaurada en este equipo.');
+      return true;
     } catch (error) {
-      setMensajeGithub(`No se pudo restaurar la copia: ${error.message || error}`);
+      console.error('No se pudo restaurar el respaldo de GitHub.', error?.name || 'Error');
+      setMensajeGithub('No se pudo restaurar el respaldo. Comprueba la conexión, los permisos y que la copia remota sea válida. Los datos locales se conservaron.');
+      return false;
     }
     };
     return confirmar ? pedirConfirmacion('Restaurar desde GitHub', 'Los datos locales actuales serán reemplazados por la copia del repositorio privado.', ejecutar) : ejecutar();
@@ -829,16 +882,28 @@ export default function Inicio() {
     }]);
     setModal('');
   };
-  const eliminarProyecto = proyecto => pedirConfirmacion('Eliminar proyecto', `¿Eliminar “${proyecto.nombre}” y sus bloques? Los registros de estudio se conservarán, pero quedarán sin vincular al proyecto.`, () => {
+  const eliminarProyecto = proyecto => {
+    const bloquesProyecto = proyecto.bloques || [];
+    const notasActivas = proyecto.notas || [];
+    const notasPapelera = proyecto.notasEliminadas || [];
+    const carpetasNotas = proyecto.carpetasNotas || [];
+    const enlacesProyecto = proyecto.enlaces || [];
+    const cantidadSubtareas = bloquesProyecto.reduce((total, bloque) => total + (bloque.subtareas || []).length, 0);
+    const { cantidad: cantidadRegistros } = desvincularRegistrosProyecto(datos.registros, proyecto);
+    const detalle = [
+      `${bloquesProyecto.length} bloques y ${cantidadSubtareas} subtareas`,
+      `${notasActivas.length} apuntes y ${notasPapelera.length} apuntes en papelera, incluidas sus imágenes`,
+      `${carpetasNotas.length} carpetas y ${enlacesProyecto.length} enlaces`
+    ].join('; ');
+    pedirConfirmacion('Eliminar proyecto', `¿Eliminar “${proyecto.nombre}”? Se borrarán ${detalle}. ${cantidadRegistros} registros de estudio se conservarán, pero quedarán desvinculados del proyecto. Esta acción no se puede deshacer.`, () => {
     const bloques = proyecto.bloques || [];
     const bloquesIds = new Set(bloques.map(bloque => bloque.id));
-    const subtareasIds = new Set(bloques.flatMap(bloque => (bloque.subtareas || []).map(subtarea => subtarea.id)));
     const eliminacionesNotasProyecto = [...(proyecto.notas || []), ...(proyecto.notasEliminadas || [])].map(nota => {
       clearTimeout(temporizadoresNotasRef.current[nota.id]);
       delete contenidosPendientesRef.current[nota.id];
       return borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
     });
-    Promise.all(eliminacionesNotasProyecto).catch(error => setEstadoGuardado(`No se pudieron limpiar todos los apuntes del proyecto: ${error.message || error}`));
+    Promise.all(eliminacionesNotasProyecto).catch(() => setAviso('El proyecto se eliminó, pero no se pudieron borrar todos los datos de sus apuntes e imágenes. Revisa que el almacenamiento local tenga espacio y permisos; conserva un respaldo antes de continuar.'));
     setContenidosNotas(actual => {
       const siguiente = { ...actual };
       (proyecto.notas || []).forEach(nota => delete siguiente[nota.id]);
@@ -847,14 +912,7 @@ export default function Inicio() {
     setDatos(prev => ({
       ...prev,
       proyectos: prev.proyectos.filter(p => p.id !== proyecto.id),
-      registros: (prev.registros || []).map(registro => {
-        if (registro.proyectoId !== proyecto.id && !bloquesIds.has(registro.bloqueId)) return registro;
-        const proyectoVinculado = registro.proyectoId === proyecto.id;
-        const actualizado = { ...registro, proyectoId: null };
-        if (proyectoVinculado || bloquesIds.has(registro.bloqueId)) actualizado.bloqueId = null;
-        if (proyectoVinculado || subtareasIds.has(registro.subtareaId) || bloquesIds.has(registro.bloqueId)) actualizado.subtareaId = null;
-        return actualizado;
-      })
+      registros: desvincularRegistrosProyecto(prev.registros, proyecto).registros
     }));
     setTemporizador(actual => {
       if (!actual) return actual;
@@ -870,7 +928,8 @@ export default function Inicio() {
         }
       };
     });
-  });
+    });
+  };
   const agregarBloque = (proyecto = null, date = fecha) => {
     setEdicion({
       proyectoId: proyecto?.id || datos.proyectos[0]?.id || '',
@@ -960,62 +1019,38 @@ export default function Inicio() {
       titulo: '',
       fecha: date,
       asignaturaId,
+      color: COLOR_EVENTO_PREDETERMINADO,
+      frecuenciaRepeticion: 'nunca',
+      cantidadRepeticiones: 2,
       horaInicio: `${pad(hour)}:00`,
       horaFin: `${pad(hour + 1)}:00`
     });
     setModal('eventoSemana');
   };
-  const validarHora = hora => {
-    if (!hora) return false;
-    const regex = /^([01]\d|2[0-3]):([0-5]\d)$/;
-    return regex.test(hora);
-  };
-  const validarFechaHora = fechaValida;
   const guardarEventoSemanal = v => {
-    if (!v.titulo?.trim()) return;
-    if (!validarFechaHora(v.fecha)) {
-      setAviso('El evento necesita una fecha válida (AAAA-MM-DD).');
+    const existentes = datos.eventosSemana || [];
+    const asignaturasDisponibles = (datos.semestres || []).flatMap(semestre => semestre.asignaturas || []);
+    const mensaje = validarEventoCalendario({ evento: v, asignaturas: asignaturasDisponibles, eventos: existentes, idEditando: v.id });
+    if (mensaje) {
+      setAviso(mensaje);
       return;
     }
-    let horaInicio = v.horaInicio || '09:00';
-    let horaFin = v.horaFin || '10:00';
-
-    // Validar formato HH:MM
-    if (!validarHora(horaInicio) || !validarHora(horaFin)) {
-      setAviso('Escribe las horas con formato HH:MM.');
-      return;
+    try {
+      const evento = { ...v, titulo: v.titulo.trim(), horaInicio: v.horaInicio || '09:00', horaFin: v.horaFin || '10:00' };
+      const siguiente = v.id
+        ? actualizarSerieEventosCalendario(existentes, evento, id)
+        : [...existentes, ...crearSerieEventosCalendario({ ...evento, id: id() }, id)];
+      if (siguiente.length > MAX_EVENTOS_CALENDARIO) throw new Error('El calendario alcanzó su límite de eventos. Elimina eventos antiguos antes de crear esta serie.');
+      setDatos(prev => ({ ...prev, eventosSemana: siguiente }));
+      setModal('');
+    } catch (error) {
+      setAviso(error?.message || 'No se pudo guardar el evento. Revisa sus datos y vuelve a intentarlo.');
     }
-
-    // Garantizar que horaFin sea posterior a horaInicio
-    const [hi, mi] = horaInicio.split(':').map(Number);
-    const [hf, mf] = horaFin.split(':').map(Number);
-    const minutosInicio = hi * 60 + mi;
-    const minutosFin = hf * 60 + mf;
-
-    // Si horaFin <= horaInicio, swap them o usar defaults
-    if (minutosFin <= minutosInicio) {
-      setAviso('La hora final debe ser posterior a la inicial.');
-      return;
-    }
-    const evento = {
-      ...v,
-      titulo: v.titulo.trim(),
-      horaInicio,
-      horaFin
-    };
-    setDatos(prev => ({
-      ...prev,
-      eventosSemana: v.id ? (prev.eventosSemana || []).map(e => e.id === v.id ? evento : e) : [...(prev.eventosSemana || []), {
-        ...evento,
-        id: id()
-      }]
-    }));
-    setModal('');
   };
-  const eliminarEventoSemanal = () => {
+  const eliminarEventoSemanal = (alcance = 'solo') => {
     if (edicion?.id) setDatos(prev => ({
       ...prev,
-      eventosSemana: (prev.eventosSemana || []).filter(e => e.id !== edicion.id)
+      eventosSemana: eliminarEventoCalendario(prev.eventosSemana || [], edicion.id, alcance)
     }));
     setModal('');
   };
@@ -1060,7 +1095,7 @@ export default function Inicio() {
     setRevisionTimeline(valor => valor + 1);
   };
   // Cada resumen anual conserva su propio año visible.
-  const diasMapa = useMemo(() => crearDiasDelAnio(anioMapa, registros), [registros, anioMapa]);
+  const diasMapa = useMemo(() => crearDiasActividadDelAnio(anioMapa, registros, datos.historialRepasosEstudio), [registros, datos.historialRepasosEstudio, anioMapa]);
   const diasTimeline = useMemo(() => crearDiasDelAnio(anioTimeline, registros), [registros, anioTimeline]);
   const racha = useMemo(() => calcularRacha(registros), [registros]);
   const c = colorProyecto;
@@ -1102,6 +1137,7 @@ export default function Inicio() {
     color: T.muted,
     Icono: Activity
   }]} />;
+  const mapaCalorInicio = <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={anio => { direccionAnioMapa.current = Math.sign(anio - anioMapa) || 1; setAnioMapa(anio); }} compacto />;
   const graficaSemanal = <View style={[C.panel, {
     padding: 16
   }]}><Text style={{
@@ -1138,54 +1174,10 @@ export default function Inicio() {
               backgroundColor: T.accent,
               opacity: secs ? 1 : .2
             }} /></View><Text style={{
-            fontSize: 9,
+            fontSize: 10,
             color: T.muted
           }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'][i]}</Text></View>;
       })}</View></View>;
-  const mapaCalor = <View style={[C.panel, {
-    padding: 16
-  }]}><View style={{
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center'
-    }}><View><Text style={{
-          fontSize: 14,
-          fontWeight: '700',
-          color: T.text
-        }}>Mapa de calor · {anioMapa}</Text><Text style={{
-          fontSize: 10,
-          color: T.muted,
-          marginTop: 3
-        }}>Sólo tiempo registrado</Text></View><View style={{
-        flexDirection: 'row',
-        gap: 5,
-        alignItems: 'center'
-      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Año anterior" onPress={() => {
-          direccionAnioMapa.current = -1;
-          setAnioMapa(a => a - 1);
-        }}><ChevronLeft size={16} color={T.text} /></BotonNavegacion><Text style={{
-          color: T.text,
-          fontSize: 11
-        }}>{anioMapa}</Text><BotonNavegacion sentido={1} T={T} accessibilityLabel="Año siguiente" onPress={() => {
-          direccionAnioMapa.current = 1;
-          setAnioMapa(a => a + 1);
-        }}><ChevronRight size={16} color={T.text} /></BotonNavegacion></View></View><ScrollView horizontal showsHorizontalScrollIndicator style={{
-      marginTop: 13
-    }}><ContenidoDeslizable clave={anioMapa} sentido={direccionAnioMapa.current}><View style={{
-          height: 90,
-          flexDirection: 'column',
-          flexWrap: 'wrap',
-          gap: 3
-        }}>{diasMapa.map(cell => {
-            const mins = cell.seconds / 60;
-            const color = mins === 0 ? T.panel2 : mins < 25 ? T.accent + '55' : mins < 60 ? T.accent + '99' : mins < 120 ? T.accent : T.accent2;
-            return <View key={cell.key} style={{
-              width: 10,
-              height: 10,
-              borderRadius: 3,
-              backgroundColor: color
-            }} />;
-          })}</View></ContenidoDeslizable></ScrollView></View>;
   const timelineAnual = <View style={[C.panel, {
     padding: compacto ? 12 : 16
   }]}><View style={{
@@ -1261,7 +1253,7 @@ export default function Inicio() {
             }} /><Text numberOfLines={1} style={{
               maxWidth: 105,
               color: T.text,
-              fontSize: 9,
+              fontSize: 10,
               fontWeight: '700'
             }}>{p.nombre}</Text></Pressable><Pressable hitSlop={6} onPress={() => agregarBloque(p)}><Plus size={12} color={T.muted} /></Pressable><Pressable hitSlop={6} accessibilityLabel={`Eliminar proyecto ${p.nombre}`} onPress={() => eliminarProyecto(p)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
@@ -1282,7 +1274,7 @@ export default function Inicio() {
                 paddingBottom: 3,
                 backgroundColor: actual ? T.accent + '22' : 'transparent'
               }}>{day.getDate() === 1 && <Text numberOfLines={1} style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   color: T.muted,
                   position: 'absolute',
                   left: 2,
@@ -1291,7 +1283,7 @@ export default function Inicio() {
                 }}>{new Intl.DateTimeFormat('es', {
                     month: 'short'
                   }).format(day)}</Text>}<Text style={{
-                  fontSize: 8,
+                  fontSize: 10,
                   textAlign: 'center',
                   color: actual ? T.accent : T.muted,
                   fontWeight: actual ? '800' : '500'
@@ -1306,7 +1298,7 @@ export default function Inicio() {
               justifyContent: 'center',
               paddingRight: 4
             }}><Text numberOfLines={1} style={{
-                fontSize: 9,
+                fontSize: 10,
                 color: T.muted
               }}>{p.nombre}</Text></View><View style={{
               width: diasTimeline.length * 24,
@@ -1328,21 +1320,21 @@ export default function Inicio() {
       justifyContent: 'space-between',
       marginTop: 8
     }}><Text style={{
-        fontSize: 9,
+        fontSize: 10,
         color: T.muted
       }}>Ene</Text><Text style={{
-        fontSize: 9,
+        fontSize: 10,
         color: T.muted
       }}>Jun</Text><Text style={{
-        fontSize: 9,
+        fontSize: 10,
         color: T.muted
       }}>Dic</Text></View><View style={{
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       marginTop: 7
-    }}><Text style={{ fontSize: 9, color: T.muted }}>Configura el arrastre desde Configuración.</Text><Text style={{
-        fontSize: 9,
+    }}><Text style={{ fontSize: 10, color: T.muted }}>Configura el arrastre desde Configuración.</Text><Text style={{
+        fontSize: 10,
         color: T.muted,
         flex: 1
       }}>Toca un día vacío para crear un bloque. Los números muestran cada día.</Text></View></View>;
@@ -1363,14 +1355,18 @@ export default function Inicio() {
       await api.openStudyWindow({
         asignaturaId,
         tema: actual.tema,
+        estiloControles: actual.estiloControles,
+        tipografia: actual.tipografia,
+        reducirMovimiento: actual.reducirMovimiento,
         asignaturas: (actual.semestres || []).flatMap(semestre => semestre.asignaturas || []).filter(item => item && typeof item === 'object').map(item => ({
           id: item.id,
           nombre: item.nombre,
           notas: (item.notas || []).map(nota => ({ id: nota.id, titulo: nota.titulo }))
         })),
-        preguntas: actual.preguntasEstudio || []
+        preguntas: actual.preguntasEstudio || [],
+        historialRepasos: actual.historialRepasosEstudio || []
       });
-    } catch (error) { setAviso(`No se pudo abrir Estudio activo: ${error.message || error}`); }
+    } catch (error) { console.error('No se pudo abrir Estudio activo.', error?.name || 'Error'); setAviso('No se pudo abrir Estudio activo. Cierra otras ventanas de Study On y vuelve a intentarlo.'); }
   };
   const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirEstudioActivo} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
     asignaturaId: idAsignatura,
@@ -1416,7 +1412,7 @@ export default function Inicio() {
           fontWeight: '800'
         }}>Sesiones registradas</Text><Text style={{
           color: T.muted,
-          fontSize: 9
+          fontSize: 10
         }}>{registros.length} sesiones · agrupadas por semana; doble clic en duración o fecha para editar</Text></View><History size={15} color={T.accent} /></View><ScrollView style={{
       height: 220,
       marginTop: 7
@@ -1427,17 +1423,17 @@ export default function Inicio() {
         paddingVertical: 5,
         borderTopWidth: 1,
         borderColor: T.line
-      }}><Text style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>Semana del {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length} sesiones</Text><Text style={{ color: T.accent, fontSize: 9, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
+      }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Semana del {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length} sesiones</Text><Text style={{ color: T.accent, fontSize: 10, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 7,
         borderTopWidth: 1,
         borderColor: T.line,
         paddingVertical: 6
-      }}><View style={{ width: 150 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orange, fontSize: 8 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 9, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text style={{
+      }}><View style={{ width: 150 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orange, fontSize: 10 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 10, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 0, gap: 2 }}><Text style={{
           color: T.text,
-          fontSize: 9
-        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accent, fontSize: 8 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 8 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 8 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
+          fontSize: 10
+        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accent, fontSize: 10 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
           segundos: Math.max(1, Number(e.nativeEvent.text) || 1) * 60
         })} onBlur={e => {
           const segundos = Math.max(1, Number(e.nativeEvent.text) || 1) * 60;
@@ -1448,13 +1444,13 @@ export default function Inicio() {
         }} style={{
           width: 47,
           color: T.text,
-          fontSize: 9,
+          fontSize: 10,
           padding: 4,
           backgroundColor: T.panel2,
           borderRadius: 5
         }} /><Text style={{
           color: T.muted,
-          fontSize: 8
+          fontSize: 10
       }}>min</Text><Pressable onPress={() => eliminarRegistro(registro.id)} accessibilityLabel="Eliminar sesión registrada" style={{
           padding: 4
         }}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View>)}</ScrollView></View> : null;
@@ -1469,9 +1465,9 @@ export default function Inicio() {
         <Pressable onPress={() => alternarTarea(tarea)} style={{ width: 18, height: 18, borderRadius: 6, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={12} color="white" />}</Pressable>
         <Text numberOfLines={2} style={{ flex: 1, color: tarea.hecha ? T.muted : T.text, fontSize: 11, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text>
         <Pressable onPress={() => iniciarTemporizadorConAudio({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}><Timer size={14} color={T.accent} /></Pressable>
-        <Text style={{ color: T.muted, fontSize: 9 }}>{tarea.minutos}m</Text>
+        <Text style={{ color: T.muted, fontSize: 10 }}>{tarea.minutos}m</Text>
         <Pressable onPress={() => { setEdicion({ ...tarea }); setModal('editarTarea'); }}><Pencil size={13} color={T.muted} /></Pressable>
-        <Pressable onPress={() => pedirConfirmacion('Eliminar tarea', `¿Eliminar “${tarea.texto}”?`, () => actualizarDato('tareas', datos.tareas.filter(item => item.id !== tarea.id)))}><X size={13} color={T.muted} /></Pressable>
+        <Pressable onPress={() => eliminarTarea(tarea)} accessibilityRole="button" accessibilityLabel={`Eliminar tarea ${tarea.texto}`}><X size={13} color={T.muted} /></Pressable>
       </View>)}
       {!tareasDia.length && <Text style={{ color: T.muted, fontSize: 11, paddingVertical: 8 }}>Sin tareas para este día.</Text>}
     </ScrollView>
@@ -1525,11 +1521,11 @@ export default function Inicio() {
         width: '14.285%',
         textAlign: 'center',
         color: T.muted,
-        fontSize: 9,
+        fontSize: 10,
         fontWeight: '700'
       }}>{d}</Text>)}</View><ContenidoDeslizable clave={`${mesCalendario.getFullYear()}-${mesCalendario.getMonth()}`} sentido={direccionMes.current}><CuadriculaCalendario compacto dia={mesCalendario} selectedDate={dia} T={T} datos={datos} festivos={obtenerFestivosColombia(mesCalendario.getFullYear())} evaluaciones={datos.evaluaciones || []} onSelect={d => {
         setDia(d);
-      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 8 }}>Festivos de Colombia</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 8 }}>Evaluaciones</Text></View></View></View>;
+      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 10 }}>Festivos de Colombia</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 10 }}>Evaluaciones</Text></View></View></View>;
   // Preparación de la semana, de lunes a domingo.
   const semanaInicio = new Date(semanaVisible);
   const diasSemana = Array.from({
@@ -1621,11 +1617,11 @@ export default function Inicio() {
                   }} style={{
                     padding: 4,
                     borderRadius: 5,
-                    backgroundColor: T.accent + '22',
+                    backgroundColor: (e.color || T.accent) + '22',
                     borderLeftWidth: 2,
-                    borderLeftColor: T.accent
+                    borderLeftColor: e.color || T.accent
                   }}><Text numberOfLines={1} style={{
-                      fontSize: 8,
+                      fontSize: 10,
                       color: T.text,
                       fontWeight: '700'
                     }}>{e.titulo}</Text></Pressable>)}</View>;
@@ -1638,7 +1634,7 @@ export default function Inicio() {
                 height: alturaHora,
                 justifyContent: 'flex-start'
               }}><Text style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   color: T.muted,
                   marginTop: -6
                 }}>{pad(h)}:00</Text></View>)}</View>{diasSemana.map(d => {
@@ -1669,7 +1665,7 @@ export default function Inicio() {
                   }} onMove={(dx, dy) => moverEventoSemanal(e, dx, dy, anchoColumnaSemana, alturaHora, semanaInicio)} onResize={minutes => ajustarDuracionEventoSemanal(e, minutes)} />;
                 })}</View>;
             })}</View></View></ContenidoDeslizable><Text style={{
-      fontSize: 9,
+      fontSize: 10,
       color: T.muted,
       marginTop: 8
     }}>Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.</Text></View>;
@@ -1677,7 +1673,7 @@ export default function Inicio() {
   const altoAgendaSemanal = Math.min(660, Math.max(450, Dimensions.get('window').height - 185));
   const vistaSemanalAgenda = <View style={[C.panel, { padding: 12, gap: 6, height: altoAgendaSemanal }]}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-      <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Agenda semanal</Text><Text style={{ color: T.muted, fontSize: 9 }}>Lunes a domingo · ordenada por hora</Text></View>
+      <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Agenda semanal</Text></View>
       <View style={{ flexDirection: 'row', gap: 5 }}>
         <BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={16} color={T.text} /></BotonNavegacion>
         <BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={16} color={T.text} /></BotonNavegacion>
@@ -1689,18 +1685,18 @@ export default function Inicio() {
       const festivo = festivosSemana.get(claveDia);
       return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: T.panel2, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: compacto ? 116 : 152 }}>
-          <Text numberOfLines={1} style={{ color: festivo ? T.danger : T.text, fontSize: 9, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
+          <Text numberOfLines={1} style={{ color: festivo ? T.danger : T.text, fontSize: 10, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
         </View>
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: T.panel, borderLeftWidth: 2, borderLeftColor: T.accent }}>
-          <Text numberOfLines={1} style={{ color: T.accent, fontSize: 8, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 9 }}>{evento.titulo}</Text>
-        </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 8 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 8 }}>Sin eventos</Text>}</View>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: `${evento.color || T.accent}20`, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
+          <Text numberOfLines={1} style={{ color: evento.color || T.accent, fontSize: 10, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{evento.titulo}</Text>
+        </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 10 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 10 }}>Sin eventos</Text>}</View>
         <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={`Agregar evento el ${claveDia}`} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: T.accent + '20' }}><Plus size={12} color={T.accent} /></Pressable>
       </View>;
     })}</View>
   </View>;
   const vistaSemanal = <View style={{ gap: 6 }}>
     <View style={{ flexDirection: 'row', gap: 5 }}>
-      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: vistaSemanaCompacta === modo ? T.accent + '24' : T.panel2, borderWidth: 1, borderColor: vistaSemanaCompacta === modo ? T.accent : T.line }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accent : T.muted, fontSize: 9, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: vistaSemanaCompacta === modo ? T.accent + '24' : T.panel2, borderWidth: 1, borderColor: vistaSemanaCompacta === modo ? T.accent : T.line }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accent : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
     </View>
     <ContenidoDeslizable clave={vistaSemanaCompacta} style={{ width: '100%' }}>{vistaSemanaCompacta === 'agenda' ? vistaSemanalAgenda : vistaSemanalCuadricula}</ContenidoDeslizable>
   </View>;
@@ -1717,30 +1713,56 @@ export default function Inicio() {
       ultimaSincronizacion: estadoGithub?.ultimaSincronizacion || null
     };
     void window.electronAPI.openSettingsWindow({
-      datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub },
+      datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub },
       github: { estado: estadoSeguroGithub, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub }
-    }).catch(error => setAviso(`No se pudo abrir Configuración: ${error.message || error}`));
+    }).catch(error => { console.error('No se pudo abrir Configuración.', error?.name || 'Error'); setAviso('No se pudo abrir Configuración. Vuelve a intentarlo.'); });
   };
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.updateSettingsContext) return undefined;
     const estado = { disponible: estadoGithub?.disponible === true, conectado: estadoGithub?.conectado === true, almacenamientoSeguro: estadoGithub?.almacenamientoSeguro === true, branch: estadoGithub?.branch || 'main', ultimaSincronizacion: estadoGithub?.ultimaSincronizacion || null };
-    void window.electronAPI.updateSettingsContext({ datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(() => {});
-  }, [datos.tema, datos.tipografia, datos.estiloControles, datos.escalaTexto, datos.paginaInicial, datos.tonoTemporizador, datos.volumenTemporizador, datos.arrastrarHabilitado, datos.metaSemanalMinutos, datos.preferenciasMetricas, datos.sincronizacionGithub, estadoGithub, mensajeGithub, sincronizandoGithub, conflictoGithub]);
+    void window.electronAPI.updateSettingsContext({ datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(error => {
+      console.error('No se pudo actualizar el contexto de Configuración.', error?.name || 'Error');
+      setAviso('No se pudieron actualizar las preferencias en su ventana. Ciérrala y vuelve a abrir Configuración.');
+    });
+  }, [datos.tema, datos.tipografia, datos.estiloControles, datos.escalaTexto, datos.paginaInicial, datos.tonoTemporizador, datos.volumenTemporizador, datos.playlistMusicaInicial, datos.volumenMusicaInicial, datos.repetirMusica, datos.aleatorioMusica, datos.pausarMusicaAlTerminarTemporizador, datos.mostrarAppAlVencerTemporizador, datos.reducirMovimiento, datos.arrastrarHabilitado, datos.metaSemanalMinutos, datos.preferenciasMetricas, datos.sincronizacionGithub, estadoGithub, mensajeGithub, sincronizandoGithub, conflictoGithub]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.onSettingsAction) return undefined;
     return window.electronAPI.onSettingsAction(async accion => {
+      const respuestaConfiguracion = { solicitudId: accion.solicitudId, ok: true };
       try {
         if (accion.tipo === 'preferencia') actualizarDato(accion.campo, accion.valor);
         else if (accion.tipo === 'token') setTokenGithub(accion.valor);
-        else if (accion.tipo === 'conectar') await conectarGithub(accion.token);
-        else if (accion.tipo === 'desconectarConfirmado') await desconectarGithubReal();
-        else if (accion.tipo === 'subir') await sincronizarGithubAhora(false);
-        else if (accion.tipo === 'restaurarConfirmado') await descargarGithub(false);
-        else if (accion.tipo === 'reemplazarConfirmado') await reemplazarCopiaGithub(false);
-        else if (accion.tipo === 'exportar') await exportarRespaldoLocal();
+        else if (accion.tipo === 'conectar') { if (await conectarGithub(accion.token) === false) throw new Error('Falló la conexión con GitHub.'); }
+        else if (accion.tipo === 'desconectarConfirmado') { if (await desconectarGithubReal() === false) throw new Error('Falló la desconexión de GitHub.'); }
+        else if (accion.tipo === 'subir') { if (await sincronizarGithubAhora(false) === false) throw new Error('Falló la sincronización de GitHub.'); }
+        else if (accion.tipo === 'restaurarConfirmado') { if (await descargarGithub(false) === false) throw new Error('Falló la restauración desde GitHub.'); }
+        else if (accion.tipo === 'reemplazarConfirmado') { if (await reemplazarCopiaGithub(false) === false) throw new Error('Falló el reemplazo del respaldo remoto.'); }
+        else if (accion.tipo === 'exportar') {
+          const resultado = await exportarRespaldoLocal();
+          if (resultado?.cancelada) respuestaConfiguracion.cancelada = true;
+          if (resultado?.exportado === false) {
+            respuestaConfiguracion.error = resultado.mensaje;
+            throw new Error('Falló la exportación del respaldo.');
+          }
+        }
         else if (accion.tipo === 'importarConfirmado') await aplicarDatosRespaldo(importarRespaldo(accion.contenido));
-        else if (accion.tipo === 'restablecerConfirmado') setDatos(actual => ({ ...actual, tema: inicial.tema, tipografia: inicial.tipografia, estiloControles: inicial.estiloControles, escalaTexto: inicial.escalaTexto, paginaInicial: inicial.paginaInicial, tonoTemporizador: inicial.tonoTemporizador, volumenTemporizador: inicial.volumenTemporizador, arrastrarHabilitado: inicial.arrastrarHabilitado, metaSemanalMinutos: inicial.metaSemanalMinutos, preferenciasMetricas: inicial.preferenciasMetricas, sincronizacionGithub: inicial.sincronizacionGithub }));
-      } catch (error) { setEstadoGuardado(`Configuración: ${error.message || error}`); }
+        else if (accion.tipo === 'restablecerConfirmado') setDatos(actual => ({ ...actual, tema: inicial.tema, tipografia: inicial.tipografia, estiloControles: inicial.estiloControles, escalaTexto: inicial.escalaTexto, paginaInicial: inicial.paginaInicial, tonoTemporizador: inicial.tonoTemporizador, volumenTemporizador: inicial.volumenTemporizador, playlistMusicaInicial: inicial.playlistMusicaInicial, volumenMusicaInicial: inicial.volumenMusicaInicial, repetirMusica: inicial.repetirMusica, aleatorioMusica: inicial.aleatorioMusica, pausarMusicaAlTerminarTemporizador: inicial.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: inicial.mostrarAppAlVencerTemporizador, reducirMovimiento: inicial.reducirMovimiento, arrastrarHabilitado: inicial.arrastrarHabilitado, metaSemanalMinutos: inicial.metaSemanalMinutos, preferenciasMetricas: inicial.preferenciasMetricas, sincronizacionGithub: inicial.sincronizacionGithub }));
+      } catch (error) {
+        console.error('Falló una acción solicitada desde Configuración.', error?.name || 'Error');
+        respuestaConfiguracion.ok = false;
+        respuestaConfiguracion.error ||= accion.tipo === 'importarConfirmado'
+          ? mensajeErrorImportacionRespaldo(error)
+          : 'No se pudo completar la acción. Comprueba los datos y vuelve a intentarlo.';
+        setEstadoGuardado('No se pudo completar la acción de Configuración.');
+      } finally {
+        if (respuestaConfiguracion.solicitudId) {
+          try { await window.electronAPI.replySettingsAction(respuestaConfiguracion); }
+          catch (error) {
+            console.error('No se pudo devolver el resultado a Configuración.', error?.name || 'Error');
+            setAviso('No se pudo comunicar el resultado a Configuración. Comprueba el estado antes de repetir la acción.');
+          }
+        }
+      }
     });
   }, [datos, estadoGithub, tokenGithub, conectarGithub, sincronizarGithubAhora, descargarGithub, reemplazarCopiaGithub, exportarRespaldoLocal]);
   const guardarPreguntaRepaso = valores => {
@@ -1777,8 +1799,13 @@ export default function Inicio() {
     const asignaturasEstudio = (datos.semestres || []).flatMap(semestre => semestre.asignaturas || [])
       .filter(item => item && typeof item === 'object')
       .map(item => ({ id: item.id, nombre: item.nombre, notas: (item.notas || []).map(nota => ({ id: nota.id, titulo: nota.titulo })) }));
-    window.electronAPI.updateStudyContext({ asignaturas: asignaturasEstudio, preguntas: datos.preguntasEstudio || [], historialRepasos: datos.historialRepasosEstudio || [], tema: datos.tema })
-      .catch(error => console.error('No se pudo actualizar la ventana de Estudio activo:', error));
+    window.electronAPI.updateStudyContext({ asignaturas: asignaturasEstudio, preguntas: datos.preguntasEstudio || [], historialRepasos: datos.historialRepasosEstudio || [], tema: datos.tema, estiloControles: datos.estiloControles, tipografia: datos.tipografia, escalaTexto: datos.escalaTexto, reducirMovimiento: datos.reducirMovimiento })
+      .then(() => { errorContextoEstudioMostradoRef.current = false; })
+      .catch(error => {
+        console.error('No se pudo actualizar la ventana de Estudio activo.', error?.name || 'Error');
+        if (!errorContextoEstudioMostradoRef.current) setAviso('No se pudo actualizar Estudio activo. Tus cambios siguen en la ventana principal; cierra y vuelve a abrir el mazo para sincronizarlo.');
+        errorContextoEstudioMostradoRef.current = true;
+      });
   }, [datos, cargando, cargaSegura]);
   useEffect(() => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
@@ -1791,7 +1818,7 @@ export default function Inicio() {
           if (!asignatura) throw new Error('La asignatura ya no existe. Elige otra materia para guardar la tarjeta.');
           const nota = (asignatura.notas || []).find(item => item.id === accion.notaId) || null;
           if (accion.notaId && !nota) throw new Error('La nota ya no pertenece a esta asignatura. Revisa el vínculo antes de guardar.');
-          const valores = { asignatura, nota, tema: accion.tema, pregunta: accion.pregunta, respuesta: accion.respuesta };
+          const valores = { asignatura, nota, tema: accion.tema, pista: accion.pista, tipoEjercicio: accion.tipoEjercicio, pregunta: accion.pregunta, respuesta: accion.respuesta, imagenesPregunta: accion.imagenesPregunta || [], imagenesRespuesta: accion.imagenesRespuesta || [], oclusionesPregunta: accion.oclusionesPregunta || [] };
           if (accion.tipo === 'crear') guardarPreguntaRepaso(valores);
           else editarPreguntaRepaso(accion.preguntaId, valores);
         } else if (accion.tipo === 'calificar') calificarPreguntaRepaso(accion.preguntaId, accion.resultado);
@@ -1804,7 +1831,7 @@ export default function Inicio() {
           for (const operacion of accion.operaciones) {
             const nota = operacion.notaId ? (asignatura.notas || []).find(item => item.id === operacion.notaId) : null;
             if (operacion.notaId && !nota) throw new Error('Una nota importada ya no pertenece a esta asignatura.');
-            const valores = { asignatura, nota, tema: operacion.tema, pregunta: operacion.pregunta, respuesta: operacion.respuesta };
+            const valores = { asignatura, nota, tema: operacion.tema, pista: operacion.pista, tipoEjercicio: operacion.tipoEjercicio, pregunta: operacion.pregunta, respuesta: operacion.respuesta, imagenesPregunta: operacion.imagenesPregunta || [], imagenesRespuesta: operacion.imagenesRespuesta || [], oclusionesPregunta: operacion.oclusionesPregunta || [] };
             if (operacion.tipo === 'crear') nuevas.push(crearPreguntaEstudio(valores, fechaKey(new Date())));
             else {
               const indice = tarjetasActuales.findIndex(item => item.id === operacion.preguntaId);
@@ -1818,17 +1845,20 @@ export default function Inicio() {
           setDatos(prev => ({ ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(item => actualizadasPorId.get(item.id) || item).concat(nuevas) }));
         }
       } catch (error) {
-        confirmacionAccion = { solicitudId: accion.solicitudId, ok: false, error: error.message || 'No se pudo aplicar el cambio.' };
-        setAviso(error.message || 'No se pudo aplicar el cambio de Estudio activo.');
+        console.error('No se pudo aplicar una acción de Estudio activo.', error?.name || 'Error');
+        confirmacionAccion = { solicitudId: accion.solicitudId, ok: false, error: 'No se guardó el cambio. Comprueba los datos y actualiza el mazo.' };
+        setAviso('No se guardó el cambio de Estudio activo. Comprueba los datos y vuelve a intentarlo; tus tarjetas anteriores se conservaron.');
       }
-      if (accion.solicitudId) await window.electronAPI.replyStudyAction(confirmacionAccion).catch(() => {});
+      if (accion.solicitudId) await window.electronAPI.replyStudyAction(confirmacionAccion).catch(error => {
+        console.error('No se pudo confirmar la acción de Estudio activo.', error?.name || 'Error');
+        setAviso('No se pudo confirmar el resultado a Estudio activo. Comprueba el mazo antes de repetir la acción.');
+      });
     });
   }, [asignaturasTodas, guardarPreguntaRepaso, editarPreguntaRepaso, calificarPreguntaRepaso, eliminarPreguntaRepaso]);
   const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
     <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
       {stats}
       {resumenAhora}
-      {mapaCalor}
       <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
         {paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{resumenAsignaturas}</View>}
@@ -1837,13 +1867,14 @@ export default function Inicio() {
         <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
       </Pressable>
       {revisionDetallada && panelSesiones}
+      {mapaCalorInicio}
     </View>
     <View style={{ width: compacto ? '100%' : Math.min(330, Math.max(270, ancho * 0.27)), height: compacto ? Math.min(520, Math.max(300, Dimensions.get('window').height * 0.58)) : Math.max(440, Dimensions.get('window').height - 112) }}>
       {panelTareas}
     </View>
   </View>;
   const contenidoCalendario = <View style={{ gap: 10 }}>
-    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Calendario</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Vista semanal y mensual en un mismo espacio.</Text></View>
+    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Calendario</Text></View>
     <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'flex-start', gap: 10 }}>
       <View style={{ flex: compacto ? undefined : 1, width: compacto ? '100%' : undefined, minWidth: 0, gap: 10 }}>{vistaSemanal}</View>
       <View style={{ width: compacto ? '100%' : 280, gap: 8 }}>{calendarioPanel}{seguimientoSemanal}</View>
@@ -1888,6 +1919,7 @@ export default function Inicio() {
     actualizarDato('metaMateriasTotal', total);
   };
   const archivarProyectoUniversidad = (proyecto, archivado) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, archivado, actualizadoEn: Date.now() } : actual));
+  const completarProyectoUniversidad = (proyecto, completado, archivar = false) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, completado, completadoEn: completado ? Date.now() : null, archivado: archivar ? true : actual.archivado, actualizadoEn: Date.now() } : actual));
   const agregarEnlaceProyectoUniversidad = (proyectoId, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, actualizadoEn: Date.now(), enlaces: [...(actual.enlaces || []), enlace] } : actual));
   const eliminarEnlaceProyectoUniversidad = (proyecto, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyecto.id ? { ...actual, actualizadoEn: Date.now(), enlaces: (actual.enlaces || []).filter(item => item.id !== enlace.id) } : actual));
   const guardarNotasProyecto = (proyectoId, notas) => setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? { ...actual, notas, actualizadoEn: Date.now() } : actual) }));
@@ -1946,7 +1978,7 @@ export default function Inicio() {
       notasEliminadas: (actual.notasEliminadas || []).filter(item => item.id !== nota.id)
     } : actual) }));
     setContenidosNotas(actual => { const siguiente = { ...actual }; delete siguiente[nota.id]; return siguiente; });
-    borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => setEstadoGuardado(`No se pudo borrar el contenido de la nota: ${error.message || error}`));
+    borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => { console.error('No se pudo limpiar el contenido de una nota eliminada.', error?.name || 'Error'); setAviso('La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento. Revisa espacio y permisos.'); });
   });
   const contenidoUniversidad = <PanelUniversidad
     T={T} C={C} compacto={compacto} semestres={semestres} materiasTotal={datos.metaMateriasTotal || 0} materiasCompletadas={materiasCompletadas}
@@ -1960,17 +1992,17 @@ export default function Inicio() {
     onNuevoProyecto={crearProyectoUniversidad} onAlternarTarea={alternarTarea}
     onIniciarTarea={tarea => iniciarTemporizadorConAudio({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}
     onEditarTarea={tarea => { setEdicion({ ...tarea }); setModal('editarTarea'); }}
-    onEliminarTarea={tarea => pedirConfirmacion('Eliminar tarea académica', `¿Eliminar “${tarea.texto}”?`, () => actualizarDato('tareas', datos.tareas.filter(actual => actual.id !== tarea.id)))}
+    onEliminarTarea={eliminarTarea}
     onEditarEvento={evento => { setEdicion({ ...evento }); setModal('eventoSemana'); }}
     onEditarProyecto={proyecto => { setEdicion({ ...proyecto }); setModal('proyecto'); }}
     onAbrirProyecto={proyecto => abrirNotasProyecto(proyecto)}
     onGuardarEvaluacion={guardarEvaluacionUniversidad} onCambiarEstadoEvaluacion={guardarEvaluacionUniversidad} onEliminarEvaluacion={eliminarEvaluacionUniversidad}
-    onArchivarProyecto={archivarProyectoUniversidad} onAgregarEnlace={agregarEnlaceProyectoUniversidad} onEliminarEnlace={eliminarEnlaceProyectoUniversidad}
+    onArchivarProyecto={archivarProyectoUniversidad} onCompletarProyecto={completarProyectoUniversidad} onAgregarEnlace={agregarEnlaceProyectoUniversidad} onEliminarEnlace={eliminarEnlaceProyectoUniversidad}
     onEliminarProyecto={eliminarProyecto}
     onAgregarBloque={agregarBloque}
   />;
   const contenidoProyectos = <View style={{ gap: 10 }}>
-    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Proyectos</Text><Text style={{ color: T.muted, fontSize: 11, marginTop: 3 }}>Organiza tus espacios de estudio y bloques en el timeline anual.</Text></View>
+    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Proyectos</Text></View>
     {(() => {
       const proyecto = (datos.proyectos || []).find(actual => actual.id === proyectoSeleccionadoId && !actual.archivado);
       if (!proyecto) return timelineAnual;
@@ -2002,7 +2034,7 @@ export default function Inicio() {
     padding: compacto ? 10 : 16,
     gap: 10,
     paddingBottom: 32
-    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orange, fontSize: 10, fontWeight: '800' }}>{fechasPorCorregir} elemento(s) tenían una fecha inválida</Text><Text style={{ color: T.muted, fontSize: 9, marginTop: 3 }}>Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
+    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orange, fontSize: 10, fontWeight: '800' }}>{fechasPorCorregir} elemento(s) tenían una fecha inválida</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
       padding: 14,
       borderColor: T.danger
     }]}><Text style={{
@@ -2026,7 +2058,9 @@ export default function Inicio() {
             setEstadoGuardado('Versión anterior y sus notas recuperadas');
           } catch (error) {
             setCargaSegura(false);
-            setEstadoGuardado(`No se pudo recuperar la versión: ${error.message || error}`);
+            console.error('No se pudo recuperar la versión local.', error?.name || 'Error');
+            setEstadoGuardado('No se pudo recuperar la versión seleccionada.');
+            setAviso('No se pudo recuperar esa versión. Tus datos actuales se mantuvieron; elige otra copia o crea un respaldo antes de continuar.');
           }
         }} style={[C.button, {
           backgroundColor: T.panel2
@@ -2244,7 +2278,14 @@ export default function Inicio() {
       [nota.id]: ''
     }));
     guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, '').then(ok => {
-      if (!ok) setEstadoGuardado('Error: no se pudo crear el contenido local de la nota.');
+      if (!ok) {
+        setEstadoGuardado('No se pudo inicializar el contenido de la nota.');
+        setAviso('La nota se creó, pero no se pudo preparar su contenido local. Mantén abierta la app y revisa espacio y permisos antes de escribir.');
+      }
+    }).catch(error => {
+      console.error('No se pudo inicializar el contenido local de la nota.', error?.name || 'Error');
+      setEstadoGuardado('No se pudo inicializar el contenido de la nota.');
+      setAviso('La nota se creó, pero no se pudo preparar su contenido local. Mantén abierta la app y revisa espacio y permisos antes de escribir.');
     });
     setAsignaturaAbierta(actual => ({
       ...actual,
@@ -2283,8 +2324,9 @@ export default function Inicio() {
         });
         setEstadoGuardado('Nota guardada');
       } catch (error) {
-        console.error('Error al guardar nota:', error);
-        setEstadoGuardado(`Error al guardar nota: ${error.message || error}`);
+        console.error('Error al guardar nota.', error?.name || 'Error');
+        setEstadoGuardado('No se guardaron los últimos cambios de la nota.');
+        setAviso('No se guardaron los últimos cambios de la nota. El borrador sigue abierto; revisa espacio y permisos del almacenamiento antes de volver a intentarlo.');
       }
     }, 350);
   }
@@ -2426,23 +2468,23 @@ export default function Inicio() {
     return () => window.removeEventListener('keydown', alPresionarTecla);
   }, [modal, confirmacion, panelLateralAbierto]);
   const etiquetaPagina = paginaActiva === 'universidad' ? 'Universidad' : paginaActiva === 'proyectos' ? 'Proyectos' : paginaActiva === 'calendario' ? 'Calendario' : 'Inicio';
-  return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
+  if (cargando) return <SafeAreaView style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#131722' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: '#F4F5FA', fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: '#A9B0C0', fontSize: 11, marginTop: 7 }}>Cargando tu espacio de estudio…</Text><View accessibilityRole="progressbar" accessibilityLabel="Cargando Study On" style={{ marginTop: 20 }}><ActivityIndicator color="#A997E4" /></View></SafeAreaView>;
+  return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
     <View style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, backgroundColor: T.bg, borderBottomWidth: 1, borderColor: T.line }}>
-      <Pressable onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Menu size={18} color={T.text} /></Pressable>
-      <View><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Study On</Text><Text style={{ color: T.muted, fontSize: 9 }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text></View>
+      <Pressable className="study-main-menu" onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={18} color={T.text} /></Pressable>
+      <View><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Study On</Text><Text style={{ color: T.muted, fontSize: 10 }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text></View>
       <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizadorConAudio} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onOpenSettings={() => setModal('temporizador')} />
-      <ReproductorMusica T={T} C={C} />
+      <ReproductorMusica T={T} C={C} playlistInicial={datos.playlistMusicaInicial} volumenInicial={datos.volumenMusicaInicial} repetirInicial={datos.repetirMusica} aleatorioInicial={datos.aleatorioMusica} pausarAlTerminar={datos.pausarMusicaAlTerminarTemporizador} alCambiarVolumen={valor => actualizarDato('volumenMusicaInicial', valor)} alCambiarRepetir={valor => actualizarDato('repetirMusica', valor)} alCambiarAleatorio={valor => actualizarDato('aleatorioMusica', valor)} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 'auto' }}>
-        <Pressable onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, borderRadius: 8, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><CalendarDays size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 9, fontWeight: '800' }}>Hoy</Text></Pressable>
-        <Text numberOfLines={1} style={{ maxWidth: compacto ? 100 : 220, color: T.muted, fontSize: 9 }}>{estadoGuardado}</Text>
+        <Pressable onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, borderRadius: 8, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><CalendarDays size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>Hoy</Text></Pressable>
+        <Text numberOfLines={1} style={{ maxWidth: compacto ? 100 : 220, color: T.muted, fontSize: 10 }}>{estadoGuardado}</Text>
       </View>
     </View>
     <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', overflow: 'hidden' }}>
       <Animated.View pointerEvents={panelLateralAbierto ? 'auto' : 'none'} accessibilityElementsHidden={!panelLateralAbierto} importantForAccessibility={panelLateralAbierto ? 'auto' : 'no-hide-descendants'} style={{ width: anchoPanelLateralAnimado, flexShrink: 0, height: '100%', overflow: 'hidden', backgroundColor: T.bg, borderRightWidth: panelLateralAbierto ? 1 : 0, borderColor: T.line }}>
       <View className="study-navigation-drawer" style={{ width: anchoPanelLateral, height: '100%', backgroundColor: T.bg }}>
         <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: T.panel, borderBottomWidth: 1, borderColor: T.line }}>
-          <View><Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Study On</Text><Text style={{ color: T.muted, fontSize: 9, marginTop: 2 }}>Navegación rápida</Text></View>
-          <Pressable onPress={cerrarPanelLateral} accessibilityRole="button" accessibilityLabel="Cerrar panel" style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: T.panel2 }}><X size={16} color={T.text} /></Pressable>
+          <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Navegación</Text>
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 24, gap: 8 }} showsVerticalScrollIndicator>
           {[
@@ -2452,16 +2494,16 @@ export default function Inicio() {
             ['proyectos', 'Proyectos', CalendarDays]
           ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 1, borderColor: paginaActiva === pagina ? T.accent : T.line }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accent : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>
           {proyectos.filter(proyecto => !proyecto.archivado).map(proyecto => <View key={proyecto.id} style={{ gap: 3 }}>
-            <View style={{ minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, borderRadius: 8, backgroundColor: T.panel }}>
-              <Pressable onPress={() => setProyectosExpandido(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityRole="button" accessibilityLabel={`${proyectosExpandido[proyecto.id] ? 'Contraer' : 'Expandir'} bloques de ${proyecto.nombre}`} style={{ padding: 3 }}><ChevronRight size={12} color={T.muted} style={{ transform: [{ rotate: proyectosExpandido[proyecto.id] ? '90deg' : '0deg' }] }} /></Pressable>
+            <View className="study-project-tree-row" style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 10, borderWidth: 0, backgroundColor: T.panel }}>
+              <Pressable className="study-project-tree-toggle" onPress={() => setProyectosExpandido(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityRole="button" accessibilityLabel={`${proyectosExpandido[proyecto.id] ? 'Contraer' : 'Expandir'} bloques de ${proyecto.nombre}`} style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><ChevronRight size={13} color={T.muted} style={{ transform: [{ rotate: proyectosExpandido[proyecto.id] ? '90deg' : '0deg' }] }} /></Pressable>
               <View style={{ width: 5, height: 18, borderRadius: 4, backgroundColor: c(proyecto.color, T) }} />
-              <Pressable onPress={() => abrirNotasProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={`Abrir notas de ${proyecto.nombre}`} style={{ flex: 1, minWidth: 0, paddingVertical: 5 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 8 }}>{(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).filter(nota => !nota.bloqueId).length} generales</Text></Pressable>
-              <Pressable onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque"><Plus size={13} color={T.accent} /></Pressable>
+              <Pressable className="study-project-tree-name" onPress={() => abrirNotasProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={`Abrir notas de ${proyecto.nombre}`} style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 9 }}>{(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).filter(nota => !nota.bloqueId).length} generales</Text></Pressable>
+              <Pressable className="study-project-tree-add" onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityRole="button" accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque" style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><Plus size={13} color={T.accent} /></Pressable>
             </View>
-            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => <Pressable key={bloque.id} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityLabel={`Abrir notas del bloque ${bloque.titulo || bloque.fecha} de ${proyecto.nombre}`} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent + '20' : T.bg, borderWidth: 1, borderColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent : T.line }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 9 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 7 }}>{(proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length} notas</Text></Pressable>)}
-            {proyectosExpandido[proyecto.id] && !(proyecto.bloques || []).length && <Text style={{ color: T.muted, fontSize: 8, marginLeft: 31, paddingVertical: 5 }}>Aún no tiene bloques.</Text>}
+            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => <Pressable key={bloque.id} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityLabel={`Abrir notas del bloque ${bloque.titulo || bloque.fecha} de ${proyecto.nombre}`} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent + '20' : T.bg, borderWidth: 1, borderColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent : T.line }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{(proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length} notas</Text></Pressable>)}
+            {proyectosExpandido[proyecto.id] && !(proyecto.bloques || []).length && <Text style={{ color: T.muted, fontSize: 10, marginLeft: 31, paddingVertical: 5 }}>Aún no tiene bloques.</Text>}
           </View>)}
           {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 10, paddingHorizontal: 7 }}>Aún no hay proyectos activos.</Text>}
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />

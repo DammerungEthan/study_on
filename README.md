@@ -48,11 +48,13 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Cronómetro y temporizador regresivo con pausa, reanudación y parada.
 - Temporizadores individuales en tareas y subtareas.
 - Proyectos universitarios asociados a asignaturas, con sus bloques, sesiones y notas independientes.
-- Apuntes enriquecidos con fórmulas, tablas, imágenes y mapas mentales editables.
+- Apuntes enriquecidos con fórmulas, tablas e imágenes; las tablas se limitan a 120 celdas. Mapas mentales guardados en notas anteriores se conservan en modo de solo lectura.
 - Nota breve de reanudación por actividad, conservada al pausar o cerrar una sesión.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
 - Métricas superiores configurables, comparación semanal entre lo planificado y lo estudiado, y meta semanal opcional.
-- Doce paletas de color, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
+- Dieciocho paletas de color, incluidas dos combinaciones mixtas de tonos claros y oscuros, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
+- Estudio activo admite tarjetas con fórmulas KaTeX (`$…$`, `\(…\)`, `$$…$$` y `\[…\]`) e imágenes PNG/JPEG/GIF/WebP (hasta 4 por cara, 2 MB por imagen y 8 MB por tarjeta). Importa CSV/TXT y mazos `.apkg` con vista previa; la importación Anki conserva pregunta/respuesta compatibles, etiquetas como tema y hasta 4 imágenes por cara. El parser está aislado, no ejecuta contenido y limita el archivo a 75 MB y el mazo a 5.000 tarjetas. Historial, programación y notas incrustadas del formato Anki no se importan. Los datos siguen sujetos al límite de 50 MB del respaldo JSON.
+- La pestaña inicial y las preferencias de apariencia se aplican en la ventana principal y en las ventanas independientes de Configuración y Estudio activo. Los bordes nativos exteriores dependen del gestor de ventanas de Linux.
 - Exportación/importación de un JSON portátil con notas e imágenes; el límite es 50 MB y se estima antes de convertir medios a Data URL. El archivo no está cifrado.
 - Respaldo automático opcional de proyectos, calendario, tareas, sesiones y apuntes en `study-on-data/respaldo.json` del repositorio privado conectado.
 - Migración de los datos locales de la versión anterior.

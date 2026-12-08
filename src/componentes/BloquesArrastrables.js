@@ -93,6 +93,7 @@ export function EventoSemanalArrastrable({
   const startPreview = Math.max(0, Math.min(1380, Math.round((originalMin + arrastre.dy / Math.max(1, acciones.current.pixelesPorHora) * 60) / 30) * 30));
   const endPreview = duracionVista !== null ? Math.min(1440, startPreview + duracionVista) : Math.min(1440, startPreview + Math.max(30, eh * 60 + em - originalMin));
   const visibleHeight = duracionVista !== null ? Math.max(24, duracionVista / 60 * pixelesPorHora) : height;
+  const colorEvento = evento.color || T.accent;
   return <View {...mover.panHandlers} style={{
     position: 'absolute',
     top,
@@ -100,9 +101,9 @@ export function EventoSemanalArrastrable({
     right: 3,
     height: visibleHeight,
     borderRadius: 7,
-    backgroundColor: T.accent + (arrastre.activo ? '55' : '35'),
+    backgroundColor: colorEvento + (arrastre.activo ? '55' : '35'),
     borderLeftWidth: 3,
-    borderLeftColor: T.accent,
+    borderLeftColor: colorEvento,
     overflow: 'hidden',
     transform: [{
       translateX: arrastre.dx
@@ -116,11 +117,11 @@ export function EventoSemanalArrastrable({
       paddingTop: 5,
       flex: 1
     }}><Text numberOfLines={2} style={{
-        fontSize: 9,
+        fontSize: 10,
         color: T.text,
         fontWeight: '700'
       }}>{evento.titulo}</Text><Text style={{
-        fontSize: 8,
+        fontSize: 10,
         color: T.muted
       }}>{arrastre.activo ? `${new Intl.DateTimeFormat('es', {
           weekday: 'short',
@@ -130,13 +131,13 @@ export function EventoSemanalArrastrable({
       height: 13,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: T.accent + '35',
+      backgroundColor: colorEvento + '35',
       cursor: 'ns-resize'
     }}><View style={{
         width: 18,
         height: 2,
         borderRadius: 2,
-        backgroundColor: T.accent
+        backgroundColor: colorEvento
       }} /></View></View>;
 }
 
@@ -286,11 +287,11 @@ export function BloqueTimelineArrastrable({
       cursor: enabled ? 'grab' : 'pointer',
       ...common
     }}><Text numberOfLines={1} style={{
-        fontSize: 8,
+        fontSize: 10,
         fontWeight: '800',
         color: col
       }}>{block.titulo || project.nombre}</Text>{(moving || diasVista !== null) && <Text numberOfLines={1} style={{
-        fontSize: 7,
+        fontSize: 10,
         color: T.text
       }}>{moving ? `${new Intl.DateTimeFormat('es', {
           day: 'numeric',

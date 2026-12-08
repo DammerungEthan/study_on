@@ -1,6 +1,7 @@
 export const LIMITE_ARCHIVO_IMPORTACION_TARJETAS = 2 * 1024 * 1024;
 export const LIMITE_FILAS_IMPORTACION_TARJETAS = 5000;
 export const SEPARADORES_IMPORTACION = [',', ';', '\t', '|'];
+const TIPOS_EJERCICIO = ['recordar', 'explicar', 'comparar', 'resolver', 'aplicar'];
 
 export function parsearTextoTabular(contenido, separador = ',') {
   if (typeof contenido !== 'string') throw new Error('El archivo no contiene texto UTF-8 válido.');
@@ -84,6 +85,8 @@ export function previsualizarImportacionTarjetas({
   if (!Number.isInteger(indicePregunta) || !Number.isInteger(indiceRespuesta) || indicePregunta === indiceRespuesta) throw new Error('Selecciona columnas distintas para pregunta y respuesta.');
   const notaIndice = columnas.nota === '' || columnas.nota === null || columnas.nota === undefined ? null : Number(columnas.nota);
   const indiceTema = columnas.tema === '' || columnas.tema === null || columnas.tema === undefined ? null : Number(columnas.tema);
+  const indicePista = columnas.pista === '' || columnas.pista === null || columnas.pista === undefined ? null : Number(columnas.pista);
+  const indiceTipo = columnas.tipoEjercicio === '' || columnas.tipoEjercicio === null || columnas.tipoEjercicio === undefined ? null : Number(columnas.tipoEjercicio);
   const existentesPorClave = new Map();
   for (const pregunta of preguntasExistentes) {
     const clave = normalizarDuplicado(pregunta.pregunta);
@@ -99,11 +102,16 @@ export function previsualizarImportacionTarjetas({
     const numeroFila = indice + 1;
     const textoPregunta = String(fila[indicePregunta] || '').trim();
     const textoRespuesta = String(fila[indiceRespuesta] || '').trim();
+    const pista = indicePista === null ? '' : String(fila[indicePista] || '').trim();
+    const valorTipo = indiceTipo === null ? '' : String(fila[indiceTipo] || '').trim().toLocaleLowerCase();
+    const tipoEjercicio = valorTipo || 'recordar';
     let nota = null;
     let problema = '';
     if (!textoPregunta || !textoRespuesta) problema = 'Falta pregunta o respuesta.';
     else if (textoPregunta.length > 10000 || textoRespuesta.length > 20000) problema = 'Pregunta o respuesta supera el límite de texto.';
     else if (indiceTema !== null && String(fila[indiceTema] || '').trim().length > 200) problema = 'El tema supera 200 caracteres.';
+    else if (pista.length > 1000) problema = 'La pista supera 1.000 caracteres.';
+    else if (!TIPOS_EJERCICIO.includes(tipoEjercicio)) problema = 'El tipo de ejercicio no es válido; usa recordar, explicar, comparar, resolver o aplicar.';
     if (!problema && notaIndice !== null && String(fila[notaIndice] || '').trim()) {
       const valorNota = String(fila[notaIndice]).trim();
       const candidatas = notas.filter(item => item.id === valorNota || item.titulo.trim().toLocaleLowerCase() === valorNota.toLocaleLowerCase());
@@ -113,13 +121,14 @@ export function previsualizarImportacionTarjetas({
     const registro = {
       numeroFila, pregunta: textoPregunta, respuesta: textoRespuesta,
       tema: indiceTema === null ? '' : String(fila[indiceTema] || '').trim(),
+      pista, tipoEjercicio,
       notaId: nota?.id || null, notaTitulo: nota?.titulo || '', problema
     };
     if (!filasMuestra.length || filasMuestra.length < 8) filasMuestra.push(registro);
     if (problema) { errores.push(registro); continue; }
     const clave = normalizarDuplicado(textoPregunta);
     const existente = existentesPorClave.get(clave);
-    const operacion = { tipo: existente ? 'actualizar' : 'crear', preguntaId: existente?.id, asignaturaId: asignatura.id, notaId: nota?.id || null, tema: registro.tema, pregunta: textoPregunta, respuesta: textoRespuesta };
+    const operacion = { tipo: existente ? 'actualizar' : 'crear', preguntaId: existente?.id, asignaturaId: asignatura.id, notaId: nota?.id || null, tema: registro.tema, pista, tipoEjercicio, pregunta: textoPregunta, respuesta: textoRespuesta };
     const duplicadoNuevo = clavesNuevas.get(clave);
     registro.duplicado = Boolean(existente || duplicadoNuevo);
     registro.accionDuplicado = !registro.duplicado ? '' : politica === 'ignorar' ? 'Se ignorará' : politica === 'actualizar' ? 'Se actualizará conservando el progreso' : 'Se añadirá como tarjeta nueva';

@@ -17,7 +17,7 @@ function dependencias(extra = {}) {
       guardarDatos: async () => { orden.push('datos'); return { ok: true }; },
       datos: { tareas: [] }, temporizador: { activo: true },
       escribirTemporizador: async () => { orden.push('temporizador'); return true; },
-      borrarTemporizador: async () => { orden.push('borrar-temporizador'); },
+      borrarTemporizador: async () => { orden.push('borrar-temporizador'); return true; },
       temporizadorBloqueado: () => bloqueado,
       desbloquearTemporizador: () => { orden.push('desbloquear'); bloqueado = false; },
       limpiarEspejo: () => orden.push('espejo'),
@@ -47,8 +47,18 @@ test('detiene el cierre si falla guardar una nota pendiente', async () => {
   assert.equal(pendientes.n1, '<p>nota</p>');
 });
 
+test('propaga solo el código seguro del fallo al confirmar el cierre', async () => {
+  const { entrada } = dependencias({ guardarDatos: async () => ({ ok: false, errorCode: 'permisos' }) });
+  await assert.rejects(guardarAntesDeCerrar(entrada), error => error.code === 'permisos' && error.message === 'No se pudo guardar el estado local.');
+});
+
 test('no borra temporizador corrupto bloqueado si no hay sesión activa', async () => {
   const { entrada, orden } = dependencias({ temporizador: null, temporizadorBloqueado: () => true });
   await guardarAntesDeCerrar(entrada);
   assert.deepEqual(orden, ['limpiar', 'nota', 'datos', 'espejo']);
+});
+
+test('no confirma el cierre si falla limpiar el temporizador persistido', async () => {
+  const { entrada } = dependencias({ temporizador: null, temporizadorBloqueado: () => false, borrarTemporizador: async () => false });
+  await assert.rejects(guardarAntesDeCerrar(entrada), /No se pudo limpiar el temporizador/);
 });

@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  openExternal: async url => {
+    try { return await ipcRenderer.invoke('enlace:externo', url); }
+    catch (error) { console.error('No se pudo abrir el enlace externo.', error?.name || 'Error'); return false; }
+  },
   onPrepareClose: callback => {
     const listener = () => callback();
     ipcRenderer.on('app:preparar-cierre', listener);
@@ -16,23 +20,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
     try {
       return await ipcRenderer.invoke('save-file', { options, content });
     } catch (error) {
-      console.error('Error en saveFile:', error);
-      return { success: false, error: error.message };
+      console.error('Falló la solicitud de exportación desde preload.');
+      return { success: false, errorCode: 'escritura' };
     }
   },
   exportPdf: async (html, options) => {
     try {
       return await ipcRenderer.invoke('export-pdf', { html, options });
     } catch (error) {
-      console.error('Error en exportPdf:', error);
-      return { success: false, error: error.message };
+      console.error('Falló la solicitud de exportación PDF desde preload.');
+      return { success: false, errorCode: 'escritura' };
     }
   },
   katexCss: async () => {
     try {
       return await ipcRenderer.invoke('katex-css');
     } catch (error) {
-      console.error('Error en katexCss:', error);
+      console.error('Falló la solicitud del estilo de KaTeX.', error?.name || 'Error');
       return '';
     }
   },
@@ -45,10 +49,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getStudyContext: () => ipcRenderer.invoke('estudio:contexto'),
   updateStudyContext: contexto => ipcRenderer.invoke('estudio:actualizar', contexto),
   studyAction: accion => ipcRenderer.invoke('estudio:accion', accion),
+  importApkg: () => ipcRenderer.invoke('estudio:importar-apkg'),
   replyStudyAction: respuesta => ipcRenderer.invoke('estudio:responder-accion', respuesta),
   updateTimer: timer => ipcRenderer.invoke('temporizador:actualizar', timer),
   listMusic: () => ipcRenderer.invoke('musica:listar'),
+  toggleMusicPlaylist: (id, playlist) => ipcRenderer.invoke('musica:playlist', { id, playlist }),
   importMusic: () => ipcRenderer.invoke('musica:importar'),
+  importMusicFolder: () => ipcRenderer.invoke('musica:importar-carpeta'),
   removeMusic: id => ipcRenderer.invoke('musica:eliminar', id),
   musicUrl: id => `study-on://media/${encodeURIComponent(String(id || ''))}`,
   onTimerExpired: callback => {
@@ -72,6 +79,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getSettingsContext: () => ipcRenderer.invoke('configuracion:contexto'),
   updateSettingsContext: contexto => ipcRenderer.invoke('configuracion:actualizar', contexto),
   settingsAction: accion => ipcRenderer.invoke('configuracion:accion', accion),
+  replySettingsAction: respuesta => ipcRenderer.invoke('configuracion:responder-accion', respuesta),
   closeSettingsWindow: () => ipcRenderer.invoke('configuracion:cerrar'),
   returnToMainFromSettings: () => ipcRenderer.invoke('configuracion:volver'),
   onSettingsUpdate: callback => {

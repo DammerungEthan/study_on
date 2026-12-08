@@ -1,13 +1,18 @@
 import { ESTILOS_CONTROLES, obtenerEstiloControles, obtenerTipografia } from './presentacion';
 
-export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControlesId = 'clasico') {
+export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControlesId = 'clasico', reducirMovimiento = false, escalaTexto = 100) {
   const tipografia = obtenerTipografia(tipografiaId);
   const controles = obtenerEstiloControles(estiloControlesId);
+  const escalaSegura = Math.max(85, Math.min(125, Number(escalaTexto) || 100));
+  const rgbFondo = tema.bg.slice(1).match(/.{2}/g).map(hex => parseInt(hex, 16) / 255);
+  const luminosidadFondo = rgbFondo.map(valor => valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4).reduce((total, valor, indice) => total + valor * [0.2126, 0.7152, 0.0722][indice], 0);
+  const realceTextoClaro = luminosidadFondo > 0.5 ? '-webkit-text-stroke: .12px currentColor;' : '';
   const radioGlobal = controles.radioGlobal === undefined ? '' : `#root * { border-radius: ${controles.radioGlobal}px !important; }`;
   const estilosPrevia = ESTILOS_CONTROLES.map(opcion => `
     #root .study-style-preview-${opcion.id} .study-style-sample-panel { border-radius: ${opcion.radioPanel}px !important; }
     #root .study-style-preview-${opcion.id} .study-style-sample-button { border-radius: ${opcion.radioControl}px !important; }
   `).join('\n');
+  const estilosMovimientoReducido = reducirMovimiento ? `*, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }` : '';
   return `
     html, body, #root {
       min-height: 100%;
@@ -19,9 +24,12 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       text-rendering: optimizeLegibility;
     }
 
+    #root { zoom: ${escalaSegura}%; }
+
     #root [dir="auto"] {
       font-family: ${tipografia.familia} !important;
       letter-spacing: .005em;
+      ${realceTextoClaro}
     }
 
     * {
@@ -47,7 +55,8 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
         box-shadow 150ms ease, color 150ms ease, transform 150ms ease;
     }
 
-    button, [role="button"] {
+    button:not(.study-project-tree-toggle):not(.study-project-tree-name):not(.study-project-tree-add):not(.study-main-menu):not(.study-music-track-title):not(.study-music-track-action),
+    [role="button"]:not(.study-project-tree-toggle):not(.study-project-tree-name):not(.study-project-tree-add):not(.study-main-menu):not(.study-music-track-title):not(.study-music-track-action) {
       border-radius: ${controles.radioControl}px !important;
       border-width: ${controles.anchoBorde}px !important;
       border-style: solid !important;
@@ -57,10 +66,59 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     }
     ${radioGlobal}
     ${estilosPrevia}
+    ${estilosMovimientoReducido}
+    #root .study-project-tree-row { border: 0 !important; border-radius: 10px !important; }
+    #root .study-project-tree-name {
+      min-height: 0 !important; padding: 2px 1px !important;
+      border: 0 !important; border-width: 0 !important; border-style: none !important; border-radius: 0 !important;
+      background: transparent !important; box-shadow: none !important;
+    }
+    #root .study-project-tree-toggle, #root .study-project-tree-add {
+      display: inline-flex !important; align-items: center !important; justify-content: center !important;
+      box-sizing: border-box !important; width: 28px !important; min-width: 28px !important;
+      height: 28px !important; min-height: 28px !important; max-height: 28px !important;
+      padding: 0 !important; border: 0 !important; border-width: 0 !important; border-style: none !important;
+      border-radius: 8px !important; background: transparent !important;
+      box-shadow: none !important;
+    }
+    #root .study-note-toolbar-button {
+      width: 34px !important; height: 32px !important; min-height: 32px !important;
+      padding: 0 !important; border: 0 !important; border-width: 0 !important;
+      border-radius: 8px !important; box-shadow: none !important;
+    }
+    #root .study-project-note-action {
+      border: 0 !important; border-width: 0 !important; box-shadow: none !important;
+    }
+    #root .study-settings-back, #root .study-main-menu, #root .study-timer-mode,
+    #root .study-degree-goal-link {
+      border: 0 !important; border-width: 0 !important; box-shadow: none !important;
+    }
+    #root .study-music-track-title, #root .study-music-track-action {
+      border: 0 !important; border-width: 0 !important; box-shadow: none !important;
+    }
+    #root .study-music-track-title {
+      min-height: 0 !important; padding: 0 !important; border-radius: 0 !important;
+      background: transparent !important;
+    }
+    #root .study-music-track-action {
+      min-height: 0 !important; border-radius: 6px !important; background: transparent !important;
+    }
+    #root .study-settings-back, #root .study-degree-goal-link {
+      min-height: 0 !important; background: transparent !important;
+    }
+    #root .study-timer-mode { min-height: 29px !important; }
     input, textarea {
       border-radius: ${controles.radioControl}px !important;
       border-width: ${Math.max(1, controles.anchoBorde)}px !important;
       border-color: ${controles.bordeAcento ? tema.accent : tema.line} !important;
+    }
+
+    input[type="range"] {
+      min-height: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: transparent !important;
     }
 
     [role="button"]:focus-visible, button:focus-visible, input:focus-visible,

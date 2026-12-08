@@ -11,7 +11,7 @@ const TarjetaEstadistica = memo(function TarjetaEstadistica({ titulo, valor, Ico
     borderRadius: 14
   }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Icono size={12} color={color} />
-      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 9, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
+      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 10, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
     </View><Text numberOfLines={1} style={{ fontSize: compacto ? 14 : 15, fontWeight: '800', color: T.text, marginTop: 5 }}>{valor}</Text>
   </View>;
 });
@@ -84,7 +84,7 @@ function TarjetaResumen({
         <Text numberOfLines={2} style={{
         flex: 1,
         color: T.muted,
-        fontSize: 9,
+        fontSize: 10,
         fontWeight: '700'
       }}>
           {titulo}
@@ -100,7 +100,7 @@ function TarjetaResumen({
       </Text>
       <Text numberOfLines={1} style={{
       color: T.muted,
-      fontSize: 9,
+      fontSize: 10,
       marginTop: 2
     }}>
         {detalle}

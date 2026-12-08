@@ -8,9 +8,10 @@ export const PALETAS = {
     orange: '#C7833A', pink: '#B96083', danger: '#D85B69', input: '#141722'
   },
   'Lavanda': {
-    bg: '#F3F1F7', panel: '#FFFFFF', panel2: '#EAE7F0', line: '#D9D5E2',
+    bg: '#ECE9F3', panel: '#FFFFFF', panel2: '#E1DDE9', line: '#B7B1C7',
     text: '#292735', muted: '#625E70', accent: '#684BA9', accent2: '#287963',
-    orange: '#965B20', pink: '#9F496D', danger: '#B43E52', input: '#FAF9FC'
+    orange: '#965B20', pink: '#9F496D', danger: '#B43E52', input: '#FAF9FC',
+    heatmap: ['#E8E1F3', '#C9B8E4', '#A58ACF', '#8060B2', '#59388E']
   },
   'Océano profundo': {
     bg: '#101A21', panel: '#172630', panel2: '#20343F', line: '#344A55',
@@ -28,19 +29,22 @@ export const PALETAS = {
     orange: '#B8813D', pink: '#B15B77', danger: '#D35A67', input: '#231B1D'
   },
   'Azul hielo': {
-    bg: '#EEF2F6', panel: '#FFFFFF', panel2: '#E5EBF1', line: '#D3DCE5',
+    bg: '#E8EEF5', panel: '#FFFFFF', panel2: '#DCE5EF', line: '#A9B9CA',
     text: '#202B38', muted: '#5B6877', accent: '#315E91', accent2: '#26745F',
-    orange: '#965A20', pink: '#994967', danger: '#B23D50', input: '#F8FAFC'
+    orange: '#965A20', pink: '#994967', danger: '#B23D50', input: '#F8FAFC',
+    heatmap: ['#DCE7F2', '#B4CBE2', '#86A9CC', '#5B83AE', '#315E91']
   },
   'Rosa cuarzo': {
-    bg: '#F5F0F1', panel: '#FFFEFE', panel2: '#EEE5E7', line: '#DED2D5',
+    bg: '#F2EAED', panel: '#FFFEFE', panel2: '#E7DCE0', line: '#BCAAB1',
     text: '#342A2D', muted: '#685B5F', accent: '#9D526C', accent2: '#347A68',
-    orange: '#965E2E', pink: '#A45170', danger: '#B43F52', input: '#FBF8F8'
+    orange: '#965E2E', pink: '#A45170', danger: '#B43F52', input: '#FBF8F8',
+    heatmap: ['#F1E0E5', '#DFBBC7', '#CA91A5', '#B46D87', '#91425F']
   },
   'Menta': {
-    bg: '#EEF3F0', panel: '#FFFFFF', panel2: '#E4ECE7', line: '#D3DED7',
+    bg: '#E8F0EB', panel: '#FFFFFF', panel2: '#DCE7E0', line: '#A9B9AE',
     text: '#25332B', muted: '#5C6C62', accent: '#287457', accent2: '#4E8064',
-    orange: '#94602B', pink: '#984E6D', danger: '#B13F50', input: '#F8FAF8'
+    orange: '#94602B', pink: '#984E6D', danger: '#B13F50', input: '#F8FAF8',
+    heatmap: ['#DCEAE1', '#B5D3C0', '#87B39A', '#589071', '#287457']
   },
   'Grafito': {
     bg: '#181A1D', panel: '#202328', panel2: '#292D33', line: '#3A4048',
@@ -48,9 +52,10 @@ export const PALETAS = {
     orange: '#B17B3D', pink: '#A75D79', danger: '#D65B68', input: '#1C1F23'
   },
   'Citrus': {
-    bg: '#F3F2E9', panel: '#FFFDF7', panel2: '#EAE9DC', line: '#DAD9C9',
+    bg: '#EDEDE2', panel: '#FFFDF7', panel2: '#E1E1D2', line: '#B8B69E',
     text: '#303126', muted: '#626251', accent: '#687538', accent2: '#347563',
-    orange: '#925B22', pink: '#984D6B', danger: '#B13F4D', input: '#FAF9F2'
+    orange: '#925B22', pink: '#984D6B', danger: '#B13F4D', input: '#FAF9F2',
+    heatmap: ['#E7E8D7', '#C9CEAA', '#A9B477', '#87934F', '#66732F']
   },
   'Medianoche azul': {
     bg: '#111824', panel: '#182232', panel2: '#222E41', line: '#354257',
@@ -78,9 +83,21 @@ export const PALETAS = {
     orange: '#D9A866', pink: '#D49BAA', danger: '#E8887C', input: '#28231D'
   },
   'Arcilla': {
-    bg: '#F2EEE9', panel: '#FFFCF8', panel2: '#EAE2D9', line: '#DCD2C7',
+    bg: '#EFE8E1', panel: '#FFFCF8', panel2: '#E4D9CE', line: '#B9AA9A',
     text: '#302B26', muted: '#655D54', accent: '#92563C', accent2: '#3D745B',
-    orange: '#90591F', pink: '#984E68', danger: '#AD3D48', input: '#FAF7F3'
+    orange: '#90591F', pink: '#984E68', danger: '#AD3D48', input: '#FAF7F3',
+    heatmap: ['#F0E1D7', '#DDBEAC', '#C6987F', '#AB7458', '#895138']
+  },
+  'Pizarra de luna': {
+    bg: '#111827', panel: '#1B2535', panel2: '#263449', line: '#3B4A60',
+    text: '#F4F7FC', muted: '#B9C5D6', accent: '#A78BFA', accent2: '#5EEAD4',
+    orange: '#F6BD70', pink: '#E9A5C2', danger: '#FB7185', input: '#151F2E'
+  },
+  'Tinta y papel': {
+    bg: '#E9EDF3', panel: '#FFFFFF', panel2: '#DDE4EF', line: '#A9B6C7',
+    text: '#202938', muted: '#536174', accent: '#4357C5', accent2: '#167C68',
+    orange: '#85520D', pink: '#984267', danger: '#B4233D', input: '#FAFBFD',
+    heatmap: ['#DFE3F7', '#BCC5EF', '#929FE0', '#6979D0', '#4357C5']
   }
 };
 
@@ -170,6 +187,13 @@ export const inicial = {
   paginaInicial: 'inicio',
   tonoTemporizador: 'suave',
   volumenTemporizador: 45,
+  playlistMusicaInicial: 'general',
+  volumenMusicaInicial: 45,
+  repetirMusica: false,
+  aleatorioMusica: false,
+  pausarMusicaAlTerminarTemporizador: false,
+  mostrarAppAlVencerTemporizador: false,
+  reducirMovimiento: false,
   espacioTrabajo: 'ahora',
   distribucion: 'clasica',
   pantalla: 'Inicio',

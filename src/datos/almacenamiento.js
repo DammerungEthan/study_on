@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { validarDatosRespaldo, validarTamanoRespaldo } from './validacionRespaldo';
+import { MAX_BYTES_RESPALDO, validarDatosRespaldo, validarTamanoRespaldo } from './validacionRespaldo';
+
+const SCHEMA_VERSION_RESPALDO = 1;
+const VERSION_APLICACION_RESPALDO = require('../../app.json').expo.version;
 
 // Almacenamiento principal sobre IndexedDB (sin límite práctico de 5 MB),
 // con AsyncStorage como respaldo para datos antiguos o entornos sin IndexedDB.
@@ -11,6 +14,12 @@ const PREFIJO_ASYNC_FALLBACK = 'study-on-async-fallback-v1:';
 const CLAVE_INDICE_VERSIONES = 'study-on-versiones-indice';
 const PREFIJO_VERSION = 'study-on-version:';
 const MAX_VERSIONES = 8;
+
+const codigoErrorEscritura = error => {
+  if (error?.name === 'QuotaExceededError') return 'espacio';
+  if (['SecurityError', 'NotAllowedError'].includes(error?.name)) return 'permisos';
+  return 'escritura';
+};
 
 let promesaBase = null;
 const mediosPendientes = new Map();
@@ -230,7 +239,7 @@ export const recolectarImagenesHuerfanas = async clave => {
       if (!usadas.has(imagenId)) await borrarImagenNota(clave, imagenId);
     }
   } catch (error) {
-    console.warn('No se pudieron limpiar imágenes sin referencia:', error);
+    console.warn('No se pudieron limpiar imágenes sin referencia.', error?.name || 'Error');
   }
 };
 
@@ -307,8 +316,9 @@ export const guardarContenidosNotasEnLote = async (clave, contenidos) => {
 export const borrarContenidoNota = async (clave, notaId) => {
   const llave = claveContenidoNota(clave, notaId);
   return encolarOperacionNota(llave, async () => {
-    await borrarClave(llave);
+    if (!await borrarClave(llave)) throw new Error('No se pudo borrar el contenido de la nota del almacenamiento local.');
     await recolectarImagenesHuerfanas(clave);
+    return true;
   });
 };
 
@@ -393,6 +403,8 @@ const estimarTamanoRespaldoPortable = async (datos, clave) => {
   const estructura = JSON.stringify({
     formato: 'study-on-respaldo',
     version: 1,
+    schemaVersion: SCHEMA_VERSION_RESPALDO,
+    appVersion: VERSION_APLICACION_RESPALDO,
     exportadoEn: new Date().toISOString(),
     datos
   }, (propiedad, valor) => propiedad === 'contenido' && typeof valor === 'string' ? '' : valor, 2);
@@ -446,12 +458,17 @@ export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incl
 };
 
 export const borrarClave = async clave => {
+  let baseOk = typeof indexedDB === 'undefined';
   try {
     await ejecutar('readwrite', almacen => almacen.delete(clave));
+    baseOk = true;
   } catch {}
+  let asyncOk = false;
   try {
     await AsyncStorage.removeItem(clave);
+    asyncOk = true;
   } catch {}
+  return baseOk && asyncOk;
 };
 
 // Envuelve los datos con una marca de tiempo para poder elegir la copia más
@@ -498,6 +515,7 @@ export const limpiarEspejo = () => {
 export const cargarDatos = async clave => {
   const candidatos = [];
   const erroresLectura = [];
+  let copiaDañadaNoArchivada = false;
   const lecturaBase = await leerDeBase(clave);
   if (lecturaBase.ok && lecturaBase.valor) candidatos.push({ bruto: lecturaBase.valor, origen: 'IndexedDB' });
   else if (!lecturaBase.ok) erroresLectura.push(`IndexedDB: ${lecturaBase.error.message || lecturaBase.error}`);
@@ -527,8 +545,15 @@ export const cargarDatos = async clave => {
   if (!mejor && corruptos.length) {
     // Conserva el contenido ilegible por si el usuario quiere inspeccionarlo.
     try {
-      await escribirClave(`study-on-corrupto:${Date.now()}`, corruptos[0].bruto);
-    } catch {}
+      const archivado = await escribirClave(`study-on-corrupto:${Date.now()}`, corruptos[0].bruto);
+      if (!archivado) {
+        erroresLectura.push('No se pudo apartar la copia dañada para recuperación.');
+        copiaDañadaNoArchivada = true;
+      }
+    } catch {
+      erroresLectura.push('No se pudo apartar la copia dañada para recuperación.');
+      copiaDañadaNoArchivada = true;
+    }
   }
 
   return {
@@ -537,6 +562,7 @@ export const cargarDatos = async clave => {
     origen: mejor?.origen || null,
     corruptos: corruptos.length,
     candidatos: candidatos.length,
+    copiaDañadaNoArchivada,
     error: !mejor && erroresLectura.length ? erroresLectura.join(' · ') : null,
     avisosLectura: mejor && erroresLectura.length ? erroresLectura : []
   };
@@ -553,14 +579,66 @@ export const guardarDatos = async (clave, datos, { inmediato = false } = {}) => 
   if (guardado.ok) return { ok: true, almacenamiento: 'IndexedDB' };
   try {
     await AsyncStorage.setItem(clave, bruto);
-    return { ok: true, almacenamiento: 'AsyncStorage', aviso: guardado.error?.message || '' };
+    return { ok: true, almacenamiento: 'AsyncStorage', aviso: 'fallback' };
   } catch (error) {
-    return { ok: false, error: error.message || 'Fallaron IndexedDB y AsyncStorage.' };
+    return { ok: false, errorCode: codigoErrorEscritura(error?.name === 'Error' ? guardado.error : error) };
   }
 };
 
+// Instala los metadatos y los cuerpos de las notas en una sola operación. La
+// ruta IndexedDB es una transacción; el fallback compensa valores previos si
+// AsyncStorage falla a mitad del lote.
+export const guardarDatosConContenidos = async (clave, datos, contenidos = {}) => {
+  const bruto = envolverDatos(datos);
+  const entradas = [[clave, bruto], ...Object.entries(contenidos || {}).map(([notaId, contenido]) => [claveContenidoNota(clave, notaId), String(contenido || '')])];
+  const idsNotas = new Set(Object.keys(contenidos || {}));
+  let guardado = await escribirLoteEnBase(entradas);
+  let almacenamiento = 'IndexedDB';
+  if (!guardado) {
+    almacenamiento = 'AsyncStorage';
+    const anteriores = await Promise.all(entradas.map(([llave]) => AsyncStorage.getItem(llave)));
+    let escritas = 0;
+    try {
+      for (let indice = 0; indice < entradas.length; indice += 1) {
+        const [llave, valor] = entradas[indice];
+        await AsyncStorage.setItem(llave, `${PREFIJO_ASYNC_FALLBACK}${valor}`);
+        escritas += 1;
+      }
+      guardado = true;
+    } catch (error) {
+      for (let indice = escritas - 1; indice >= 0; indice -= 1) {
+        try {
+          const [llave] = entradas[indice];
+          if (anteriores[indice] === null) await AsyncStorage.removeItem(llave);
+          else await AsyncStorage.setItem(llave, anteriores[indice]);
+        } catch {}
+      }
+      for (const [imagenId, notaId] of mediosPendientes) if (idsNotas.has(notaId)) mediosPendientes.delete(imagenId);
+      await recolectarImagenesHuerfanas(clave);
+      return { ok: false, errorCode: codigoErrorEscritura(error) };
+    }
+  }
+  if (!guardado) return { ok: false, errorCode: 'escritura' };
+  if (almacenamiento === 'IndexedDB') {
+    for (const [llave] of entradas) try { await AsyncStorage.removeItem(llave); } catch {}
+  }
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.setItem(CLAVE_ESPEJO, JSON.stringify({ clave, bruto, guardadoEn: Date.now() })); } catch {}
+  }
+  for (const [imagenId, notaId] of mediosPendientes) if (idsNotas.has(notaId)) mediosPendientes.delete(imagenId);
+  await recolectarImagenesHuerfanas(clave);
+  return { ok: true, almacenamiento, aviso: almacenamiento === 'AsyncStorage' ? 'fallback' : undefined };
+};
+
 export const exportarRespaldo = datos => {
-  const bruto = JSON.stringify({ formato: 'study-on-respaldo', version: 1, exportadoEn: new Date().toISOString(), datos }, null, 2);
+  const bruto = JSON.stringify({
+    formato: 'study-on-respaldo',
+    version: 1,
+    schemaVersion: SCHEMA_VERSION_RESPALDO,
+    appVersion: VERSION_APLICACION_RESPALDO,
+    exportadoEn: new Date().toISOString(),
+    datos
+  }, null, 2);
   validarTamanoRespaldo(bruto);
   return bruto;
 };
@@ -568,19 +646,27 @@ export const exportarRespaldo = datos => {
 export const importarRespaldo = bruto => {
   validarTamanoRespaldo(bruto);
   const paquete = JSON.parse(bruto);
+  if (paquete?.formato === 'study-on-respaldo'
+    && Number.isInteger(paquete.schemaVersion)
+    && paquete.schemaVersion > SCHEMA_VERSION_RESPALDO) {
+    throw new Error('Este respaldo fue creado con una versión de Study On más nueva. Actualiza la aplicación para importarlo.');
+  }
   const datos = paquete?.formato === 'study-on-respaldo' ? paquete.datos : paquete?.datos || paquete;
   return validarDatosRespaldo(datos);
 };
 
 // Hidrata y persiste los cuerpos de una copia antes de instalar su estado principal.
-export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, separarImagenes, guardarContenidos, generarId }) => {
+export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, separarImagenes, guardarContenidos, generarId, diferirGuardado = false }) => {
   validarDatosRespaldo(paquete);
   const contenidos = {};
   const pendientesRestauracion = [];
   const restaurarNotas = async notas => Promise.all((notas || []).map(async nota => {
     if (!nota || typeof nota.contenido !== 'string') return nota;
     const idNota = nota.id || generarId();
-    const cuerpo = await separarImagenes(sanitizar(nota.contenido), clave, idNota);
+    // Conserva literalmente el HTML del respaldo. La vista/editor lo sanea al
+    // renderizar; la externalización de imágenes puede normalizar el DOM y se
+    // deja para una edición explícita, no para una restauración silenciosa.
+    const cuerpo = nota.contenido;
     contenidos[idNota] = cuerpo;
     pendientesRestauracion.push([idNota, cuerpo]);
     return { ...nota, id: idNota };
@@ -597,7 +683,7 @@ export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, s
       let notas = await restaurarNotas(asignatura.notas);
       if (!notas.length && typeof asignatura.apuntes === 'string') {
         const idNota = `nota-anterior-${idAsignatura}`;
-        const cuerpo = await separarImagenes(sanitizar(asignatura.apuntes), clave, idNota);
+        const cuerpo = asignatura.apuntes;
         contenidos[idNota] = cuerpo;
         pendientesRestauracion.push([idNota, cuerpo]);
       }
@@ -608,7 +694,7 @@ export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, s
       return { ...asignatura, id: idAsignatura, notas, carpetas };
     }))
   })));
-  if (pendientesRestauracion.length) {
+  if (pendientesRestauracion.length && !diferirGuardado) {
     if (typeof guardarContenidos !== 'function') throw new Error('No se configuró el guardado por lote para restaurar los apuntes.');
     const guardados = await guardarContenidos(clave, Object.fromEntries(pendientesRestauracion));
     if (!guardados) throw new Error('No se pudieron guardar todos los apuntes del respaldo. No se aplicó el resto de los datos.');

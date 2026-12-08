@@ -3,6 +3,9 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 
+const prefiereMovimientoReducido = () => (typeof document !== 'undefined' && document.documentElement.dataset.studyReduceMotion === 'true')
+  || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+
 export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
   const desplazamiento = useRef(new Animated.Value(0)).current;
   const opacidad = useRef(new Animated.Value(1)).current;
@@ -10,6 +13,11 @@ export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
   useLayoutEffect(() => {
     desplazamiento.stopAnimation();
     opacidad.stopAnimation();
+    if (prefiereMovimientoReducido()) {
+      desplazamiento.setValue(0);
+      opacidad.setValue(1);
+      return undefined;
+    }
     desplazamiento.setValue(sentido * 12);
     opacidad.setValue(0.94);
     const transicion = Animated.parallel([
@@ -46,7 +54,13 @@ export function BotonNavegacion({
 }) {
   const escala = useRef(new Animated.Value(1)).current;
   const desplazamiento = useRef(new Animated.Value(0)).current;
-  const animar = pulsado => Animated.parallel([
+  const animar = pulsado => {
+    if (prefiereMovimientoReducido()) {
+      escala.setValue(1);
+      desplazamiento.setValue(0);
+      return;
+    }
+    Animated.parallel([
     Animated.spring(escala, {
       toValue: pulsado ? 0.95 : 1,
       speed: 16,
@@ -59,7 +73,8 @@ export function BotonNavegacion({
       bounciness: 2,
       useNativeDriver: true
     })
-  ]).start();
+    ]).start();
+  };
 
   return <Animated.View style={{ transform: [{ scale: escala }] }}><Pressable
     accessibilityRole="button"

@@ -7,6 +7,8 @@ const MAX_BYTES_NOTA = 12 * 1024 * 1024;
 const MAX_PREGUNTAS_ESTUDIO = 5000;
 const MAX_HISTORIAL_REPASOS = 100000;
 export const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
+import { validarImagenesTarjeta } from './mediosTarjetas';
+import { COLORES_EVENTO, FRECUENCIAS_EVENTO, MAX_EVENTOS_REPETIDOS } from './eventosCalendario';
 
 const esObjeto = valor => Boolean(valor && typeof valor === 'object' && !Array.isArray(valor));
 const listaOpcional = (objeto, clave, maximo = MAX_ELEMENTOS_LISTA) => {
@@ -51,6 +53,31 @@ export const validarDatosRespaldo = datos => {
   validarObjetos(evaluaciones, 'Evaluación');
   validarObjetos(registros, 'Sesión');
   validarObjetos(eventos, 'Evento');
+  const series = new Map();
+  for (const [indice, evento] of eventos.entries()) {
+    if (evento.color !== undefined && !COLORES_EVENTO.includes(evento.color)) throw new Error(`El color del evento ${indice + 1} no es válido.`);
+    const tieneMetadatosSerie = evento.serieId !== undefined || evento.serieIndice !== undefined || evento.frecuenciaRepeticion !== undefined || evento.cantidadRepeticiones !== undefined;
+    if (!tieneMetadatosSerie) continue; // Compatibilidad con eventos de respaldos anteriores.
+    if (evento.frecuenciaRepeticion === 'nunca' && !evento.serieId) {
+      if (evento.serieIndice !== undefined || (evento.cantidadRepeticiones !== undefined && evento.cantidadRepeticiones !== 1)) throw new Error(`La repetición del evento ${indice + 1} no es válida.`);
+      continue;
+    }
+    if (typeof evento.serieId !== 'string' || !evento.serieId || evento.serieId.length > 160
+      || !FRECUENCIAS_EVENTO.includes(evento.frecuenciaRepeticion) || evento.frecuenciaRepeticion === 'nunca'
+      || !Number.isInteger(evento.serieIndice) || evento.serieIndice < 0 || evento.serieIndice >= MAX_EVENTOS_REPETIDOS
+      || !Number.isInteger(evento.cantidadRepeticiones) || evento.cantidadRepeticiones < 2 || evento.cantidadRepeticiones > MAX_EVENTOS_REPETIDOS
+      || evento.serieIndice >= evento.cantidadRepeticiones) throw new Error(`La repetición del evento ${indice + 1} no es válida.`);
+    if (!series.has(evento.serieId)) series.set(evento.serieId, []);
+    series.get(evento.serieId).push(evento);
+  }
+  for (const [serieId, serie] of series) {
+    const referencia = serie[0];
+    const indicesSerie = new Set(serie.map(evento => evento.serieIndice));
+    if (serie.length !== referencia.cantidadRepeticiones || indicesSerie.size !== serie.length
+      || serie.some(evento => evento.cantidadRepeticiones !== referencia.cantidadRepeticiones || evento.frecuenciaRepeticion !== referencia.frecuenciaRepeticion)) {
+      throw new Error(`La serie de eventos «${serieId}» está incompleta o tiene datos inconsistentes.`);
+    }
+  }
   validarObjetos(preguntasEstudio, 'Pregunta de estudio');
   validarObjetos(historialRepasosEstudio, 'Evento de repaso');
   for (const [indice, evento] of historialRepasosEstudio.entries()) {
@@ -73,6 +100,9 @@ export const validarDatosRespaldo = datos => {
       throw new Error(`La pregunta de estudio ${indice + 1} tiene una respuesta vacía o demasiado larga.`);
     }
     if (item.asignaturaId !== undefined && item.asignaturaId !== null && typeof item.asignaturaId !== 'string') throw new Error(`La asignatura de la pregunta ${indice + 1} no es válida.`);
+    if (item.pista !== undefined && (typeof item.pista !== 'string' || item.pista.length > 1000)) throw new Error(`La pista de la pregunta ${indice + 1} no es válida.`);
+    if (item.tipoEjercicio !== undefined && !['recordar', 'explicar', 'comparar', 'resolver', 'aplicar'].includes(item.tipoEjercicio)) throw new Error(`El tipo de ejercicio de la pregunta ${indice + 1} no es válido.`);
+    validarImagenesTarjeta(item.imagenesPregunta || [], item.imagenesRespuesta || []);
     if (item.proximaRevision !== undefined && (typeof item.proximaRevision !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.proximaRevision))) throw new Error(`La fecha de repaso de la pregunta ${indice + 1} no es válida.`);
   }
   validarObjetos(semestres, 'Semestre');
@@ -110,4 +140,15 @@ export const validarDatosRespaldo = datos => {
 export const validarTamanoRespaldo = bruto => {
   if (typeof bruto !== 'string') throw new Error('El respaldo debe ser texto JSON.');
   if (new Blob([bruto]).size > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el límite de 50 MB y no se podrá importar en Study On. Reduce su tamaño antes de exportar.');
+};
+
+export const mensajeErrorImportacionRespaldo = error => {
+  const mensaje = typeof error?.message === 'string' ? error.message : '';
+  if (mensaje.includes('versión de Study On más nueva')) return 'Este respaldo se creó con una versión más reciente de Study On. Actualiza la aplicación para importarlo; tus datos actuales se conservaron.';
+  if (mensaje.includes('50 MB')) return 'El respaldo supera el límite de 50 MB. Tus datos actuales se conservaron.';
+  if (error?.name === 'SyntaxError' || mensaje.includes('texto JSON')) return 'El archivo no contiene un JSON válido. Tus datos actuales se conservaron.';
+  if (mensaje.includes('No se pudo instalar el respaldo completo')) return 'No se pudo guardar el respaldo completo. El perfil anterior se conserva; comprueba el espacio y los permisos del almacenamiento.';
+  if (mensaje.includes('evento ') || mensaje.includes('serie de eventos')) return 'El respaldo contiene un evento de calendario con datos inválidos o una serie incompleta. Tus datos actuales se conservaron.';
+  if (mensaje.startsWith('El campo ') || mensaje.startsWith('El respaldo no contiene') || mensaje.startsWith('La pregunta de estudio') || mensaje.startsWith('El historial de repasos')) return 'El respaldo contiene datos no válidos o incompatibles. Tus datos actuales se conservaron.';
+  return 'No se pudo importar el respaldo. Comprueba que sea un archivo JSON válido de Study On. Tus datos actuales se conservaron.';
 };

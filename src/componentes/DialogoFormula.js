@@ -55,7 +55,7 @@ export function DialogoFormula({
         gap: 6
       }}><Text style={{
           color: T.muted,
-          fontSize: 9,
+          fontSize: 10,
           fontWeight: '800',
           textTransform: 'uppercase',
           letterSpacing: 0.7

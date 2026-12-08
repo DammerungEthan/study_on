@@ -26,13 +26,18 @@ export async function guardarAntesDeCerrar({
   }
 
   const resultado = await guardarDatos(datos, { inmediato: true });
-  if (!resultado?.ok) throw new Error(resultado?.error || 'No se pudo guardar el estado local.');
+  if (!resultado?.ok) {
+    const error = new Error('No se pudo guardar el estado local.');
+    error.code = resultado?.errorCode || 'escritura';
+    throw error;
+  }
 
   if (temporizador) {
     if (!await escribirTemporizador(temporizador)) throw new Error('No se pudo guardar el temporizador.');
     desbloquearTemporizador();
   } else if (!temporizadorBloqueado()) {
-    await borrarTemporizador();
+    const borrado = await borrarTemporizador();
+    if (borrado === false) throw new Error('No se pudo limpiar el temporizador guardado.');
   }
   limpiarEspejo();
   return { guardado: true };

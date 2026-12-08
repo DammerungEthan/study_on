@@ -2,6 +2,7 @@ import { fechaKey, fechaValida, pad, id, PALETAS, inicial } from './constantes';
 import { acumularSegundosPorFecha } from './estadisticas';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
 import { normalizarHistorialRepasos, normalizarPreguntasEstudio } from './repasoEstudio';
+import { normalizarListaEventosCalendario } from './eventosCalendario';
 
 const crearDiasDelAnio = (anio, registros) => {
   const porFecha = acumularSegundosPorFecha(registros);
@@ -9,6 +10,30 @@ const crearDiasDelAnio = (anio, registros) => {
   for (let d = new Date(anio, 0, 1); d <= new Date(anio, 11, 31); d.setDate(d.getDate() + 1)) {
     const key = fechaKey(d);
     dias.push({ key, seconds: porFecha[key] || 0 });
+  }
+  return dias;
+};
+
+const crearDiasActividadDelAnio = (anio, registros, historialRepasos) => {
+  const dias = crearDiasDelAnio(anio, registros);
+  const porFechaRepasos = new Map();
+  (Array.isArray(historialRepasos) ? historialRepasos : []).forEach(evento => {
+    if (!fechaValida(evento?.fecha) || Number(evento.fecha.slice(0, 4)) !== Number(anio)) return;
+    porFechaRepasos.set(evento.fecha, (porFechaRepasos.get(evento.fecha) || 0) + 1);
+  });
+  return dias.map(dia => ({ ...dia, reviews: porFechaRepasos.get(dia.key) || 0 }));
+};
+
+const crearDiasRepasosDelAnio = (anio, historialRepasos, asignaturaId = null) => {
+  const porFecha = new Map();
+  (Array.isArray(historialRepasos) ? historialRepasos : []).forEach(evento => {
+    if (!fechaValida(evento?.fecha) || Number(evento.fecha.slice(0, 4)) !== Number(anio) || (asignaturaId && evento.asignaturaId !== asignaturaId)) return;
+    porFecha.set(evento.fecha, (porFecha.get(evento.fecha) || 0) + 1);
+  });
+  const dias = [];
+  for (let d = new Date(anio, 0, 1); d <= new Date(anio, 11, 31); d.setDate(d.getDate() + 1)) {
+    const key = fechaKey(d);
+    dias.push({ key, reviews: porFecha.get(key) || 0 });
   }
   return dias;
 };
@@ -108,11 +133,18 @@ const normalizarDatos = guardado => {
     },
     tema: PALETAS[fuente.tema] ? fuente.tema : inicial.tema,
     tipografia: TIPOGRAFIAS.some(opcion => opcion.id === fuente.tipografia) ? fuente.tipografia : inicial.tipografia,
-    escalaTexto: Math.max(85, Math.min(130, Math.round(Number(fuente.escalaTexto) || inicial.escalaTexto))),
+    escalaTexto: Math.max(85, Math.min(125, Math.round(Number(fuente.escalaTexto) || inicial.escalaTexto))),
     estiloControles: ESTILOS_CONTROLES.some(opcion => opcion.id === fuente.estiloControles) ? fuente.estiloControles : inicial.estiloControles,
     paginaInicial: ['inicio', 'calendario', 'universidad', 'proyectos'].includes(fuente.paginaInicial) ? fuente.paginaInicial : inicial.paginaInicial,
     tonoTemporizador: ['silencio', 'suave', 'campana', 'doble'].includes(fuente.tonoTemporizador) ? fuente.tonoTemporizador : inicial.tonoTemporizador,
     volumenTemporizador: Number.isFinite(Number(fuente.volumenTemporizador)) ? Math.max(0, Math.min(100, Math.round(Number(fuente.volumenTemporizador)))) : inicial.volumenTemporizador,
+    playlistMusicaInicial: ['general', 'concentracion'].includes(fuente.playlistMusicaInicial) ? fuente.playlistMusicaInicial : inicial.playlistMusicaInicial,
+    volumenMusicaInicial: Number.isFinite(Number(fuente.volumenMusicaInicial)) ? Math.max(0, Math.min(100, Math.round(Number(fuente.volumenMusicaInicial)))) : inicial.volumenMusicaInicial,
+    repetirMusica: fuente.repetirMusica === true,
+    aleatorioMusica: fuente.aleatorioMusica === true,
+    pausarMusicaAlTerminarTemporizador: fuente.pausarMusicaAlTerminarTemporizador === true,
+    mostrarAppAlVencerTemporizador: fuente.mostrarAppAlVencerTemporizador === true,
+    reducirMovimiento: fuente.reducirMovimiento === true,
     distribucion: ['ahora', 'planificar', 'revision'].includes(fuente.distribucion)
       ? fuente.distribucion
       : fuente.distribucion === 'agenda' ? 'planificar' : inicial.distribucion,
@@ -125,6 +157,8 @@ const normalizarDatos = guardado => {
     proyectos: (Array.isArray(fuente.proyectos) ? fuente.proyectos : []).map(proyecto => ({
       ...proyecto,
       archivado: Boolean(proyecto.archivado),
+      completado: proyecto.completado === true,
+      completadoEn: proyecto.completado === true && Number.isFinite(Number(proyecto.completadoEn)) ? Number(proyecto.completadoEn) : null,
       carpetasNotas: Array.isArray(proyecto.carpetasNotas) ? proyecto.carpetasNotas.filter(Boolean).map(carpeta => ({ ...carpeta, id: carpeta.id || id(), nombre: typeof carpeta.nombre === 'string' ? carpeta.nombre : 'Carpeta', bloqueId: proyecto.bloques?.some(bloque => bloque.id === carpeta.bloqueId) ? carpeta.bloqueId : null })) : [],
       enlaces: Array.isArray(proyecto.enlaces) ? proyecto.enlaces.filter(enlace => enlace && typeof enlace.url === 'string' && /^https?:\/\//i.test(enlace.url)).map(enlace => ({ ...enlace, id: enlace.id || id(), titulo: typeof enlace.titulo === 'string' ? enlace.titulo : 'Enlace' })) : [],
       notas: Array.isArray(proyecto.notas) ? proyecto.notas.filter(Boolean).map(nota => {
@@ -151,10 +185,10 @@ const normalizarDatos = guardado => {
     preguntasEstudio: normalizarPreguntasEstudio(fuente.preguntasEstudio),
     historialRepasosEstudio: normalizarHistorialRepasos(fuente.historialRepasosEstudio),
     registros: (Array.isArray(fuente.registros) ? fuente.registros : []).map(normalizarFechaElemento),
-    eventosSemana: (Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : []).map(normalizarFechaElemento),
+    eventosSemana: normalizarListaEventosCalendario(Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : []).map(normalizarFechaElemento),
     semestres,
     semestreActivoId
   };
 };
 
-export { crearDiasDelAnio, formatearAcumulado, normalizarDatos };
+export { crearDiasDelAnio, crearDiasActividadDelAnio, crearDiasRepasosDelAnio, formatearAcumulado, normalizarDatos };

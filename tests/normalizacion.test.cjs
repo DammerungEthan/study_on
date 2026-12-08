@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { cargarModulo } = require('./cargarModulo.cjs');
-const { normalizarDatos } = cargarModulo('src/datos/normalizacion.js');
+const { normalizarDatos, crearDiasActividadDelAnio, crearDiasRepasosDelAnio } = cargarModulo('src/datos/normalizacion.js');
 const { fechaKey, fechaValida } = cargarModulo('src/datos/constantes.js');
 
 test('conserva fechas originales inválidas y deja los elementos visibles para reparar', () => {
@@ -28,6 +28,51 @@ test('conserva fechas originales inválidas y deja los elementos visibles para r
   assert.equal(datos.registros[0].fechaOriginalInvalida, '(vacía)');
 });
 
+test('el mapa anual mantiene minutos y repasos como señales separadas y cuenta el año completo', () => {
+  const dias = crearDiasActividadDelAnio(2024, [
+    { fecha: '2024-02-29', segundos: 3600 },
+    { fecha: '2024-02-29', segundos: 600 }
+  ], [
+    { fecha: '2024-02-29', resultado: 'bien' },
+    { fecha: '2024-02-29', resultado: 'facil' },
+    { fecha: '2023-12-31', resultado: 'bien' },
+    { fecha: 'fecha-invalida', resultado: 'bien' }
+  ]);
+  assert.equal(dias.length, 366);
+  const bisiesto = dias.find(dia => dia.key === '2024-02-29');
+  assert.equal(bisiesto.seconds, 4200);
+  assert.equal(bisiesto.reviews, 2);
+});
+
+test('el mapa anual aísla años, conserva bordes y admite un año sin actividad', () => {
+  const dias = crearDiasActividadDelAnio(2025, [], [
+    { fecha: '2024-12-31', resultado: 'bien' },
+    { fecha: '2025-01-01', resultado: 'bien' },
+    { fecha: '2025-12-31', resultado: 'facil' },
+    { fecha: '2026-01-01', resultado: 'bien' }
+  ]);
+  assert.equal(dias.length, 365);
+  assert.equal(dias[0].key, '2025-01-01');
+  assert.equal(dias[0].reviews, 1);
+  assert.equal(dias.at(-1).key, '2025-12-31');
+  assert.equal(dias.at(-1).reviews, 1);
+  assert.equal(dias.reduce((total, item) => total + item.reviews, 0), 2);
+  assert.equal(crearDiasActividadDelAnio(2025, [], []).every(item => item.seconds === 0 && item.reviews === 0), true);
+});
+
+test('el mapa anual de tarjetas solo agrega repasos por fecha y filtra por asignatura', () => {
+  const historial = [
+    { id: 'r1', preguntaId: 'q1', asignaturaId: 'a1', fecha: '2024-02-29', resultado: 'bien' },
+    { id: 'r2', preguntaId: 'q2', asignaturaId: 'a1', fecha: '2024-02-29', resultado: 'facil' },
+    { id: 'r3', preguntaId: 'q3', asignaturaId: 'a2', fecha: '2024-02-29', resultado: 'bien' }
+  ];
+  const dias = crearDiasRepasosDelAnio(2024, historial, 'a1');
+  assert.equal(dias.length, 366);
+  assert.deepEqual(dias.find(dia => dia.key === '2024-02-29'), { key: '2024-02-29', reviews: 2 });
+  assert.equal(Object.hasOwn(dias[0], 'seconds'), false);
+  assert.equal(crearDiasRepasosDelAnio(2023, historial, 'a1').every(dia => dia.reviews === 0), true);
+});
+
 test('normaliza evaluaciones antiguas sin forma estable para que el historial sea seguro', () => {
   const datos = normalizarDatos({ evaluaciones: [
     { id: 'e1', titulo: '  Parcial  ', fecha: '2026-06-15', hecha: 'false', tipo: 'desconocido', estudiar: 3 },
@@ -52,4 +97,19 @@ test('conserva carpetas, vínculos y papelera de notas de proyecto tras normaliz
   assert.equal(datos.proyectos[0].notasEliminadas[0].id, 'n2');
   assert.equal(datos.proyectos[0].notasEliminadas[0].bloqueId, 'b');
   assert.equal(datos.proyectos[0].notasEliminadas[0].eliminadaEn, 20);
+});
+
+test('separa estado completado y archivado; no infiere completado en respaldos antiguos', () => {
+  const datos = normalizarDatos({ proyectos: [
+    { id: 'legacy', archivado: true, bloques: [] },
+    { id: 'done', completado: true, completadoEn: 1234, archivado: false, bloques: [] },
+    { id: 'bad-date', completado: true, completadoEn: 'invalida', bloques: [] }
+  ] });
+  assert.equal(datos.proyectos[0].archivado, true);
+  assert.equal(datos.proyectos[0].completado, false);
+  assert.equal(datos.proyectos[0].completadoEn, null);
+  assert.equal(datos.proyectos[1].completado, true);
+  assert.equal(datos.proyectos[1].completadoEn, 1234);
+  assert.equal(datos.proyectos[2].completado, true);
+  assert.equal(datos.proyectos[2].completadoEn, null);
 });
