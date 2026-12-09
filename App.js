@@ -3,6 +3,7 @@ import React, { useEffect } from 'react';
 import Inicio from './src/pantallas/Inicio';
 import { VentanaEstudioActivo } from './src/pantallas/VentanaEstudioActivo';
 import { VentanaConfiguracion } from './src/pantallas/VentanaConfiguracion';
+import { VentanaNotasProyecto } from './src/pantallas/VentanaNotasProyecto';
 import { ErrorGlobal } from './src/componentes/ErrorGlobal';
 
 export default function App() {
@@ -48,6 +49,7 @@ export default function App() {
   const vista = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('vista') : null;
   const contenido = vista === 'estudio-activo' ? <VentanaEstudioActivo />
     : vista === 'configuracion' ? <VentanaConfiguracion />
+      : vista === 'notas-proyecto' ? <VentanaNotasProyecto />
       : <Inicio />;
   return <ErrorGlobal>{contenido}</ErrorGlobal>;
 }

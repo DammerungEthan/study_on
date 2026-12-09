@@ -276,6 +276,7 @@ export function ModalesInicio(props) {
               subtareas: updated
             }));
           }} onDeleteSubtask={st => {
+            if (!window.confirm(`¿Eliminar la subtarea «${st.texto}»? Esta acción no se puede deshacer.`)) return;
             const updated = (seleccion.subtareas || []).filter(x => x.id !== st.id);
             actualizarBloque(seleccion.id, b => ({
               ...b,

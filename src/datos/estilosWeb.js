@@ -9,8 +9,8 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
   const realceTextoClaro = luminosidadFondo > 0.5 ? '-webkit-text-stroke: .12px currentColor;' : '';
   const radioGlobal = controles.radioGlobal === undefined ? '' : `#root * { border-radius: ${controles.radioGlobal}px !important; }`;
   const estilosPrevia = ESTILOS_CONTROLES.map(opcion => `
-    #root .study-style-preview-${opcion.id} .study-style-sample-panel { border-radius: ${opcion.radioPanel}px !important; }
-    #root .study-style-preview-${opcion.id} .study-style-sample-button { border-radius: ${opcion.radioControl}px !important; }
+    #root [data-study-style-preview="${opcion.id}"] [data-study-style-sample-panel] { border-radius: ${opcion.radioPanel}px !important; }
+    #root [data-study-style-preview="${opcion.id}"] [data-study-style-sample-button] { border-radius: ${opcion.radioControl}px !important; }
   `).join('\n');
   const estilosMovimientoReducido = reducirMovimiento ? `*, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }` : '';
   return `
@@ -55,8 +55,8 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
         box-shadow 150ms ease, color 150ms ease, transform 150ms ease;
     }
 
-    button:not(.study-project-tree-toggle):not(.study-project-tree-name):not(.study-project-tree-add):not(.study-main-menu):not(.study-music-track-title):not(.study-music-track-action),
-    [role="button"]:not(.study-project-tree-toggle):not(.study-project-tree-name):not(.study-project-tree-add):not(.study-main-menu):not(.study-music-track-title):not(.study-music-track-action) {
+    button:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]),
+    [role="button"]:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]) {
       border-radius: ${controles.radioControl}px !important;
       border-width: ${controles.anchoBorde}px !important;
       border-style: solid !important;
@@ -67,13 +67,13 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     ${radioGlobal}
     ${estilosPrevia}
     ${estilosMovimientoReducido}
-    #root .study-project-tree-row { border: 0 !important; border-radius: 10px !important; }
-    #root .study-project-tree-name {
+    #root [data-study-project-tree-row] { border: 0 !important; border-radius: 10px !important; }
+    #root [data-study-project-tree-name] {
       min-height: 0 !important; padding: 2px 1px !important;
       border: 0 !important; border-width: 0 !important; border-style: none !important; border-radius: 0 !important;
       background: transparent !important; box-shadow: none !important;
     }
-    #root .study-project-tree-toggle, #root .study-project-tree-add {
+    #root [data-study-project-tree-toggle], #root [data-study-project-tree-add] {
       display: inline-flex !important; align-items: center !important; justify-content: center !important;
       box-sizing: border-box !important; width: 28px !important; min-width: 28px !important;
       height: 28px !important; min-height: 28px !important; max-height: 28px !important;
@@ -81,32 +81,51 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       border-radius: 8px !important; background: transparent !important;
       box-shadow: none !important;
     }
-    #root .study-note-toolbar-button {
+    #root [data-study-note-toolbar-button] {
       width: 34px !important; height: 32px !important; min-height: 32px !important;
       padding: 0 !important; border: 0 !important; border-width: 0 !important;
       border-radius: 8px !important; box-shadow: none !important;
     }
-    #root .study-project-note-action {
+    #root [data-study-settings-back], #root [data-study-main-menu], #root [data-study-timer-mode],
+    #root [data-study-degree-goal-link] {
       border: 0 !important; border-width: 0 !important; box-shadow: none !important;
     }
-    #root .study-settings-back, #root .study-main-menu, #root .study-timer-mode,
-    #root .study-degree-goal-link {
+    #root [data-study-music-track-title], #root [data-study-music-track-action] {
       border: 0 !important; border-width: 0 !important; box-shadow: none !important;
     }
-    #root .study-music-track-title, #root .study-music-track-action {
-      border: 0 !important; border-width: 0 !important; box-shadow: none !important;
-    }
-    #root .study-music-track-title {
+    #root [data-study-music-track-title] {
       min-height: 0 !important; padding: 0 !important; border-radius: 0 !important;
       background: transparent !important;
     }
-    #root .study-music-track-action {
+    #root [data-study-music-track-action] {
       min-height: 0 !important; border-radius: 6px !important; background: transparent !important;
     }
-    #root .study-settings-back, #root .study-degree-goal-link {
+    #root [data-study-settings-back], #root [data-study-degree-goal-link] {
       min-height: 0 !important; background: transparent !important;
     }
-    #root .study-timer-mode { min-height: 29px !important; }
+    /* Overrides after the global variant rules: these controls stay icon-only
+       and borderless in Clásico and Moderno as well as in the other styles. */
+    #root button[data-study-main-menu], #root [role="button"][data-study-main-menu],
+    #root button[data-study-music-track-title], #root [role="button"][data-study-music-track-title],
+    #root button[data-study-music-track-action], #root [role="button"][data-study-music-track-action] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important;
+    }
+    #root button[data-study-window-control], #root [role="button"][data-study-window-control],
+    #root button[data-study-window-action], #root [role="button"][data-study-window-action] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important;
+    }
+    #root input[data-study-window-action-input] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important;
+    }
+    #root input[data-study-search-input] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important;
+    }
+    #root [data-study-main-menu] { background: transparent !important; min-height: 30px !important; }
+    #root [data-study-timer-mode] { min-height: 29px !important; }
     input, textarea {
       border-radius: ${controles.radioControl}px !important;
       border-width: ${Math.max(1, controles.anchoBorde)}px !important;
@@ -130,7 +149,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
 
     [role="button"]:active, button:active { transform: translateY(1px); }
 
-    .study-navigation-drawer {
+    [data-study-navigation-drawer] {
       animation: study-navigation-in 220ms cubic-bezier(.2,.8,.2,1) both;
       transform-origin: left center;
     }
@@ -160,17 +179,17 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
 
-    .study-tree-row {
+    [data-study-tree-row] {
       transition: transform 180ms cubic-bezier(.2,.8,.2,1), opacity 180ms ease,
         background-color 180ms ease, box-shadow 180ms ease;
     }
-    .study-tree-row:hover { transform: translateX(2px); }
-    .study-tree-row.is-target {
+    [data-study-tree-row]:hover { transform: translateX(2px); }
+    [data-study-tree-row][data-study-tree-target="true"] {
       transform: scale(1.015);
       box-shadow: 0 0 0 2px ${tema.accent}66;
     }
-    .study-tree-row.is-moving { opacity: .34; transform: scale(.97); }
-    .study-tree-row.is-arrived {
+    [data-study-tree-row][data-study-tree-moving="true"] { opacity: .34; transform: scale(.97); }
+    [data-study-tree-row][data-study-tree-arrived="true"] {
       animation: study-tree-arrive 560ms cubic-bezier(.2,.8,.2,1);
     }
     @keyframes study-tree-arrive {
@@ -179,11 +198,11 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       100% { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 ${tema.accent}00; }
     }
 
-    .study-project-card, .study-calendar-cell {
+    [data-study-project-card], [data-study-calendar-cell] {
       transition: transform 170ms ease, border-color 170ms ease,
         background-color 170ms ease;
     }
-    .study-project-card:hover, .study-calendar-cell:hover {
+    [data-study-project-card]:hover, [data-study-calendar-cell]:hover {
       transform: translateY(-1px);
     }
 
@@ -243,6 +262,38 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       color: ${tema.muted};
       font-size: .88em;
       overflow-wrap: anywhere;
+    }
+    /* Última barrera contra la variante global de controles: estas zonas son
+       deliberadamente planas, sin contornos ni sombras en ningún tema. */
+    #root [data-study-window-chrome] button, #root [data-study-window-chrome] [role="button"],
+    #root [data-study-window-controls] button, #root [data-study-window-controls] [role="button"] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important; outline-offset: 2px;
+    }
+    #root [data-study-window-chrome] [data-study-window-action-input] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important;
+    }
+    #root [data-study-deck-sidebar] [data-study-deck-group-heading],
+    #root [data-study-deck-sidebar] button[data-study-deck-group-heading],
+    #root [data-study-deck-sidebar] [role="button"][data-study-deck-group-heading] {
+      min-height: 27px !important; border: 0 !important; border-width: 0 !important;
+      border-style: none !important; box-shadow: none !important;
+      background: transparent !important;
+    }
+    #root [data-study-project-tree-row] button, #root [data-study-project-tree-row] [role="button"] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important;
+    }
+    #root [data-study-project-tree-row] { background: transparent !important; }
+    #root [data-study-session-subject-button] {
+      min-height: 0 !important; border: 0 !important; border-width: 0 !important;
+      border-style: none !important; box-shadow: none !important; background: transparent !important;
+    }
+    #root [data-study-project-note-title], #root [data-study-project-note-delete],
+    #root [data-study-project-trash-toggle] {
+      min-height: 0 !important; border: 0 !important; border-width: 0 !important;
+      border-style: none !important; box-shadow: none !important; outline-offset: 2px;
     }
   `;
 }

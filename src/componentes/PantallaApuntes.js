@@ -130,7 +130,7 @@ export function PantallaApuntes(props) {
             }} contentContainerStyle={{
               gap: 3
             }} showsVerticalScrollIndicator>
-          {notasOrdenadas.filter(n => !n.carpetaId || !carpetasAsignatura.some(c => c.id === n.carpetaId)).map(n => <Pressable key={n.id} className={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, null)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({
+          {notasOrdenadas.filter(n => !n.carpetaId || !carpetasAsignatura.some(c => c.id === n.carpetaId)).map(n => <Pressable key={n.id} dataSet={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, null)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({
                 ...actual,
                 carpetaId: null,
                 notaId: n.id
@@ -165,7 +165,7 @@ export function PantallaApuntes(props) {
                     borderRadius: 8,
                     backgroundColor: T.panel
                   }}>
-                <Pressable className={claseFilaArbol('carpeta', carpeta)} {...propsDestinoArrastre('carpeta', carpeta)} onPress={() => manejarClicDespuesDeArrastre(() => {
+                <Pressable dataSet={claseFilaArbol('carpeta', carpeta)} {...propsDestinoArrastre('carpeta', carpeta)} onPress={() => manejarClicDespuesDeArrastre(() => {
                       setCarpetasAbiertas(actual => ({
                         ...actual,
                         [carpeta.id]: !abierta
@@ -208,7 +208,7 @@ export function PantallaApuntes(props) {
                       paddingVertical: 6
                     }}><X size={11} color={T.muted} /></Pressable>
               </View>
-              {abierta && notasCarpeta.map(n => <Pressable key={n.id} className={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, carpeta.id)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({
+              {abierta && notasCarpeta.map(n => <Pressable key={n.id} dataSet={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, carpeta.id)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({
                     ...actual,
                     carpetaId: carpeta.id,
                     notaId: n.id

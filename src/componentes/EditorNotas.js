@@ -381,7 +381,7 @@ function ContenidoEditorNotas({
   const boton = (etiqueta, Icono, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({
     etiqueta,
     x: medida / 2
-  })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} className="study-note-toolbar-button" style={({
+  })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} dataSet={{ studyNoteToolbarButton: true }} style={({
     hovered,
     pressed
   }) => ({
@@ -894,7 +894,7 @@ function ContenidoEditorNotas({
           justifyContent: 'center',
           borderRadius: 6,
           backgroundColor: alineacionImagen === alineacion ? T.accent + '28' : 'transparent'
-        }}><Icono size={14} color={alineacionImagen === alineacion ? T.accent : T.text} /></Pressable>)}<Pressable onMouseEnter={evento => mostrarTooltip('Eliminar imagen', evento)} onMouseLeave={ocultarTooltip} onMouseDown={evento => evento.preventDefault()} onPress={eliminarImagen} accessibilityRole="button" accessibilityLabel="Eliminar imagen" title="Eliminar imagen" style={{
+        }}><Icono size={14} color={alineacionImagen === alineacion ? T.accent : T.text} /></Pressable>)}<Pressable onMouseEnter={evento => mostrarTooltip('Eliminar imagen', evento)} onMouseLeave={ocultarTooltip} onMouseDown={evento => evento.preventDefault()} onPress={() => { if (window.confirm('¿Quitar esta imagen de la nota? Puedes deshacerlo con Deshacer.')) eliminarImagen(); }} accessibilityRole="button" accessibilityLabel="Eliminar imagen" title="Eliminar imagen" style={{
           width: 28,
           height: 27,
           alignItems: 'center',

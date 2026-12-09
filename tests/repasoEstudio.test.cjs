@@ -1,9 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { cargarModulo } = require('./cargarModulo.cjs');
-const { actualizarPreguntaEstudio, calificarPregunta, crearPreguntaEstudio, normalizarPreguntasEstudio, obtenerPreguntasVencidas, resumirActividadRepasos, resumirMazoEstudio } = cargarModulo('src/datos/repasoEstudio.js');
+const { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearMazosProyecto, crearPreguntaEstudio, desvincularTarjetasDeProyecto, idMazoProyecto, moverTarjetasDeBloqueAlMazoGeneral, normalizarHistorialRepasos, normalizarPreguntasEstudio, obtenerPreguntasVencidas, resumirActividadRepasos, resumirMazoEstudio, trasladarTarjetasDeBloqueAProyecto } = cargarModulo('src/datos/repasoEstudio.js');
 const { validarDatosRespaldo } = cargarModulo('src/datos/validacionRespaldo.js');
 const { normalizarDatos } = cargarModulo('src/datos/normalizacion.js');
+const { META_REPASOS_DIARIA_POR_MAZO, resumirCuotaRepasosDiaria } = cargarModulo('src/datos/preferenciasEstudioActivo.js');
 
 test('crea preguntas con campos estables y exige pregunta y respuesta', () => {
   const item = crearPreguntaEstudio({ asignatura: { id: 'a1', nombre: 'Biología' }, tema: 'Célula', pista: 'Piensa en la producción de energía.', tipoEjercicio: 'explicar', pregunta: '¿Qué es una mitocondria?', respuesta: 'Orgánulo que participa en la producción de energía.' }, '2026-12-03');
@@ -16,6 +17,53 @@ test('crea preguntas con campos estables y exige pregunta y respuesta', () => {
   assert.throws(() => crearPreguntaEstudio({ asignatura: { id: 'a1' }, pregunta: 'P', respuesta: 'R', tipoEjercicio: 'inventado' }), /tipo de ejercicio/);
   assert.throws(() => crearPreguntaEstudio({ asignatura: { id: 'a1' }, pregunta: '   ', respuesta: 'x' }), /pregunta y su respuesta/);
   assert.throws(() => crearPreguntaEstudio({ pregunta: 'P', respuesta: 'R' }), /Selecciona una asignatura/);
+});
+
+test('los mazos de proyecto y bloque tienen identidad aislada y conservan su relación e historial', () => {
+  const [general, bloque] = crearMazosProyecto([{ id: 'proyecto-1', nombre: 'Tesis', bloques: [{ id: 'bloque-1', titulo: 'Capítulo 1' }] }]);
+  assert.equal(general.id, idMazoProyecto('proyecto-1'));
+  assert.equal(bloque.id, idMazoProyecto('proyecto-1', 'bloque-1'));
+  assert.notEqual(general.id, bloque.id);
+  const tarjeta = crearPreguntaEstudio({ asignatura: bloque, pregunta: 'P', respuesta: 'R' }, '2026-12-08');
+  assert.equal(tarjeta.proyectoId, 'proyecto-1');
+  assert.equal(tarjeta.bloqueId, 'bloque-1');
+  assert.equal(tarjeta.contextoMazoId, bloque.id);
+  const evento = crearEventoRepaso(tarjeta, 'bien', '2026-12-08');
+  assert.equal(evento.proyectoId, 'proyecto-1');
+  assert.equal(evento.bloqueId, 'bloque-1');
+  assert.equal(normalizarHistorialRepasos([evento])[0].contextoMazoId, bloque.id);
+  assert.equal(resumirMazoEstudio([tarjeta], bloque.id, '2026-12-08').total, 1);
+  assert.equal(resumirMazoEstudio([tarjeta], general.id, '2026-12-08').total, 0);
+  const desvinculado = normalizarHistorialRepasos([{ ...evento, asignaturaId: null, proyectoId: null, bloqueId: null, contextoMazoId: null, contextoNombre: 'Proyecto eliminado · Tesis' }]);
+  assert.equal(desvinculado.length, 1, 'el repaso se conserva al eliminar el proyecto');
+
+  const generalizado = moverTarjetasDeBloqueAlMazoGeneral({ preguntas: [tarjeta], historial: [evento], proyectoId: 'proyecto-1', proyectoNombre: 'Tesis', bloqueId: 'bloque-1' });
+  assert.equal(generalizado.preguntas[0].asignaturaId, general.id);
+  assert.equal(generalizado.preguntas[0].bloqueId, null);
+  assert.equal(generalizado.historial[0].proyectoId, 'proyecto-1');
+  const trasladado = trasladarTarjetasDeBloqueAProyecto({ preguntas: [tarjeta], historial: [evento], proyectoOrigenId: 'proyecto-1', proyectoDestinoId: 'proyecto-2', proyectoDestinoNombre: 'Laboratorio', bloqueId: 'bloque-1', bloqueTitulo: 'Práctica' });
+  assert.equal(trasladado.preguntas[0].proyectoId, 'proyecto-2');
+  assert.equal(trasladado.preguntas[0].asignaturaId, idMazoProyecto('proyecto-2', 'bloque-1'));
+  assert.equal(trasladado.historial[0].proyectoId, 'proyecto-2');
+  const eliminado = desvincularTarjetasDeProyecto({ preguntas: [tarjeta], historial: [evento], proyectoId: 'proyecto-1', proyectoNombre: 'Tesis' });
+  assert.equal(eliminado.preguntas[0].asignaturaId, null);
+  assert.match(eliminado.preguntas[0].asignaturaNombre, /Proyecto eliminado/);
+  assert.equal(eliminado.historial[0].asignaturaId, null);
+  assert.equal(eliminado.historial[0].contextoNombre, 'Proyecto eliminado · Tesis');
+});
+
+test('los metadatos de archivado y finalización aparecen en todos los mazos del proyecto', () => {
+  const mazos = crearMazosProyecto([{ id: 'p-archivado', nombre: 'Proyecto archivado', archivado: true, completado: true, bloques: [{ id: 'b1', titulo: 'Bloque 1' }] }]);
+  assert.equal(mazos.length, 2);
+  assert.ok(mazos.every(mazo => mazo.proyectoArchivado && mazo.proyectoCompletado));
+});
+
+test('la meta diaria cuenta por mazo, reinicia por fecha y nunca limita el total de repasos', () => {
+  const historial = Array.from({ length: META_REPASOS_DIARIA_POR_MAZO + 1 }, (_, indice) => ({ id: `r${indice}`, asignaturaId: 'mazo-a', fecha: '2026-12-08' }));
+  historial.push({ id: 'otro-mazo', asignaturaId: 'mazo-b', fecha: '2026-12-08' }, { id: 'ayer', asignaturaId: 'mazo-a', fecha: '2026-12-07' });
+  assert.deepEqual(resumirCuotaRepasosDiaria(historial, 'mazo-a', '2026-12-08'), { realizados: 21, limite: 20, restantes: 0, alcanzada: true });
+  assert.equal(resumirCuotaRepasosDiaria(historial, 'mazo-b', '2026-12-08').realizados, 1);
+  assert.equal(resumirCuotaRepasosDiaria(historial, 'mazo-a', '2026-12-09').realizados, 0);
 });
 
 test('programa intervalos según la autoevaluación y respeta el límite anual', () => {

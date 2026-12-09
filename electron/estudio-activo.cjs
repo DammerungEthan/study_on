@@ -67,7 +67,15 @@ function normalizarContextoEstudio(entrada = {}) {
     return {
       id: identificador(item.id, 'El identificador de asignatura'),
       nombre: texto(item.nombre || 'Asignatura', 200, 'El nombre de asignatura'),
-      notas
+      notas,
+      ...(typeof item.semestreId === 'string' && item.semestreId ? { semestreId: identificador(item.semestreId, 'El identificador de semestre') } : {}),
+      ...(typeof item.semestreNombre === 'string' ? { semestreNombre: texto(item.semestreNombre, 200, 'El nombre de semestre', true) } : {}),
+      ...(item.tipoMazo === 'proyecto' && typeof item.proyectoId === 'string' ? {
+        tipoMazo: 'proyecto', proyectoId: identificador(item.proyectoId, 'El identificador de proyecto'),
+        bloqueId: typeof item.bloqueId === 'string' && item.bloqueId ? identificador(item.bloqueId, 'El identificador de bloque') : null,
+        contextoMazoId: identificador(item.contextoMazoId || item.id, 'El identificador del mazo de proyecto'), proyectoNombre: texto(item.proyectoNombre || item.nombre, 200, 'El nombre de proyecto'),
+        proyectoArchivado: item.proyectoArchivado === true, proyectoCompletado: item.proyectoCompletado === true
+      } : {})
     };
   });
 
@@ -75,10 +83,19 @@ function normalizarContextoEstudio(entrada = {}) {
   const preguntas = entrada.preguntas.map(item => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Una tarjeta de Estudio activo no es válida.');
     if (item.asignaturaId !== null && item.asignaturaId !== undefined && typeof item.asignaturaId !== 'string') throw new Error('El vínculo de asignatura de una tarjeta no es válido.');
+    const mazoProyecto = item.proyectoId !== null && item.proyectoId !== undefined
+      ? asignaturas.find(mazo => mazo.id === item.asignaturaId && mazo.tipoMazo === 'proyecto') : null;
+    const vinculoProyectoValido = Boolean(mazoProyecto && mazoProyecto.proyectoId === item.proyectoId
+      && (mazoProyecto.bloqueId || null) === (item.bloqueId || null)
+      && (mazoProyecto.contextoMazoId || mazoProyecto.id) === item.contextoMazoId);
+    const vinculoProyectoReasignable = item.proyectoId !== null && item.proyectoId !== undefined && !vinculoProyectoValido;
     return {
       id: identificador(item.id, 'El identificador de tarjeta'),
-      asignaturaId: item.asignaturaId || null,
-      asignaturaNombre: texto(item.asignaturaNombre || '', 200, 'El nombre de asignatura de tarjeta', true),
+      asignaturaId: vinculoProyectoReasignable ? null : item.asignaturaId || null,
+      asignaturaNombre: texto(vinculoProyectoReasignable ? `Proyecto no disponible · ${item.asignaturaNombre || ''}`.slice(0, 200) : item.asignaturaNombre || '', 200, 'El nombre de asignatura de tarjeta', true),
+      proyectoId: vinculoProyectoValido ? identificador(item.proyectoId, 'El identificador de proyecto') : null,
+      bloqueId: vinculoProyectoValido && typeof item.bloqueId === 'string' ? identificador(item.bloqueId, 'El identificador de bloque') : null,
+      contextoMazoId: vinculoProyectoValido && typeof item.contextoMazoId === 'string' ? texto(item.contextoMazoId, 220, 'El identificador del mazo', true) : null,
       notaId: typeof item.notaId === 'string' ? item.notaId : null,
       notaTitulo: texto(item.notaTitulo || '', 200, 'El título de nota de tarjeta', true),
       tema: texto(item.tema || '', 200, 'El tema de tarjeta', true),
@@ -101,10 +118,10 @@ function normalizarContextoEstudio(entrada = {}) {
   const historialRepasos = (entrada.historialRepasos || []).filter(item => item && typeof item === 'object' && !Array.isArray(item)
     && typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 100
     && typeof item.preguntaId === 'string' && item.preguntaId.length > 0 && item.preguntaId.length <= 160
-    && typeof item.asignaturaId === 'string' && idsAsignaturas.has(item.asignaturaId)
+    && ((typeof item.asignaturaId === 'string' && idsAsignaturas.has(item.asignaturaId)) || typeof item.contextoNombre === 'string' && item.contextoNombre.length > 0)
     && fechaCivilValida(item.fecha)
     && ['otra_vez', 'dificil', 'bien', 'facil'].includes(item.resultado))
-    .map(item => ({ id: item.id, preguntaId: item.preguntaId, asignaturaId: item.asignaturaId, fecha: item.fecha, resultado: item.resultado }));
+    .map(item => ({ id: item.id, preguntaId: item.preguntaId, asignaturaId: typeof item.asignaturaId === 'string' ? item.asignaturaId : null, proyectoId: typeof item.proyectoId === 'string' ? item.proyectoId : null, bloqueId: typeof item.bloqueId === 'string' ? item.bloqueId : null, contextoMazoId: typeof item.contextoMazoId === 'string' ? item.contextoMazoId : null, contextoNombre: typeof item.contextoNombre === 'string' ? item.contextoNombre.slice(0, 200) : '', fecha: item.fecha, resultado: item.resultado }));
   const asignaturaId = typeof entrada.asignaturaId === 'string' && idsAsignaturas.has(entrada.asignaturaId) ? entrada.asignaturaId : null;
   const contexto = {
     asignaturas, preguntas, historialRepasos, asignaturaId,

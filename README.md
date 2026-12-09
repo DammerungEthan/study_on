@@ -21,7 +21,7 @@ npm run dev:linux
 
 Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Expo recompilará la app y la ventana se recargará automáticamente. La terminal muestra los errores de compilación.
 
-La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+1` a `Ctrl+4` para abrir Inicio, Calendario, Universidad y Proyectos; `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
+La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+Tab` para avanzar entre Inicio, Calendario, Universidad y Proyectos; `Ctrl+Mayús+Tab` retrocede y ambos recorren las pestañas circularmente. `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
 
 El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Los respaldos JSON y los PDF exportados pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación.
 

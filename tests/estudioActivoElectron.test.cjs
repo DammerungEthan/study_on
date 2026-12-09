@@ -34,6 +34,36 @@ test('descarta la asignatura inicial obsoleta y preserva tarjetas heredadas para
   assert.equal(contexto.reducirMovimiento, false);
 });
 
+test('el IPC conserva mazos de proyecto separados y valida sus vínculos de bloque', () => {
+  const contexto = normalizarContextoEstudio({
+    asignaturaId: 'proyecto::p1::bloque::b1',
+    asignaturas: [{ id: 'proyecto::p1::bloque::b1', nombre: 'Tesis · Capítulo 1', notas: [], tipoMazo: 'proyecto', proyectoId: 'p1', bloqueId: 'b1', contextoMazoId: 'proyecto::p1::bloque::b1', proyectoNombre: 'Tesis' }],
+    preguntas: [{ id: 'q-proyecto', asignaturaId: 'proyecto::p1::bloque::b1', proyectoId: 'p1', bloqueId: 'b1', contextoMazoId: 'proyecto::p1::bloque::b1', pregunta: 'P', respuesta: 'R' }],
+    historialRepasos: [{ id: 'r-proyecto', preguntaId: 'q-proyecto', asignaturaId: 'proyecto::p1::bloque::b1', proyectoId: 'p1', bloqueId: 'b1', contextoMazoId: 'proyecto::p1::bloque::b1', contextoNombre: 'Tesis · Capítulo 1', fecha: '2026-12-08', resultado: 'bien' }]
+  });
+  assert.equal(contexto.asignaturas[0].tipoMazo, 'proyecto');
+  assert.equal(contexto.preguntas[0].bloqueId, 'b1');
+  assert.equal(contexto.historialRepasos[0].proyectoId, 'p1');
+  const huérfana = normalizarContextoEstudio({ asignaturas: [], preguntas: [{ id: 'q', proyectoId: 'p1', bloqueId: 'fake', asignaturaId: null, asignaturaNombre: 'Tesis', pregunta: 'P', respuesta: 'R' }] });
+  assert.equal(huérfana.preguntas[0].proyectoId, null);
+  assert.equal(huérfana.preguntas[0].asignaturaId, null);
+  assert.match(huérfana.preguntas[0].asignaturaNombre, /Proyecto no disponible/);
+});
+
+test('preserva el semestre de cada asignatura y la clasificación de proyectos activos/archivados', () => {
+  const contexto = normalizarContextoEstudio({
+    asignaturas: [
+      { id: 'mate', nombre: 'Matemáticas', semestreId: 's2', semestreNombre: 'Semestre 2' },
+      { id: 'p-activo', nombre: 'Tesis · General', tipoMazo: 'proyecto', proyectoId: 'p1', proyectoNombre: 'Tesis', contextoMazoId: 'p-activo', proyectoArchivado: false },
+      { id: 'p-archivo', nombre: 'Archivo · General', tipoMazo: 'proyecto', proyectoId: 'p2', proyectoNombre: 'Archivo', contextoMazoId: 'p-archivo', proyectoArchivado: true }
+    ], preguntas: []
+  });
+  assert.equal(contexto.asignaturas[0].semestreId, 's2');
+  assert.equal(contexto.asignaturas[0].semestreNombre, 'Semestre 2');
+  assert.equal(contexto.asignaturas[1].proyectoArchivado, false);
+  assert.equal(contexto.asignaturas[2].proyectoArchivado, true);
+});
+
 test('el validador IPC solo admite acciones acotadas de tarjetas', () => {
   assert.deepEqual(normalizarAccionEstudio({ tipo: 'calificar', preguntaId: 'q1', resultado: 'bien' }), { tipo: 'calificar', preguntaId: 'q1', resultado: 'bien' });
   assert.deepEqual(normalizarAccionEstudio({ tipo: 'crear', valores: { asignaturaId: 'mate', notaId: null, pregunta: 'P', respuesta: 'R', tema: '', pista: 'Pista', tipoEjercicio: 'resolver' } }), {

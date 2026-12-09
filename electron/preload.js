@@ -5,6 +5,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     try { return await ipcRenderer.invoke('enlace:externo', url); }
     catch (error) { console.error('No se pudo abrir el enlace externo.', error?.name || 'Error'); return false; }
   },
+  controlWindow: accion => ipcRenderer.invoke('ventana:control', accion),
+  getWindowState: () => ipcRenderer.invoke('ventana:estado'),
+  onWindowStateChanged: callback => {
+    const listener = (_evento, estado) => callback(estado);
+    ipcRenderer.on('ventana:estado-cambiado', listener);
+    return () => ipcRenderer.removeListener('ventana:estado-cambiado', listener);
+  },
   onPrepareClose: callback => {
     const listener = () => callback();
     ipcRenderer.on('app:preparar-cierre', listener);
@@ -74,6 +81,34 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const listener = (_evento, accion) => callback(accion);
     ipcRenderer.on('estudio:accion', listener);
     return () => ipcRenderer.removeListener('estudio:accion', listener);
+  },
+  openProjectNotesWindow: contexto => ipcRenderer.invoke('notas-proyecto:abrir', contexto),
+  getProjectNotesContext: () => ipcRenderer.invoke('notas-proyecto:contexto'),
+  updateProjectNotesContext: contexto => ipcRenderer.invoke('notas-proyecto:actualizar', contexto),
+  closeProjectNotesWindow: () => ipcRenderer.invoke('notas-proyecto:cerrar'),
+  returnToMainFromProjectNotes: () => ipcRenderer.invoke('notas-proyecto:volver'),
+  confirmProjectNotesClose: respuesta => ipcRenderer.invoke('notas-proyecto:confirmar-cierre', respuesta),
+  onPrepareProjectNotesClose: callback => {
+    const listener = (_evento, solicitud) => callback(solicitud);
+    ipcRenderer.on('notas-proyecto:preparar-cierre', listener);
+    return () => ipcRenderer.removeListener('notas-proyecto:preparar-cierre', listener);
+  },
+  onProjectNotesUpdate: callback => {
+    const listener = (_evento, contexto) => callback(contexto);
+    ipcRenderer.on('notas-proyecto:actualizar', listener);
+    return () => ipcRenderer.removeListener('notas-proyecto:actualizar', listener);
+  },
+  selectProjectNote: notaId => ipcRenderer.send('notas-proyecto:seleccion', notaId),
+  updateProjectNoteColor: (notaId, colorHoja) => ipcRenderer.send('notas-proyecto:color', { notaId, colorHoja }),
+  onProjectNoteSelected: callback => {
+    const listener = (_evento, seleccion) => callback(seleccion);
+    ipcRenderer.on('notas-proyecto:seleccion', listener);
+    return () => ipcRenderer.removeListener('notas-proyecto:seleccion', listener);
+  },
+  onProjectNotesClosed: callback => {
+    const listener = () => callback();
+    ipcRenderer.on('notas-proyecto:cerrada', listener);
+    return () => ipcRenderer.removeListener('notas-proyecto:cerrada', listener);
   },
   openSettingsWindow: contexto => ipcRenderer.invoke('configuracion:abrir', contexto),
   getSettingsContext: () => ipcRenderer.invoke('configuracion:contexto'),
