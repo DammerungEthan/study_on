@@ -156,7 +156,10 @@ function ContenidoEditorNotas({
   const [menuExportar, setMenuExportar] = useState(false);
   const [avisoExportar, setAvisoExportar] = useState('');
   const [menuTamano, setMenuTamano] = useState(false);
+  const [menuAlineacion, setMenuAlineacion] = useState(false);
+  const [menuEspaciado, setMenuEspaciado] = useState(false);
   const [tamanoTexto, setTamanoTexto] = useState(14);
+  const [espaciadoParrafo, setEspaciadoParrafo] = useState('1.5');
   const [filasTabla, setFilasTabla] = useState('3');
   const [columnasTabla, setColumnasTabla] = useState('3');
   const [imagenActiva, setImagenActiva] = useState(false);
@@ -199,9 +202,26 @@ function ContenidoEditorNotas({
   const pegarContenidoSeguro = evento => {
     evento.preventDefault();
     const portapapeles = evento.clipboardData;
+    const archivoImagen = [...(portapapeles?.items || [])].find(item => item.kind === 'file' && /^image\/(png|jpeg|gif|webp)$/i.test(item.type))?.getAsFile();
+    if (archivoImagen) { guardarSeleccion(); insertarImagen(archivoImagen); return; }
     const html = portapapeles?.getData('text/html');
     if (html) document.execCommand('insertHTML', false, sanitizarHtmlNotas(html));
-    else document.execCommand('insertText', false, portapapeles?.getData('text/plain') || '');
+    else {
+      const texto = portapapeles?.getData('text/plain') || '';
+      const fragmentos = texto.split(/(```[\s\S]*?```|`[^`\n]*`)/g);
+      const htmlPegado = fragmentos.map(fragmento => {
+        if (fragmento.startsWith('`')) return `<code>${escaparHtml(fragmento.replace(/^`{1,3}|`{1,3}$/g, ''))}</code>`;
+        const patron = /\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+        let html = ''; let inicio = 0; let coincidencia;
+        while ((coincidencia = patron.exec(fragmento))) {
+          html += escaparHtml(fragmento.slice(inicio, coincidencia.index)).replace(/\r?\n/g, '<br>');
+          html += htmlFormula(coincidencia[1] ?? coincidencia[2] ?? coincidencia[3]);
+          inicio = patron.lastIndex;
+        }
+        return html + escaparHtml(fragmento.slice(inicio)).replace(/\r?\n/g, '<br>');
+      }).join('');
+      document.execCommand('insertHTML', false, sanitizarHtmlNotas(htmlPegado));
+    }
     guardarContenidoEditor();
   };
   const mostrarTooltip = (etiqueta, evento) => {
@@ -363,6 +383,16 @@ function ContenidoEditorNotas({
     document.execCommand(comando, false, argumento);
     guardarContenidoEditor();
   };
+  const aplicarEspaciadoParrafo = valor => {
+    setEspaciadoParrafo(valor);
+    const editor = editorRef.current;
+    const seleccion = window.getSelection();
+    const nodo = seleccion?.anchorNode;
+    const bloque = nodo && (nodo.nodeType === 1 ? nodo : nodo.parentElement)?.closest?.('p,div,li,blockquote,h1,h2,h3,h4');
+    if (!editor || !bloque || !editor.contains(bloque)) return;
+    bloque.style.lineHeight = valor;
+    guardarContenidoEditor();
+  };
   const abrirSelectorColor = () => {
     guardarSeleccion();
     entradaColorRef.current?.click();
@@ -392,6 +422,7 @@ function ContenidoEditorNotas({
     justifyContent: 'center',
     backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent'
   })}><Icono size={15} color={T.text} /></Pressable>;
+  const botonTexto = (etiqueta, texto, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({ etiqueta, x: medida / 2 })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} dataSet={{ studyNoteToolbarButton: true }} style={({ hovered, pressed }) => ({ width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent' })}><Text style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>{texto}</Text></Pressable>;
   const abrirSelectorImagen = () => {
     guardarSeleccion();
     entradaImagenRef.current?.click();
@@ -695,7 +726,7 @@ function ContenidoEditorNotas({
     .formula-matematica { overflow: visible !important; page-break-inside: avoid }
     .katex-display { margin: 0.6em 0 }
     .study-mindmap { margin: 18px auto; padding: 18px; border: 1px solid ${T.accent}88; border-radius: 14px; text-align: center; page-break-inside: avoid }
-    .study-mindmap-center { display: inline-block; max-width: 90%; padding: 10px 18px; border-radius: 12px; background: ${T.accent}; color: #fff; font-weight: 700 }
+    .study-mindmap-center { display: inline-block; max-width: 90%; padding: 10px 18px; border-radius: 12px; background: ${T.accent}; color: ${T.onAccent}; font-weight: 700 }
     .study-mindmap-branches { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid ${T.accent}88 }
     .study-mindmap-branch { flex: 1 1 120px; min-width: 100px; max-width: 220px; padding: 9px 12px; border: 1px solid #cbd3df; border-radius: 10px; background: #f1f4f8; color: #202838 }
     .study-mindmap-label { display: block; font-weight: 700; overflow-wrap: anywhere }
@@ -818,12 +849,10 @@ function ContenidoEditorNotas({
           width: 34,
           alignItems: 'center',
           gap: 3
-        }}><input type="number" min="8" max="72" step="1" value={tamanoTexto} aria-label="Tamaño de texto en píxeles" title="Tamaño en píxeles" onChange={evento => aplicarTamano(evento.target.value)} onMouseDown={guardarSeleccion} style={{
-            width: 34,
-            height: 26,
+        }}><input type="range" min="8" max="48" step="1" value={tamanoTexto} aria-label="Tamaño de texto en píxeles" title="Tamaño de texto" onChange={evento => aplicarTamano(evento.target.value)} onMouseDown={guardarSeleccion} style={{
+            width: 76,
+            height: 20,
             boxSizing: 'border-box',
-            padding: 1,
-            textAlign: 'center',
             color: T.text,
             background: T.panel2,
             border: `1px solid ${T.line}`,
@@ -832,9 +861,10 @@ function ContenidoEditorNotas({
           }} /><Text style={{
             color: T.muted,
             fontSize: 10
-          }}>px</Text></View>}
+          }}>{tamanoTexto} px</Text></View>}
         {boton('Lista con viñetas', List, () => ejecutar('insertUnorderedList'))}{boton('Lista numerada', ListOrdered, () => ejecutar('insertOrderedList'))}
-        {boton('Alinear a la izquierda', AlignLeft, () => ejecutar('justifyLeft'))}{boton('Centrar', AlignCenter, () => ejecutar('justifyCenter'))}{boton('Alinear a la derecha', AlignRight, () => ejecutar('justifyRight'))}
+        {boton('Alineación del párrafo', AlignLeft, () => setMenuAlineacion(true))}
+        {botonTexto('Espaciado entre líneas', espaciadoParrafo, () => setMenuEspaciado(true))}
         <View style={{
           width: 24,
           height: 1,
@@ -996,6 +1026,22 @@ function ContenidoEditorNotas({
       </View>
     </ScrollView>
     </View>
+    <Modal transparent animationType="fade" visible={menuAlineacion} onRequestClose={() => setMenuAlineacion(false)}>
+      <Pressable onPress={() => setMenuAlineacion(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
+        <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
+          <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Alineación del párrafo</Text>
+          {[['left', 'Alinear a la izquierda', 'justifyLeft'], ['center', 'Centrar', 'justifyCenter'], ['right', 'Alinear a la derecha', 'justifyRight'], ['justify', 'Justificar', 'justifyFull']].map(([idOpcion, etiqueta, comando]) => <Pressable key={idOpcion} onPress={() => { ejecutar(comando); setMenuAlineacion(false); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 11 }}>{etiqueta}</Text></Pressable>)}
+        </Pressable>
+      </Pressable>
+    </Modal>
+    <Modal transparent animationType="fade" visible={menuEspaciado} onRequestClose={() => setMenuEspaciado(false)}>
+      <Pressable onPress={() => setMenuEspaciado(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
+        <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
+          <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Espaciado entre líneas</Text>
+          {[['1.25', 'Compacto · 1,25'], ['1.5', 'Normal · 1,5'], ['1.75', 'Amplio · 1,75'], ['2', 'Doble · 2']].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 11, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accent, fontSize: 11, fontWeight: '800' }}>Actual</Text> : null}</Pressable>)}
+        </Pressable>
+      </Pressable>
+    </Modal>
     <Modal transparent animationType="fade" visible={menuColorHoja} onRequestClose={() => setMenuColorHoja(false)}>
       <Pressable onPress={() => setMenuColorHoja(false)} style={{
         flex: 1,
@@ -1047,7 +1093,7 @@ function ContenidoEditorNotas({
           <Text selectable style={{ color: T.muted, fontSize: 11 }}>{enlacePendiente}</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Pressable onPress={() => setEnlacePendiente('')} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>Cancelar</Text></Pressable>
-            <Pressable onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (!href) return; if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>Abrir enlace</Text></Pressable>
+            <Pressable onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (!href) return; if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 10, fontWeight: '800' }}>Abrir enlace</Text></Pressable>
           </View>
         </View>
       </View>

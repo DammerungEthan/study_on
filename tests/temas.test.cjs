@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { cargarModulo } = require('./cargarModulo.cjs');
 const { PALETAS } = cargarModulo('src/datos/constantes.js');
 
@@ -15,6 +17,28 @@ const contraste = (a, b) => {
   const [claro, oscuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
   return (claro + 0.05) / (oscuro + 0.05);
 };
+
+test('todas las paletas eligen texto de acción con contraste suficiente sobre el acento', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    assert.match(tema.onAccent, /^#[0-9A-F]{6}$/i, `${nombre}: color de texto para acciones`);
+    assert.ok(contraste(tema.onAccent, tema.accent) >= 4.5, `${nombre}: texto/acento`);
+    assert.ok(contraste(tema.onAccent2, tema.accent2) >= 4.5, `${nombre}: texto/acento secundario`);
+    assert.ok(contraste(tema.onDanger, tema.danger) >= 4.5, `${nombre}: texto/peligro`);
+  }
+});
+
+test('los botones con color de acento no fijan texto blanco que falle en temas claros', () => {
+  for (const carpeta of ['src/componentes', 'src/pantallas']) {
+    for (const archivo of fs.readdirSync(carpeta).filter(nombre => nombre.endsWith('.js'))) {
+      const lineas = fs.readFileSync(path.join(carpeta, archivo), 'utf8').split('\n');
+      lineas.forEach((linea, indice) => {
+        if (/background(?:Color)?:\s*(?:T\.accent\b|\$\{T\.accent\})/.test(linea) && /color:\s*['\"]#(?:fff|ffffff)\b/i.test(linea)) {
+          assert.fail(`${carpeta}/${archivo}:${indice + 1} fija texto blanco sobre el color de acento`);
+        }
+      });
+    }
+  }
+});
 
 test('incluye dos temas mixtos con campos completos y contraste legible', () => {
   const requeridos = ['bg', 'panel', 'panel2', 'line', 'text', 'muted', 'accent', 'accent2', 'orange', 'pink', 'danger', 'input'];

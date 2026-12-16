@@ -58,16 +58,30 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     button:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]),
     [role="button"]:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]) {
       border-radius: ${controles.radioControl}px !important;
-      border-width: ${controles.anchoBorde}px !important;
-      border-style: solid !important;
-      border-color: ${controles.bordeAcento ? tema.accent : tema.line} !important;
-      box-shadow: ${controles.sombra > 0 ? `0 5px ${controles.radioSombra}px rgba(0,0,0,${controles.sombra})` : 'none'} !important;
+      border-width: 0 !important;
+      border-style: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
       min-height: ${controles.altoBoton}px;
     }
     ${radioGlobal}
     ${estilosPrevia}
     ${estilosMovimientoReducido}
     #root [data-study-project-tree-row] { border: 0 !important; border-radius: 10px !important; }
+    /* Lists use spacing instead of a stack of outlined cards. */
+    #root [data-study-list-row], #root [data-study-tree-row], #root [data-study-project-card] {
+      border: 0 !important; border-width: 0 !important; border-style: none !important;
+      box-shadow: none !important; background: transparent !important;
+    }
+    #root [data-study-list-row][data-study-divider="true"] {
+      border-bottom: 1px solid ${tema.line} !important;
+    }
+    #root [data-study-list-row][data-study-selected="true"], #root [data-study-list-row][aria-selected="true"],
+    #root [data-study-tree-row][data-study-selected="true"], #root [data-study-tree-row][aria-selected="true"],
+    #root [data-study-project-card][aria-selected="true"] { background: ${tema.accent}18 !important; }
+    #root [data-study-list-row]:focus-visible, #root [data-study-tree-row]:focus-visible {
+      outline: 2px solid ${tema.accent} !important; outline-offset: 1px;
+    }
     #root [data-study-project-tree-name] {
       min-height: 0 !important; padding: 2px 1px !important;
       border: 0 !important; border-width: 0 !important; border-style: none !important; border-radius: 0 !important;

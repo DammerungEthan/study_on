@@ -15,7 +15,7 @@ const vistaPreviaFormula = entrada => {
 };
 const htmlFormula = latex => {
   const seguro = String(latex || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `<div class="formula-matematica" data-latex="${seguro}" contenteditable="false" draggable="true" title="Arrastra para mover · clic para seleccionar · doble clic para editar" style="display:block;overflow-x:auto;text-align:center;margin:12px 0;padding:8px 4px;cursor:grab">${vistaPreviaFormula(latex)}</div>`;
+  return `<div class="formula-matematica" data-latex="${seguro}" contenteditable="false" draggable="true" title="Arrastra para mover · clic para seleccionar · doble clic para editar" style="display:block;max-width:100%;overflow-x:auto;text-align:center;margin:6px 0;padding:3px 2px;cursor:grab">${vistaPreviaFormula(latex)}</div>`;
 };
 
 // Obtiene el CSS de KaTeX (con sus fuentes incrustadas cuando corre en Electron)

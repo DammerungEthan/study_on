@@ -95,9 +95,15 @@ test('mantiene compatibilidad con respaldo antiguo y rechaza un esquema futuro s
   const antiguo = JSON.stringify({ formato: 'study-on-respaldo', version: 1, datos: { tareas: [{ id: 't1', texto: 'Anterior' }] } });
   assert.equal(storage.importarRespaldo(antiguo).tareas[0].id, 't1');
   assert.equal(storage.importarRespaldo(JSON.stringify({ tareas: [{ id: 't2', texto: 'Formato directo' }] })).tareas[0].id, 't2');
+  assert.throws(() => storage.importarRespaldo(JSON.stringify({ formato: 'respaldo-ajeno', datos: { tareas: [] } })), /formato de respaldo no es compatible/);
   const futuro = JSON.stringify({ formato: 'study-on-respaldo', schemaVersion: 2, appVersion: '2.0.0', datos: { tareas: [] } });
   assert.throws(() => storage.importarRespaldo(futuro), /versión de Study On más nueva/);
   assert.match(futuro, /schemaVersion/);
+  for (const schemaVersion of ['2', 0, -1, 1.5]) {
+    const corrupto = JSON.stringify({ formato: 'study-on-respaldo', schemaVersion, datos: { tareas: [] } });
+    assert.throws(() => storage.importarRespaldo(corrupto), /número de esquema inválido/);
+  }
+  assert.throws(() => storage.importarRespaldo(JSON.stringify({ formato: 'study-on-respaldo', schemaVersion: 1, appVersion: {}, datos: { tareas: [] } })), /versión de aplicación inválida/);
 });
 
 test('rechaza exportar un JSON que después no podría importarse por tamaño', () => {

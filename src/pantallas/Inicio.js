@@ -5,7 +5,7 @@ import { calcularDesplazamientoTimeline } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
 import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
-import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
+import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
 import { desvincularRegistrosProyecto } from '../datos/eliminacionProyecto';
@@ -38,8 +38,8 @@ import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniv
 import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
 import { useCalificaciones } from '../ganchos/useCalificaciones';
-import { guardarAntesDeCerrar } from '../datos/flujoPersistencia';
-import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearMazosProyecto, crearPreguntaEstudio, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
+import { guardarAntesDeAplicar, guardarAntesDeCerrar } from '../datos/flujoPersistencia';
+import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
 import { actualizarSerieEventosCalendario, crearSerieEventosCalendario, eliminarEventoCalendario, validarEventoCalendario, MAX_EVENTOS_CALENDARIO, COLOR_EVENTO_PREDETERMINADO } from '../datos/eventosCalendario';
 const ICONOS_METRICAS = { anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame };
 const mensajePersistencia = codigo => ({
@@ -50,7 +50,7 @@ const mensajePersistencia = codigo => ({
 export default function Inicio() {
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const fechaInicialApp = useRef(new Date()).current;
-  const [datos, setDatos] = useState(inicial),
+  const [datos, setDatosEstado] = useState(inicial),
     [cargando, setCargando] = useState(true),
     [cargaSegura, setCargaSegura] = useState(false),
     [dia, setDia] = useState(() => new Date(fechaInicialApp)),
@@ -126,6 +126,38 @@ export default function Inicio() {
   const bloquearPersistenciaTemporizadorRef = useRef(false);
   const errorContextoEstudioMostradoRef = useRef(false);
   datosActualesRef.current = datos;
+  const setDatos = useCallback(actualizar => {
+    const siguiente = typeof actualizar === 'function' ? actualizar(datosActualesRef.current) : actualizar;
+    datosActualesRef.current = siguiente;
+    setDatosEstado(siguiente);
+  }, []);
+  const persistirCambioConfirmado = useCallback(transformar => {
+    if (!cargaSegura) return Promise.reject(new Error('La carga local no terminó de forma segura; no se aceptó el cambio.'));
+    const operacion = colaGuardado.current.then(async () => {
+      for (let intento = 0; intento < 10; intento += 1) {
+        const base = datosActualesRef.current;
+        const siguiente = transformar(base);
+        let aplicado = false;
+        const resultado = await guardarAntesDeAplicar({
+          siguiente,
+          guardarDatos: (estado, opciones) => guardarDatos(CLAVE_ALMACENAMIENTO, estado, opciones),
+          aplicarDatos: estado => {
+            if (datosActualesRef.current !== base) return;
+            datosActualesRef.current = estado;
+            setDatosEstado(estado);
+            aplicado = true;
+          }
+        });
+        if (aplicado) {
+          setEstadoGuardado(resultado.aviso ? 'Guardado con respaldo (AsyncStorage)' : 'Guardado');
+          return siguiente;
+        }
+      }
+      throw new Error('Los datos cambiaron mientras se guardaba. Vuelve a intentarlo.');
+    });
+    colaGuardado.current = operacion.catch(() => {});
+    return operacion;
+  }, [cargaSegura]);
   temporizadorActualRef.current = temporizador;
   useLayoutEffect(() => {
     if (cargando || !cargaSegura || rutaInicialAplicada.current) return;
@@ -172,28 +204,26 @@ export default function Inicio() {
     }],
     panel: [ESTILOS_BASE.panel, {
       backgroundColor: T.panel,
-      borderColor: controles.bordeAcento ? T.accent : T.line,
+      borderColor: 'transparent',
       borderRadius: controles.radioPanel,
-      borderWidth: controles.anchoBorde,
-      shadowOpacity: controles.sombra,
-      shadowRadius: controles.radioSombra,
-      elevation: controles.elevacion
+      borderWidth: 0,
+      shadowOpacity: 0,
+      elevation: 0
     }],
     subtle: [ESTILOS_BASE.sutil, {
-      backgroundColor: T.panel2,
+      backgroundColor: 'transparent',
       borderRadius: controles.radioSutil,
-      borderWidth: controles.anchoBorde,
-      borderColor: controles.bordeAcento ? T.accent : T.line
+      borderWidth: 0,
+      borderColor: 'transparent'
     }],
     button: [ESTILOS_BASE.boton, {
       backgroundColor: T.accent,
       borderRadius: controles.radioControl,
-      borderWidth: controles.anchoBorde,
+      borderWidth: 0,
       borderColor: controles.bordeAcento ? T.accent : T.line,
       minHeight: controles.altoBoton,
-      shadowOpacity: controles.sombra,
-      shadowRadius: controles.radioSombra,
-      elevation: controles.elevacion
+      shadowOpacity: 0,
+      elevation: 0
     }],
     input: [ESTILOS_BASE.entrada, {
       backgroundColor: T.input,
@@ -351,7 +381,8 @@ export default function Inicio() {
     temporizadorGuardadoRef.current = setTimeout(() => {
       const persistir = async () => {
         try {
-          const resultado = await guardarDatos(CLAVE_ALMACENAMIENTO, datos, {
+          const datosParaGuardar = datosActualesRef.current;
+          const resultado = await guardarDatos(CLAVE_ALMACENAMIENTO, datosParaGuardar, {
             inmediato: true
           });
           if (!resultado?.ok) {
@@ -362,7 +393,7 @@ export default function Inicio() {
           setEstadoGuardado(resultado.aviso ? `Guardado con respaldo (${resultado.almacenamiento})` : 'Guardado');
           const unDia = 24 * 60 * 60 * 1000;
           if (Date.now() - ultimoRespaldoRef.current > unDia) {
-            const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current);
+            const datosConNotas = await incluirContenidosNotas(datosParaGuardar, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current);
             const version = await guardarVersion(datosConNotas, 'Automática', CLAVE_ALMACENAMIENTO);
             if (version) {
               ultimoRespaldoRef.current = Date.now();
@@ -655,9 +686,25 @@ export default function Inicio() {
     asignaturaMasAtencion,
     asignaturaMenosAtencion
   } = useResumenEstudio(datos, fecha, temporizador);
-  const asignaturasTodas = useMemo(() => semestres.flatMap(semestre => semestre.asignaturas || []), [semestres]);
-  const mazosProyecto = useMemo(() => crearMazosProyecto(datos.proyectos || []), [datos.proyectos]);
-  const asignaturasEstudio = useMemo(() => [...asignaturasTodas, ...mazosProyecto], [asignaturasTodas, mazosProyecto]);
+  const asignaturasTodas = useMemo(() => semestres.flatMap(semestre => (semestre.asignaturas || []).map(materia => ({ ...materia, semestreId: semestre.id, semestreNombre: semestre.nombre }))), [semestres]);
+  const asignaturasEstudio = useMemo(() => (datos.mazosEstudio || []).map(mazo => {
+    const materia = mazo.vinculoTipo === 'asignatura' ? asignaturasTodas.find(item => item.id === mazo.vinculoId) : null;
+    const proyecto = mazo.vinculoTipo === 'proyecto' ? (datos.proyectos || []).find(item => item.id === mazo.vinculoId) : null;
+    return {
+      id: mazo.id,
+      nombre: mazo.nombre,
+      notas: (materia?.notas || []).map(nota => ({ id: nota.id, titulo: nota.titulo })),
+      tipoMazo: 'personal',
+      vinculoTipo: mazo.vinculoTipo,
+      vinculoId: mazo.vinculoId,
+      ...(materia ? { semestreId: materia.semestreId, semestreNombre: materia.semestreNombre || '' } : {}),
+      ...(proyecto ? { proyectoId: proyecto.id, bloqueId: null, contextoMazoId: mazo.id, proyectoNombre: proyecto.nombre, proyectoArchivado: proyecto.archivado === true, proyectoCompletado: proyecto.completado === true } : {})
+    };
+  }), [datos.mazosEstudio, datos.proyectos, asignaturasTodas, semestres]);
+  const fuentesMazos = useMemo(() => ({
+    materias: asignaturasTodas.map(materia => ({ id: materia.id, nombre: materia.nombre, semestreId: materia.semestreId, semestreNombre: materia.semestreNombre || '' })),
+    proyectos: (datos.proyectos || []).map(proyecto => ({ id: proyecto.id, nombre: proyecto.nombre, archivado: proyecto.archivado === true, completado: proyecto.completado === true }))
+  }), [asignaturasTodas, datos.proyectos, semestres]);
   const proyectosTimeline = useMemo(() => proyectos.filter(proyecto => estadoProyectosTimeline === 'archivados'
     ? proyecto.archivado === true
     : estadoProyectosTimeline === 'completados'
@@ -935,7 +982,7 @@ export default function Inicio() {
     });
     setDatos(prev => {
       const tarjetas = desvincularTarjetasDeProyecto({ preguntas: prev.preguntasEstudio, historial: prev.historialRepasosEstudio, proyectoId: proyecto.id, proyectoNombre: proyecto.nombre });
-      return { ...prev, proyectos: prev.proyectos.filter(p => p.id !== proyecto.id), preguntasEstudio: tarjetas.preguntas, historialRepasosEstudio: tarjetas.historial, registros: desvincularRegistrosProyecto(prev.registros, proyecto).registros };
+      return { ...prev, proyectos: prev.proyectos.filter(p => p.id !== proyecto.id), mazosEstudio: (prev.mazosEstudio || []).map(mazo => mazo.vinculoTipo === 'proyecto' && mazo.vinculoId === proyecto.id ? { ...mazo, vinculoTipo: null, vinculoId: null } : mazo), preguntasEstudio: tarjetas.preguntas, historialRepasosEstudio: tarjetas.historial, registros: desvincularRegistrosProyecto(prev.registros, proyecto).registros };
     });
     setTemporizador(actual => {
       if (!actual) return actual;
@@ -1192,9 +1239,11 @@ export default function Inicio() {
     Icono: Activity
   }]} />;
   const mapaCalorInicio = <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={anio => { direccionAnioMapa.current = Math.sign(anio - anioMapa) || 1; setAnioMapa(anio); }} compacto />;
-  const graficaSemanal = <View style={[C.panel, {
-    padding: 16
-  }]}><Text style={{
+  const graficaSemanal = <View style={{
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderColor: T.line
+  }}><Text style={{
       fontSize: 14,
       fontWeight: '700',
       color: T.text
@@ -1262,8 +1311,8 @@ export default function Inicio() {
         }}><ChevronRight size={16} color={T.text} /></BotonNavegacion><Pressable onPress={() => agregarBloque()} style={[C.button, {
           paddingVertical: 9,
           paddingHorizontal: 10
-        }]}><Plus size={14} color="white" /><Text style={{
-            color: 'white',
+        }]}><Plus size={14} color={T.onAccent} /><Text style={{
+            color: T.onAccent,
             fontSize: 11,
             fontWeight: '700'
           }}>Bloque</Text></Pressable><Pressable onPress={agregarProyecto} style={[C.button, {
@@ -1414,29 +1463,28 @@ export default function Inicio() {
     if (!api?.openStudyWindow) { setAviso('Estudio activo en ventana independiente está disponible en Study On para escritorio.'); return; }
     try {
       const actual = datosActualesRef.current;
+      const deck = (actual.mazosEstudio || []).find(item => item.id === asignaturaId);
+      const tipoFuente = (actual.proyectos || []).some(item => item.id === asignaturaId) ? 'proyecto' : (actual.semestres || []).some(semestre => (semestre.asignaturas || []).some(item => item.id === asignaturaId)) ? 'asignatura' : null;
+      const mazoVinculado = tipoFuente ? (actual.mazosEstudio || []).find(item => item.vinculoTipo === tipoFuente && item.vinculoId === asignaturaId) : null;
+      const materia = tipoFuente === 'asignatura' ? (actual.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === asignaturaId) : null;
+      const proyecto = tipoFuente === 'proyecto' ? (actual.proyectos || []).find(item => item.id === asignaturaId) : null;
       await api.openStudyWindow({
-        asignaturaId,
+        asignaturaId: deck?.id || mazoVinculado?.id || null,
+        crearMazoVinculo: null,
         tema: actual.tema,
         estiloControles: actual.estiloControles,
         tipografia: actual.tipografia,
         escalaTexto: actual.escalaTexto,
         reducirMovimiento: actual.reducirMovimiento,
-        asignaturas: [...(actual.semestres || []).flatMap(semestre => (semestre.asignaturas || []).filter(item => item && typeof item === 'object').map(item => ({
-          id: item.id,
-          nombre: item.nombre,
-          semestreId: semestre.id,
-          semestreNombre: semestre.nombre,
-          notas: (item.notas || []).map(nota => ({ id: nota.id, titulo: nota.titulo }))
-        }))), ...crearMazosProyecto(actual.proyectos || [])],
+        asignaturas: asignaturasEstudio,
+        materias: fuentesMazos.materias,
+        proyectos: fuentesMazos.proyectos,
         preguntas: actual.preguntasEstudio || [],
         historialRepasos: actual.historialRepasosEstudio || []
       });
     } catch (error) { console.error('No se pudo abrir Estudio activo.', error?.name || 'Error'); setAviso('No se pudo abrir Estudio activo. Cierra otras ventanas de Study On y vuelve a intentarlo.'); }
   };
-  const abrirMazoProyecto = async (proyecto, bloqueId = null) => {
-    const idMazo = idMazoProyecto(proyecto.id, bloqueId);
-    await abrirEstudioActivo(idMazo);
-  };
+  const abrirMazoProyecto = async proyecto => abrirEstudioActivo(proyecto.id);
   const abrirNotaProyecto = async (proyecto, notaId) => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
     if (!api?.openProjectNotesWindow) { setAviso('Los apuntes de proyecto en ventana independiente están disponibles en Study On para escritorio.'); return; }
@@ -1449,7 +1497,7 @@ export default function Inicio() {
       setAviso('No se pudo abrir el apunte del proyecto. Comprueba que Study On siga abierto e inténtalo de nuevo.');
     }
   };
-  const panelSemestres = <PanelSemestres semestres={semestres} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirEstudioActivo} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
+  const panelSemestres = <PanelSemestres semestres={semestres} mazosEstudio={datos.mazosEstudio || []} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirEstudioActivo} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
     asignaturaId: idAsignatura,
     notaId: null
   })} onCrearNota={crearNotaEnAsignatura} />;
@@ -1481,9 +1529,11 @@ export default function Inicio() {
       : { asignaturaId: null, proyectoId: null, bloqueId: null, tareaId: null, subtareaId: null });
     setRegistroAsignaturaAbierta(null);
   };
-  const panelSesiones = revisionDetallada ? <View style={[C.panel, {
-    padding: 14
-  }]}><View style={{
+  const panelSesiones = revisionDetallada ? <View style={{
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderColor: T.line
+  }}><View style={{
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center'
@@ -1538,14 +1588,14 @@ export default function Inicio() {
           padding: 4
         }}><Trash2 size={12} color={T.danger} /></Pressable></View></View>)}</View>)}</ScrollView></View> : null;
 
-  const panelTareas = <View style={[C.panel, { flex: 1, minHeight: 0, padding: 14 }]}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 9 }}>
+  const panelTareas = <View style={{ flex: 1, minHeight: 0, paddingVertical: 8 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingBottom: 9, borderBottomWidth: 1, borderColor: T.line }}>
       <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>Tareas · {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 10, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length} completadas</Text></View>
       <Pressable onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 11, color: T.accent, fontWeight: '700' }}>Nueva</Text></Pressable>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled showsVerticalScrollIndicator>
-      {tareasDia.map(tarea => <View key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderColor: T.line }}>
-        <Pressable onPress={() => alternarTarea(tarea)} style={{ width: 18, height: 18, borderRadius: 6, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={12} color="white" />}</Pressable>
+      {tareasDia.map((tarea, indice) => <View key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderColor: T.line }}>
+        <Pressable onPress={() => alternarTarea(tarea)} style={{ width: 18, height: 18, borderRadius: 6, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={12} color={T.onAccent} />}</Pressable>
         <Text numberOfLines={2} style={{ flex: 1, color: tarea.hecha ? T.muted : T.text, fontSize: 11, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text>
         <Pressable onPress={() => iniciarTemporizadorConAudio({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}><Timer size={14} color={T.accent} /></Pressable>
         <Text style={{ color: T.muted, fontSize: 10 }}>{tarea.minutos}m</Text>
@@ -1571,12 +1621,19 @@ export default function Inicio() {
     [claveNotaReanudacion]: texto.slice(0, 280)
   });
   const calendarioPanel = <View style={[C.panel, {
-    padding: 16
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderColor: T.line,
+    padding: 12
   }]}><View style={{
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: 10
+      marginBottom: 10,
+      paddingBottom: 9,
+      borderBottomWidth: 1,
+      borderColor: T.line
     }}><Text style={{
         fontSize: 14,
         fontWeight: '700',
@@ -1627,12 +1684,19 @@ export default function Inicio() {
   const anchoGutterSemana = compacto ? 38 : 46;
   // Vista semanal independiente de los bloques del timeline anual.
   const vistaSemanalCuadricula = <View style={[C.panel, {
-    padding: 16
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderColor: T.line,
+    padding: 12
   }]}><View style={{
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 12
+      marginBottom: 10,
+      paddingBottom: 9,
+      borderBottomWidth: 1,
+      borderColor: T.line
     }}><View><Text style={{
           fontSize: 14,
           fontWeight: '800',
@@ -1698,9 +1762,8 @@ export default function Inicio() {
                     });
                     setModal('eventoSemana');
                   }} style={{
-                    padding: 4,
-                    borderRadius: 5,
-                    backgroundColor: (e.color || T.accent) + '22',
+                    paddingVertical: 4,
+                    paddingHorizontal: 6,
                     borderLeftWidth: 2,
                     borderLeftColor: e.color || T.accent
                   }}><Text numberOfLines={1} style={{
@@ -1754,8 +1817,8 @@ export default function Inicio() {
     }}>Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.</Text></View>;
 
   const altoAgendaSemanal = Math.min(660, Math.max(450, Dimensions.get('window').height - 185));
-  const vistaSemanalAgenda = <View style={[C.panel, { padding: 12, gap: 6, height: altoAgendaSemanal }]}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+  const vistaSemanalAgenda = <View style={[C.panel, { backgroundColor: 'transparent', borderRadius: 0, borderBottomWidth: 1, borderColor: T.line, padding: 12, gap: 6, height: altoAgendaSemanal }]}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line }}>
       <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Agenda semanal</Text></View>
       <View style={{ flexDirection: 'row', gap: 5 }}>
         <BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={16} color={T.text} /></BotonNavegacion>
@@ -1766,20 +1829,20 @@ export default function Inicio() {
       const claveDia = fechaKey(diaSemana);
       const eventosDia = (datos.eventosSemana || []).filter(evento => evento.fecha === claveDia).sort((a, b) => (a.horaInicio || '').localeCompare(b.horaInicio || ''));
       const festivo = festivosSemana.get(claveDia);
-      return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: T.panel2, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 4, paddingVertical: 3, borderBottomWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: compacto ? 116 : 152 }}>
           <Text numberOfLines={1} style={{ color: festivo ? T.danger : T.text, fontSize: 10, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
         </View>
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderRadius: 6, backgroundColor: `${evento.color || T.accent}20`, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
           <Text numberOfLines={1} style={{ color: evento.color || T.accent, fontSize: 10, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{evento.titulo}</Text>
         </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 10 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 10 }}>Sin eventos</Text>}</View>
-        <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={`Agregar evento el ${claveDia}`} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: T.accent + '20' }}><Plus size={12} color={T.accent} /></Pressable>
+        <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={`Agregar evento el ${claveDia}`} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center' }}><Plus size={14} color={T.accent} /></Pressable>
       </View>;
     })}</View>
   </View>;
   const vistaSemanal = <View style={{ gap: 6 }}>
     <View style={{ flexDirection: 'row', gap: 5 }}>
-      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: vistaSemanaCompacta === modo ? T.accent + '24' : T.panel2, borderWidth: 1, borderColor: vistaSemanaCompacta === modo ? T.accent : T.line }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accent : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderBottomWidth: 2, borderColor: vistaSemanaCompacta === modo ? T.accent : 'transparent' }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accent : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
     </View>
     <ContenidoDeslizable clave={vistaSemanaCompacta} style={{ width: '100%' }}>{vistaSemanaCompacta === 'agenda' ? vistaSemanalAgenda : vistaSemanalCuadricula}</ContenidoDeslizable>
   </View>;
@@ -1813,7 +1876,7 @@ export default function Inicio() {
     return window.electronAPI.onSettingsAction(async accion => {
       const respuestaConfiguracion = { solicitudId: accion.solicitudId, ok: true };
       try {
-        if (accion.tipo === 'preferencia') actualizarDato(accion.campo, accion.valor);
+        if (accion.tipo === 'preferencia') await persistirCambioConfirmado(prev => ({ ...prev, [accion.campo]: accion.valor }));
         else if (accion.tipo === 'token') setTokenGithub(accion.valor);
         else if (accion.tipo === 'conectar') { if (await conectarGithub(accion.token) === false) throw new Error('Falló la conexión con GitHub.'); }
         else if (accion.tipo === 'desconectarConfirmado') { if (await desconectarGithubReal() === false) throw new Error('Falló la desconexión de GitHub.'); }
@@ -1829,7 +1892,7 @@ export default function Inicio() {
           }
         }
         else if (accion.tipo === 'importarConfirmado') await aplicarDatosRespaldo(importarRespaldo(accion.contenido));
-        else if (accion.tipo === 'restablecerConfirmado') setDatos(actual => ({ ...actual, tema: inicial.tema, tipografia: inicial.tipografia, estiloControles: inicial.estiloControles, escalaTexto: inicial.escalaTexto, paginaInicial: inicial.paginaInicial, tonoTemporizador: inicial.tonoTemporizador, volumenTemporizador: inicial.volumenTemporizador, playlistMusicaInicial: inicial.playlistMusicaInicial, volumenMusicaInicial: inicial.volumenMusicaInicial, repetirMusica: inicial.repetirMusica, aleatorioMusica: inicial.aleatorioMusica, pausarMusicaAlTerminarTemporizador: inicial.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: inicial.mostrarAppAlVencerTemporizador, reducirMovimiento: inicial.reducirMovimiento, arrastrarHabilitado: inicial.arrastrarHabilitado, metaSemanalMinutos: inicial.metaSemanalMinutos, preferenciasMetricas: inicial.preferenciasMetricas, sincronizacionGithub: inicial.sincronizacionGithub }));
+        else if (accion.tipo === 'restablecerConfirmado') await persistirCambioConfirmado(actual => ({ ...actual, tema: inicial.tema, tipografia: inicial.tipografia, estiloControles: inicial.estiloControles, escalaTexto: inicial.escalaTexto, paginaInicial: inicial.paginaInicial, tonoTemporizador: inicial.tonoTemporizador, volumenTemporizador: inicial.volumenTemporizador, playlistMusicaInicial: inicial.playlistMusicaInicial, volumenMusicaInicial: inicial.volumenMusicaInicial, repetirMusica: inicial.repetirMusica, aleatorioMusica: inicial.aleatorioMusica, pausarMusicaAlTerminarTemporizador: inicial.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: inicial.mostrarAppAlVencerTemporizador, reducirMovimiento: inicial.reducirMovimiento, arrastrarHabilitado: inicial.arrastrarHabilitado, metaSemanalMinutos: inicial.metaSemanalMinutos, preferenciasMetricas: inicial.preferenciasMetricas, sincronizacionGithub: inicial.sincronizacionGithub }));
       } catch (error) {
         console.error('Falló una acción solicitada desde Configuración.', error?.name || 'Error');
         respuestaConfiguracion.ok = false;
@@ -1837,6 +1900,7 @@ export default function Inicio() {
           ? mensajeErrorImportacionRespaldo(error)
           : 'No se pudo completar la acción. Comprueba los datos y vuelve a intentarlo.';
         setEstadoGuardado('No se pudo completar la acción de Configuración.');
+        if (accion.tipo === 'preferencia' || accion.tipo === 'restablecerConfirmado') setAviso(mensajePersistencia(error?.code));
       } finally {
         if (respuestaConfiguracion.solicitudId) {
           try { await window.electronAPI.replySettingsAction(respuestaConfiguracion); }
@@ -1847,16 +1911,18 @@ export default function Inicio() {
         }
       }
     });
-  }, [datos, estadoGithub, tokenGithub, conectarGithub, sincronizarGithubAhora, descargarGithub, reemplazarCopiaGithub, exportarRespaldoLocal]);
-  const guardarPreguntaRepaso = valores => {
-    const actuales = datosActualesRef.current.preguntasEstudio || [];
-    if (actuales.length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(`Has alcanzado el límite de ${LIMITE_PREGUNTAS_ESTUDIO} preguntas.`);
+  }, [datos, estadoGithub, tokenGithub, conectarGithub, sincronizarGithubAhora, descargarGithub, reemplazarCopiaGithub, exportarRespaldoLocal, persistirCambioConfirmado]);
+  const guardarPreguntaRepaso = async valores => {
     const nueva = crearPreguntaEstudio(valores, fechaKey(new Date()));
-    setDatos(prev => ({ ...prev, preguntasEstudio: [...(prev.preguntasEstudio || []), nueva] }));
+    await persistirCambioConfirmado(prev => {
+      const actuales = prev.preguntasEstudio || [];
+      if (actuales.length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(`Has alcanzado el límite de ${LIMITE_PREGUNTAS_ESTUDIO} preguntas.`);
+      return { ...prev, preguntasEstudio: [...actuales, nueva] };
+    });
   };
-  const calificarPreguntaRepaso = (preguntaId, resultado) => setDatos(prev => {
+  const calificarPreguntaRepaso = async (preguntaId, resultado) => persistirCambioConfirmado(prev => {
     const tarjeta = (prev.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
-    if (!tarjeta) return prev;
+    if (!tarjeta) throw new Error('La tarjeta ya no está disponible; actualiza el mazo antes de continuar.');
     const hoy = fechaKey(new Date());
     const evento = crearEventoRepaso(tarjeta, resultado, hoy);
     const historial = [...(prev.historialRepasosEstudio || []), evento].slice(-LIMITE_HISTORIAL_REPASOS);
@@ -1868,28 +1934,26 @@ export default function Inicio() {
         : pregunta)
     };
   });
-  const editarPreguntaRepaso = (preguntaId, valores) => {
-    const actual = (datosActualesRef.current.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
+  const editarPreguntaRepaso = async (preguntaId, valores) => persistirCambioConfirmado(prev => {
+    const actual = (prev.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
+    if (!actual) throw new Error('La tarjeta ya no está disponible; actualiza el mazo antes de guardar.');
     const actualizada = actualizarPreguntaEstudio(actual, valores);
-    setDatos(prev => ({ ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId ? actualizada : pregunta) }));
-  };
-  const eliminarPreguntaRepaso = preguntaId => setDatos(prev => ({
-    ...prev,
-    preguntasEstudio: (prev.preguntasEstudio || []).filter(pregunta => pregunta.id !== preguntaId)
-  }));
+    return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId ? actualizada : pregunta) };
+  });
+  const eliminarPreguntaRepaso = async preguntaId => persistirCambioConfirmado(prev => {
+    if (!(prev.preguntasEstudio || []).some(pregunta => pregunta.id === preguntaId)) throw new Error('La tarjeta ya no está disponible; actualiza el mazo.');
+    return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).filter(pregunta => pregunta.id !== preguntaId) };
+  });
   useEffect(() => {
     if (cargando || !cargaSegura || typeof window === 'undefined' || !window.electronAPI?.updateStudyContext) return;
-    const asignaturasEstudioActualizadas = [...(datos.semestres || []).flatMap(semestre => (semestre.asignaturas || [])
-      .filter(item => item && typeof item === 'object')
-      .map(item => ({ id: item.id, nombre: item.nombre, semestreId: semestre.id, semestreNombre: semestre.nombre, notas: (item.notas || []).map(nota => ({ id: nota.id, titulo: nota.titulo })) }))), ...crearMazosProyecto(datos.proyectos || [])];
-    window.electronAPI.updateStudyContext({ asignaturas: asignaturasEstudioActualizadas, preguntas: datos.preguntasEstudio || [], historialRepasos: datos.historialRepasosEstudio || [], tema: datos.tema, estiloControles: datos.estiloControles, tipografia: datos.tipografia, escalaTexto: datos.escalaTexto, reducirMovimiento: datos.reducirMovimiento })
+    window.electronAPI.updateStudyContext({ asignaturas: asignaturasEstudio, materias: fuentesMazos.materias, proyectos: fuentesMazos.proyectos, preguntas: datos.preguntasEstudio || [], historialRepasos: datos.historialRepasosEstudio || [], tema: datos.tema, estiloControles: datos.estiloControles, tipografia: datos.tipografia, escalaTexto: datos.escalaTexto, reducirMovimiento: datos.reducirMovimiento })
       .then(() => { errorContextoEstudioMostradoRef.current = false; })
       .catch(error => {
         console.error('No se pudo actualizar la ventana de Estudio activo.', error?.name || 'Error');
         if (!errorContextoEstudioMostradoRef.current) setAviso('No se pudo actualizar Estudio activo. Tus cambios siguen en la ventana principal; cierra y vuelve a abrir el mazo para sincronizarlo.');
         errorContextoEstudioMostradoRef.current = true;
       });
-  }, [datos, cargando, cargaSegura]);
+  }, [datos, cargando, cargaSegura, asignaturasEstudio, fuentesMazos]);
   useEffect(() => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
     if (!contextoVentanaNotasProyecto || !cargaSegura || !api?.updateProjectNotesContext) return;
@@ -1920,48 +1984,60 @@ export default function Inicio() {
     return api.onStudyAction(async accion => {
       let confirmacionAccion = { solicitudId: accion.solicitudId, ok: true };
       try {
-        if (accion.tipo === 'crear' || accion.tipo === 'editar') {
+        if (accion.tipo === 'crear-mazo') {
+          const mazo = accion.mazo;
+          await persistirCambioConfirmado(actual => {
+            const materiaExiste = mazo.vinculoTipo === 'asignatura' && (actual.semestres || []).some(semestre => (semestre.asignaturas || []).some(item => item.id === mazo.vinculoId));
+            const proyectoExiste = mazo.vinculoTipo === 'proyecto' && (actual.proyectos || []).some(item => item.id === mazo.vinculoId);
+            if (mazo.vinculoTipo === 'asignatura' && !materiaExiste || mazo.vinculoTipo === 'proyecto' && !proyectoExiste) throw new Error('El vínculo elegido ya no existe.');
+            if ((actual.mazosEstudio || []).some(item => item.id === mazo.id)) throw new Error('El mazo ya existe.');
+            return { ...actual, mazosEstudio: [...(actual.mazosEstudio || []), mazo] };
+          });
+        } else if (accion.tipo === 'crear' || accion.tipo === 'editar') {
           const asignatura = asignaturasEstudio.find(item => item.id === accion.asignaturaId);
           if (!asignatura) throw new Error('El mazo ya no existe. Elige un mazo disponible para guardar la tarjeta.');
           const nota = (asignatura.notas || []).find(item => item.id === accion.notaId) || null;
           if (accion.notaId && !nota) throw new Error('La nota ya no pertenece a esta asignatura. Revisa el vínculo antes de guardar.');
           const valores = { asignatura, nota, tema: accion.tema, pista: accion.pista, tipoEjercicio: accion.tipoEjercicio, pregunta: accion.pregunta, respuesta: accion.respuesta, imagenesPregunta: accion.imagenesPregunta || [], imagenesRespuesta: accion.imagenesRespuesta || [], oclusionesPregunta: accion.oclusionesPregunta || [] };
-          if (accion.tipo === 'crear') guardarPreguntaRepaso(valores);
-          else editarPreguntaRepaso(accion.preguntaId, valores);
-        } else if (accion.tipo === 'calificar') calificarPreguntaRepaso(accion.preguntaId, accion.resultado);
-        else if (accion.tipo === 'eliminar') eliminarPreguntaRepaso(accion.preguntaId);
+          if (accion.tipo === 'crear') await guardarPreguntaRepaso(valores);
+          else await editarPreguntaRepaso(accion.preguntaId, valores);
+        } else if (accion.tipo === 'calificar') await calificarPreguntaRepaso(accion.preguntaId, accion.resultado);
+        else if (accion.tipo === 'eliminar') await eliminarPreguntaRepaso(accion.preguntaId);
         else if (accion.tipo === 'importar') {
           const asignatura = asignaturasEstudio.find(item => item.id === accion.asignaturaId);
           if (!asignatura) throw new Error('El mazo ya no existe. Actualiza la vista previa.');
-          const tarjetasActuales = [...(datosActualesRef.current.preguntasEstudio || [])];
-          const nuevas = [];
-          for (const operacion of accion.operaciones) {
-            const nota = operacion.notaId ? (asignatura.notas || []).find(item => item.id === operacion.notaId) : null;
-            if (operacion.notaId && !nota) throw new Error('Una nota importada ya no pertenece a esta asignatura.');
-            const valores = { asignatura, nota, tema: operacion.tema, pista: operacion.pista, tipoEjercicio: operacion.tipoEjercicio, pregunta: operacion.pregunta, respuesta: operacion.respuesta, imagenesPregunta: operacion.imagenesPregunta || [], imagenesRespuesta: operacion.imagenesRespuesta || [], oclusionesPregunta: operacion.oclusionesPregunta || [] };
-            if (operacion.tipo === 'crear') nuevas.push(crearPreguntaEstudio(valores, fechaKey(new Date())));
-            else {
-              const indice = tarjetasActuales.findIndex(item => item.id === operacion.preguntaId);
-              if (indice < 0 || tarjetasActuales[indice].asignaturaId !== asignatura.id) throw new Error('Una tarjeta duplicada cambió antes de importar.');
-              tarjetasActuales[indice] = actualizarPreguntaEstudio(tarjetasActuales[indice], valores);
+          await persistirCambioConfirmado(prev => {
+            const tarjetasActuales = [...(prev.preguntasEstudio || [])];
+            const nuevas = [];
+            for (const operacion of accion.operaciones) {
+              const nota = operacion.notaId ? (asignatura.notas || []).find(item => item.id === operacion.notaId) : null;
+              if (operacion.notaId && !nota) throw new Error('Una nota importada ya no pertenece a esta asignatura.');
+              const valores = { asignatura, nota, tema: operacion.tema, pista: operacion.pista, tipoEjercicio: operacion.tipoEjercicio, pregunta: operacion.pregunta, respuesta: operacion.respuesta, imagenesPregunta: operacion.imagenesPregunta || [], imagenesRespuesta: operacion.imagenesRespuesta || [], oclusionesPregunta: operacion.oclusionesPregunta || [] };
+              if (operacion.tipo === 'crear') nuevas.push(crearPreguntaEstudio(valores, fechaKey(new Date())));
+              else {
+                const indice = tarjetasActuales.findIndex(item => item.id === operacion.preguntaId);
+                if (indice < 0 || tarjetasActuales[indice].asignaturaId !== asignatura.id) throw new Error('Una tarjeta duplicada cambió antes de importar.');
+                tarjetasActuales[indice] = actualizarPreguntaEstudio(tarjetasActuales[indice], valores);
+              }
             }
-          }
-          if (tarjetasActuales.length + nuevas.length > LIMITE_PREGUNTAS_ESTUDIO) throw new Error('El lote supera el límite de 5.000 tarjetas.');
-          const idsActualizados = new Set(accion.operaciones.filter(item => item.tipo === 'actualizar').map(item => item.preguntaId));
-          const actualizadasPorId = new Map(tarjetasActuales.filter(item => idsActualizados.has(item.id)).map(item => [item.id, item]));
-          setDatos(prev => ({ ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(item => actualizadasPorId.get(item.id) || item).concat(nuevas) }));
+            if (tarjetasActuales.length + nuevas.length > LIMITE_PREGUNTAS_ESTUDIO) throw new Error('El lote supera el límite de 5.000 tarjetas.');
+            const idsActualizados = new Set(accion.operaciones.filter(item => item.tipo === 'actualizar').map(item => item.preguntaId));
+            const actualizadasPorId = new Map(tarjetasActuales.filter(item => idsActualizados.has(item.id)).map(item => [item.id, item]));
+            return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(item => actualizadasPorId.get(item.id) || item).concat(nuevas) };
+          });
         }
       } catch (error) {
         console.error('No se pudo aplicar una acción de Estudio activo.', error?.name || 'Error');
-        confirmacionAccion = { solicitudId: accion.solicitudId, ok: false, error: 'No se guardó el cambio. Comprueba los datos y actualiza el mazo.' };
-        setAviso('No se guardó el cambio de Estudio activo. Comprueba los datos y vuelve a intentarlo; tus tarjetas anteriores se conservaron.');
+        const mensaje = error?.code ? mensajePersistencia(error.code) : (error?.message || 'No se guardó el cambio. Comprueba los datos y actualiza el mazo.');
+        confirmacionAccion = { solicitudId: accion.solicitudId, ok: false, error: mensaje };
+        setAviso(mensaje);
       }
       if (accion.solicitudId) await window.electronAPI.replyStudyAction(confirmacionAccion).catch(error => {
         console.error('No se pudo confirmar la acción de Estudio activo.', error?.name || 'Error');
         setAviso('No se pudo confirmar el resultado a Estudio activo. Comprueba el mazo antes de repetir la acción.');
       });
     });
-  }, [asignaturasEstudio, asignaturasTodas, guardarPreguntaRepaso, editarPreguntaRepaso, calificarPreguntaRepaso, eliminarPreguntaRepaso]);
+  }, [asignaturasEstudio, asignaturasTodas, guardarPreguntaRepaso, editarPreguntaRepaso, calificarPreguntaRepaso, eliminarPreguntaRepaso, persistirCambioConfirmado]);
   const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
     <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
       {stats}
@@ -1970,7 +2046,7 @@ export default function Inicio() {
         <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
         {paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{resumenAsignaturas}</View>}
       </View>
-      <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={[C.panel, { padding: 12 }]}>
+      <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: T.line }}>
         <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
       </Pressable>
       {revisionDetallada && panelSesiones}
@@ -2007,7 +2083,7 @@ export default function Inicio() {
   const cantidadNotasUltimoSemestre = (semestres[semestres.length - 1]?.asignaturas || []).reduce((total, asignatura) => total + (asignatura.notas || []).length, 0);
   const materiasCompletadas = semestres.flatMap(semestre => semestre.asignaturas || []).filter(asignatura => asignatura.completada).length;
   const evaluacionesUniversidad = datos.evaluaciones || [];
-  const guardarEvaluacionUniversidad = evaluacion => setDatos(prev => {
+  const guardarEvaluacionUniversidad = evaluacion => persistirCambioConfirmado(prev => {
     const anteriores = prev.evaluaciones || [];
     const existe = anteriores.some(actual => actual.id === evaluacion.id);
     return {
@@ -2127,7 +2203,7 @@ export default function Inicio() {
       if (!proyecto) return timelineAnual;
       const asignatura = (datos.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === proyecto.asignaturaId);
       return <DetalleProyectoUniversitario
-        proyecto={proyecto} asignaturaNombre={asignatura?.nombre} registros={datos.registros || []} T={T} C={C} compacto={compacto} ancho={ancho}
+        proyecto={proyecto} asignaturaNombre={asignatura?.nombre} registros={datos.registros || []} mazosEstudio={datos.mazosEstudio || []} T={T} C={C} compacto={compacto} ancho={ancho}
         contenidosNotas={contenidosNotas} estadoGuardado={estadoGuardado} bloqueSeleccionadoId={bloqueNotasSeleccionadoId}
         onSeleccionarBloque={bloqueId => {
           if (bloqueId && !proyecto.bloques.some(bloque => bloque.id === bloqueId)) { setAviso('El bloque ya no existe.'); return; }
@@ -2194,7 +2270,7 @@ export default function Inicio() {
         })} style={[C.button, {
           backgroundColor: T.danger
         }]}><Text style={{
-            color: '#fff',
+            color: T.onDanger,
             fontSize: 10,
             fontWeight: '700'
           }}>Continuar vacío…</Text></Pressable></View></View> : null}{contenidoPagina}</ScrollView>;
@@ -2610,7 +2686,8 @@ export default function Inicio() {
             ['calendario', 'Calendario', CalendarDays],
             ['universidad', 'Universidad', BookOpen],
             ['proyectos', 'Proyectos', CalendarDays]
-          ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 1, borderColor: paginaActiva === pagina ? T.accent : T.line }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accent : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
+          ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} dataSet={{ studyListRow: true }} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 0 }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accent : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
+          <Pressable dataSet={{ studyListRow: true }} onPress={() => abrirEstudioActivo(null)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: T.panel }}><Layers3 size={15} color={T.muted} /><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>Mazos</Text></Pressable>
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>
           {proyectos.filter(proyecto => !proyecto.archivado).map(proyecto => <View key={proyecto.id} style={{ gap: 3 }}>
@@ -2620,7 +2697,7 @@ export default function Inicio() {
               <Pressable dataSet={{ studyProjectTreeName: true }} onPress={() => abrirNotasProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={`Abrir notas de ${proyecto.nombre}`} style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 9 }}>{(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).filter(nota => !nota.bloqueId).length} generales</Text></Pressable>
               <Pressable dataSet={{ studyProjectTreeAdd: true }} onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityRole="button" accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque" style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><Plus size={13} color={T.accent} /></Pressable>
             </View>
-            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => <Pressable key={bloque.id} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityLabel={`Abrir notas del bloque ${bloque.titulo || bloque.fecha} de ${proyecto.nombre}`} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent + '20' : T.bg, borderWidth: 1, borderColor: bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id ? T.accent : T.line }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{(proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length} notas</Text></Pressable>)}
+            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => { const seleccionado = bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id; return <Pressable key={bloque.id} dataSet={{ studyListRow: true, studySelected: seleccionado ? 'true' : 'false' }} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityState={{ selected: seleccionado }} accessibilityLabel={`Abrir notas del bloque ${bloque.titulo || bloque.fecha} de ${proyecto.nombre}`} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: seleccionado ? T.accent + '20' : 'transparent', borderWidth: 0 }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{(proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length} notas</Text></Pressable>; })}
             {proyectosExpandido[proyecto.id] && !(proyecto.bloques || []).length && <Text style={{ color: T.muted, fontSize: 10, marginLeft: 31, paddingVertical: 5 }}>Aún no tiene bloques.</Text>}
           </View>)}
           {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 10, paddingHorizontal: 7 }}>Aún no hay proyectos activos.</Text>}

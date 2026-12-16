@@ -48,6 +48,7 @@ export const validarDatosRespaldo = datos => {
   const eventos = listaOpcional(datos, 'eventosSemana');
   const preguntasEstudio = listaOpcional(datos, 'preguntasEstudio', MAX_PREGUNTAS_ESTUDIO);
   const historialRepasosEstudio = listaOpcional(datos, 'historialRepasosEstudio', MAX_HISTORIAL_REPASOS);
+  const mazosEstudio = listaOpcional(datos, 'mazosEstudio', MAX_PREGUNTAS_ESTUDIO);
   validarObjetos(proyectos, 'Proyecto');
   validarObjetos(tareas, 'Tarea');
   validarObjetos(evaluaciones, 'Evaluación');
@@ -80,10 +81,23 @@ export const validarDatosRespaldo = datos => {
   }
   validarObjetos(preguntasEstudio, 'Pregunta de estudio');
   validarObjetos(historialRepasosEstudio, 'Evento de repaso');
+  validarObjetos(mazosEstudio, 'Mazo de estudio');
+  const idsMazos = new Set();
+  for (const [indice, mazo] of mazosEstudio.entries()) {
+    if (typeof mazo.id !== 'string' || !mazo.id.trim() || mazo.id.length > 160 || idsMazos.has(mazo.id)
+      || typeof mazo.nombre !== 'string' || !mazo.nombre.trim() || mazo.nombre.length > 200
+      || (mazo.vinculoTipo !== undefined && mazo.vinculoTipo !== null && !['asignatura', 'proyecto'].includes(mazo.vinculoTipo))
+      || (mazo.vinculoTipo && (typeof mazo.vinculoId !== 'string' || !mazo.vinculoId.trim() || mazo.vinculoId.length > 160))) {
+      throw new Error(`El mazo de estudio ${indice + 1} no es válido.`);
+    }
+    idsMazos.add(mazo.id);
+  }
   for (const [indice, evento] of historialRepasosEstudio.entries()) {
+    const mazoIdEvento = evento.mazoId || evento.asignaturaId;
     if (typeof evento.id !== 'string' || !evento.id || evento.id.length > 100
       || typeof evento.preguntaId !== 'string' || !evento.preguntaId || evento.preguntaId.length > 160
-      || typeof evento.asignaturaId !== 'string' || !evento.asignaturaId || evento.asignaturaId.length > 160
+      || typeof mazoIdEvento !== 'string' || !mazoIdEvento || mazoIdEvento.length > 160
+      || (evento.mazoId && evento.asignaturaId && evento.mazoId !== evento.asignaturaId)
       || typeof evento.fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(evento.fecha)
       || !['otra_vez', 'dificil', 'bien', 'facil'].includes(evento.resultado)) {
       throw new Error('El evento de repaso ' + (indice + 1) + ' no es válido.');
@@ -100,6 +114,8 @@ export const validarDatosRespaldo = datos => {
       throw new Error(`La pregunta de estudio ${indice + 1} tiene una respuesta vacía o demasiado larga.`);
     }
     if (item.asignaturaId !== undefined && item.asignaturaId !== null && typeof item.asignaturaId !== 'string') throw new Error(`La asignatura de la pregunta ${indice + 1} no es válida.`);
+    if (item.mazoId !== undefined && item.mazoId !== null && (typeof item.mazoId !== 'string' || !item.mazoId.trim() || item.mazoId.length > 160)) throw new Error(`El mazo de la pregunta ${indice + 1} no es válido.`);
+    if (item.mazoId && item.asignaturaId && item.mazoId !== item.asignaturaId) throw new Error(`La pregunta ${indice + 1} contiene identificadores de mazo incompatibles.`);
     if (item.pista !== undefined && (typeof item.pista !== 'string' || item.pista.length > 1000)) throw new Error(`La pista de la pregunta ${indice + 1} no es válida.`);
     if (item.tipoEjercicio !== undefined && !['recordar', 'explicar', 'comparar', 'resolver', 'aplicar'].includes(item.tipoEjercicio)) throw new Error(`El tipo de ejercicio de la pregunta ${indice + 1} no es válido.`);
     validarImagenesTarjeta(item.imagenesPregunta || [], item.imagenesRespuesta || []);
@@ -145,6 +161,8 @@ export const validarTamanoRespaldo = bruto => {
 export const mensajeErrorImportacionRespaldo = error => {
   const mensaje = typeof error?.message === 'string' ? error.message : '';
   if (mensaje.includes('versión de Study On más nueva')) return 'Este respaldo se creó con una versión más reciente de Study On. Actualiza la aplicación para importarlo; tus datos actuales se conservaron.';
+  if (mensaje.includes('formato de respaldo no es compatible')) return 'El archivo usa un formato de respaldo incompatible. Importa un JSON exportado por Study On; tus datos actuales se conservaron.';
+  if (mensaje.includes('número de esquema inválido') || mensaje.includes('versión de aplicación inválida')) return 'El archivo indica una versión de respaldo inválida. Comprueba que sea un respaldo original de Study On; tus datos actuales se conservaron.';
   if (mensaje.includes('50 MB')) return 'El respaldo supera el límite de 50 MB. Tus datos actuales se conservaron.';
   if (error?.name === 'SyntaxError' || mensaje.includes('texto JSON')) return 'El archivo no contiene un JSON válido. Tus datos actuales se conservaron.';
   if (mensaje.includes('No se pudo instalar el respaldo completo')) return 'No se pudo guardar el respaldo completo. El perfil anterior se conserva; comprueba el espacio y los permisos del almacenamiento.';

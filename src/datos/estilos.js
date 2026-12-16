@@ -3,13 +3,10 @@ import { StyleSheet } from 'react-native';
 export const ESTILOS_BASE = StyleSheet.create({
   raiz: { flex: 1 },
   panel: {
-    borderWidth: 1,
-    borderRadius: 16,
-    shadowColor: '#000000',
-    shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2
+    borderWidth: 0,
+    borderRadius: 12,
+    shadowOpacity: 0,
+    elevation: 0
   },
   sutil: { borderRadius: 11 },
   boton: {

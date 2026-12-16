@@ -11,9 +11,10 @@ import { validarEnlaceProyecto } from '../datos/validacionesProyectos';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
 
 const actividadProyecto = proyecto => (proyecto.bloques || []).reduce((maximo, bloque) => Math.max(maximo, Date.parse(`${bloque.fecha}T00:00:00`) || 0), Math.max(Number(proyecto.actualizadoEn) || 0, Number(proyecto.creadoEn) || 0));
+const fondoPlano = { backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 0, boxShadow: 'none', elevation: 0 };
 
 function TarjetaResumen({ titulo, valor, detalle, Icono, color, C, T, compacto, anchoTarjeta, children }) {
-  return <View style={[C.panel, { width: anchoTarjeta, minWidth: anchoTarjeta, maxWidth: anchoTarjeta, flexGrow: 0, flexShrink: 0, minHeight: 72, padding: 6, gap: 2 }]}>
+  return <View style={[C.panel, fondoPlano, { width: anchoTarjeta, minWidth: anchoTarjeta, maxWidth: anchoTarjeta, flexGrow: 0, flexShrink: 0, minHeight: 60, padding: 5, gap: 2 }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icono size={13} color={color} /><Text style={{ color: T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></View>
     <Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>{valor}</Text>
     <Text style={{ color: T.muted, fontSize: 10 }}>{detalle}</Text>{children}
@@ -37,6 +38,9 @@ export function PanelUniversidad({
   const guardandoEvaluacionRef = useRef(false);
   const [evaluacion, setEvaluacion] = useState({ titulo: '', fecha: fechaKey(new Date()), asignaturaId: '', estudiar: '', tipo: 'Parcial' });
   const [errorEvaluacion, setErrorEvaluacion] = useState('');
+  const [avisoEstadoEvaluacion, setAvisoEstadoEvaluacion] = useState('');
+  const [idsEvaluacionActualizando, setIdsEvaluacionActualizando] = useState([]);
+  const idsEvaluacionActualizandoRef = useRef(new Set());
   const [idEvaluacionEditando, setIdEvaluacionEditando] = useState(null);
   const [mostrarHistorialEvaluaciones, setMostrarHistorialEvaluaciones] = useState(false);
   const [estadoListaProyectos, setEstadoListaProyectos] = useState('curso');
@@ -84,7 +88,7 @@ export function PanelUniversidad({
     setBorradorMeta(String(total));
     setEditarMeta(false);
   };
-  const guardarEvaluacion = () => {
+  const guardarEvaluacion = async () => {
     if (guardandoEvaluacionRef.current) return;
     const error = validarEvaluacion({
       evaluacion,
@@ -98,7 +102,8 @@ export function PanelUniversidad({
     guardandoEvaluacionRef.current = true;
     setGuardandoEvaluacion(true);
     try {
-      onGuardarEvaluacion({
+      if (typeof onGuardarEvaluacion !== 'function') throw new Error('La acción de guardar no está disponible.');
+      await onGuardarEvaluacion({
         ...actual,
         ...evaluacion,
         titulo: evaluacion.titulo.trim(),
@@ -115,6 +120,21 @@ export function PanelUniversidad({
     } finally {
       guardandoEvaluacionRef.current = false;
       setGuardandoEvaluacion(false);
+    }
+  };
+  const cambiarEstadoEvaluacion = async item => {
+    if (idsEvaluacionActualizandoRef.current.has(item.id)) return;
+    idsEvaluacionActualizandoRef.current.add(item.id);
+    setIdsEvaluacionActualizando([...idsEvaluacionActualizandoRef.current]);
+    setAvisoEstadoEvaluacion('');
+    try {
+      if (typeof onCambiarEstadoEvaluacion !== 'function') throw new Error('La acción de guardar no está disponible.');
+      await onCambiarEstadoEvaluacion({ ...item, hecha: !item.hecha });
+    } catch {
+      setAvisoEstadoEvaluacion(`No se guardó el cambio de «${item.titulo}». La evaluación conserva su estado anterior; vuelve a intentarlo.`);
+    } finally {
+      idsEvaluacionActualizandoRef.current.delete(item.id);
+      setIdsEvaluacionActualizando([...idsEvaluacionActualizandoRef.current]);
     }
   };
   const cambiarBorradorEvaluacion = actualizar => {
@@ -156,7 +176,7 @@ export function PanelUniversidad({
   };
 
   const panelProyectosUniversitarios = (
-      <View style={[C.panel, { padding: 13 }]}>
+      <View style={[C.panel, fondoPlano, { padding: 13 }]}>
         <View style={{ flexDirection: compacto ? 'column' : 'row', justifyContent: 'space-between', alignItems: compacto ? 'stretch' : 'center', gap: 7, marginBottom: 7 }}><View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Proyectos universitarios</Text><Text style={{ color: T.muted, fontSize: 10 }}>{proyectosVisibles.length} · {estadoListaProyectos === 'curso' ? 'En curso' : estadoListaProyectos === 'completados' ? 'Completados' : 'Archivados'}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>{[['curso', 'En curso'], ['completados', 'Completados'], ['archivados', 'Archivados']].map(([estado, titulo]) => <Pressable key={estado} onPress={() => setEstadoListaProyectos(estado)} accessibilityRole="tab" accessibilityState={{ selected: estadoListaProyectos === estado }} style={{ paddingHorizontal: 7, paddingVertical: 5, borderRadius: 7, backgroundColor: estadoListaProyectos === estado ? T.accent + '25' : T.panel2 }}><Text style={{ color: estadoListaProyectos === estado ? T.accent : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}<Pressable onPress={onNuevoProyecto} accessibilityLabel="Crear proyecto universitario"><Plus size={16} color={T.accent} /></Pressable></View></View>
         <View style={{ flexDirection: compacto ? 'column' : 'row', gap: 6, marginBottom: 7 }}><TextInput dataSet={{ studySearchInput: true }} value={busquedaProyectos} onChangeText={setBusquedaProyectos} placeholder="Buscar proyecto o asignatura" placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 100, color: T.text, fontSize: 10, padding: 7, borderWidth: 1, borderColor: T.line, borderRadius: 7, backgroundColor: T.input }} /><View style={{ flexDirection: 'row', gap: 4 }}><Pressable onPress={() => setOrdenProyectos('recientes')} style={{ paddingHorizontal: 8, justifyContent: 'center', borderRadius: 7, backgroundColor: ordenProyectos === 'recientes' ? T.accent + '25' : T.panel2 }}><Text style={{ color: ordenProyectos === 'recientes' ? T.accent : T.muted, fontSize: 10 }}>Recientes</Text></Pressable><Pressable onPress={() => setOrdenProyectos('nombre')} style={{ paddingHorizontal: 8, justifyContent: 'center', borderRadius: 7, backgroundColor: ordenProyectos === 'nombre' ? T.accent + '25' : T.panel2 }}><Text style={{ color: ordenProyectos === 'nombre' ? T.accent : T.muted, fontSize: 10 }}>A–Z</Text></Pressable></View></View>
         <View style={{ gap: 7 }}>{proyectosVisibles.map(proyecto => <View key={proyecto.id} dataSet={{ studyProjectCard: true }} style={{ padding: 9, borderRadius: 9, backgroundColor: T.panel2 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 5, height: 26, borderRadius: 3, backgroundColor: colorProyecto(proyecto.color, T) }} /><Pressable onPress={() => onAbrirProyecto?.(proyecto)} style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{asignaturas.find(asignatura => asignatura.id === proyecto.asignaturaId)?.nombre || 'Sin materia'} · {(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).length} notas · {(proyecto.enlaces || []).length} enlaces</Text></Pressable><Pressable onPress={() => onEditarProyecto(proyecto)} accessibilityLabel={`Editar ${proyecto.nombre}`}><Pencil size={13} color={T.muted} /></Pressable>{estadoListaProyectos === 'curso' && <Pressable onPress={() => onAgregarBloque(proyecto)} accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`}><Plus size={13} color={T.accent} /></Pressable>}<Pressable onPress={() => setEnlacesAbiertos(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityLabel="Mostrar enlaces del proyecto"><Link2 size={14} color={T.accent} /></Pressable><Pressable onPress={() => proyecto.completado ? onCompletarProyecto?.(proyecto, false, false) : setProyectoRevisar(proyecto)} accessibilityLabel={proyecto.completado ? `Reabrir ${proyecto.nombre}` : `Revisar finalización de ${proyecto.nombre}`}>{proyecto.completado ? <CheckCircle2 size={14} color={T.accent2} /> : <Check size={14} color={T.muted} />}</Pressable><Pressable onPress={() => onArchivarProyecto(proyecto, !proyecto.archivado)} accessibilityLabel={proyecto.archivado ? `Restaurar ${proyecto.nombre}` : `Archivar ${proyecto.nombre}`}>{proyecto.archivado ? <ArchiveRestore size={14} color={T.accent2} /> : <Archive size={14} color={T.muted} />}</Pressable><Pressable onPress={() => onEliminarProyecto?.(proyecto)} accessibilityLabel={`Eliminar ${proyecto.nombre}`}><Trash2 size={13} color={T.danger} /></Pressable></View>
@@ -168,7 +188,7 @@ export function PanelUniversidad({
   return <View style={{ gap: 12 }}>
     <Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Universidad</Text>
 
-    <ScrollView horizontal onLayout={evento => setAnchoMetricas(actual => Math.abs(actual - evento.nativeEvent.layout.width) > 1 ? evento.nativeEvent.layout.width : actual)} showsHorizontalScrollIndicator contentContainerStyle={{ flexDirection: 'row', flexWrap: 'nowrap', gap: 7 }}>
+    <ScrollView horizontal onLayout={evento => setAnchoMetricas(actual => Math.abs(actual - evento.nativeEvent.layout.width) > 1 ? evento.nativeEvent.layout.width : actual)} showsHorizontalScrollIndicator contentContainerStyle={{ flexDirection: 'row', flexWrap: 'nowrap', gap: 7, borderBottomWidth: 1, borderColor: T.line, paddingBottom: 8 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'nowrap', gap: 7 }}>
       <TarjetaResumen titulo="Materias completadas" valor={`${materiasCompletadas}/${materiasTotal || '—'}`} detalle={materiasPendientes === null ? 'Define el total de tu carrera' : `${materiasPendientes} pendientes para completar el plan`} Icono={BookOpen} color={T.accent2} C={C} T={T} compacto={compacto} anchoTarjeta={anchoTarjeta}>
         {editarMeta ? <View style={{ flexDirection: 'row', gap: 4 }}><TextInput value={borradorMeta} onChangeText={setBorradorMeta} keyboardType="number-pad" placeholder="Total de materias" placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 50, color: T.text, fontSize: 10, borderWidth: 1, borderColor: T.line, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 4 }} /><Pressable onPress={guardarMeta} accessibilityLabel="Guardar total de materias"><Check size={15} color={T.accent2} /></Pressable></View> : <Pressable dataSet={{ studyDegreeGoalLink: true }} onPress={() => { setBorradorMeta(String(materiasTotal || '')); setEditarMeta(true); }} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}><Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>Definir total de la carrera</Text></Pressable>}
@@ -187,12 +207,12 @@ export function PanelUniversidad({
         {compacto && panelProyectosUniversitarios}
       </View>
       <View style={{ flex: 1.25, minWidth: 0, gap: 10 }}>
-        <View style={[C.panel, { padding: 13 }]}>
+        <View style={[C.panel, fondoPlano, { padding: 13, borderBottomWidth: 1, borderColor: T.line }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}><View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Tareas académicas</Text><Text style={{ color: T.muted, fontSize: 10 }}>Vinculadas a una materia</Text></View><Pressable onPress={onNuevaTarea} accessibilityLabel="Crear tarea universitaria"><Plus size={16} color={T.accent} /></Pressable></View>
-          <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ gap: 4 }} nestedScrollEnabled>{tareas.slice(0, 12).map(tarea => <View key={tarea.id} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 7, borderRadius: 8, backgroundColor: T.panel2 }}><Pressable onPress={() => onAlternarTarea(tarea)} style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={11} color="white" />}</Pressable><View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: tarea.hecha ? T.muted : T.text, fontSize: 10, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{asignaturas.find(asignatura => asignatura.id === tarea.asignaturaId)?.nombre || 'Materia'} · {tarea.fecha}</Text></View><Pressable onPress={() => onIniciarTarea(tarea)} accessibilityLabel={`Iniciar temporizador: ${tarea.texto}`}><Timer size={13} color={T.accent} /></Pressable><Pressable onPress={() => onEditarTarea(tarea)}><Pencil size={12} color={T.muted} /></Pressable><Pressable onPress={() => onEliminarTarea(tarea)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}{!tareas.length && <Text style={{ color: T.muted, fontSize: 10, paddingVertical: 8 }}>No hay tareas vinculadas a materias.</Text>}</ScrollView>
+          <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ gap: 4 }} nestedScrollEnabled>{tareas.slice(0, 12).map(tarea => <View key={tarea.id} dataSet={{ studyListRow: true }} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 7, borderRadius: 8, backgroundColor: T.panel2 }}><Pressable onPress={() => onAlternarTarea(tarea)} style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={11} color="white" />}</Pressable><View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: tarea.hecha ? T.muted : T.text, fontSize: 10, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{asignaturas.find(asignatura => asignatura.id === tarea.asignaturaId)?.nombre || 'Materia'} · {tarea.fecha}</Text></View><Pressable onPress={() => onIniciarTarea(tarea)} accessibilityLabel={`Iniciar temporizador: ${tarea.texto}`}><Timer size={13} color={T.accent} /></Pressable><Pressable onPress={() => onEditarTarea(tarea)}><Pencil size={12} color={T.muted} /></Pressable><Pressable onPress={() => onEliminarTarea(tarea)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}{!tareas.length && <Text style={{ color: T.muted, fontSize: 10, paddingVertical: 8 }}>No hay tareas vinculadas a materias.</Text>}</ScrollView>
         </View>
 
-        <View style={[C.panel, { padding: 13 }]}>
+        <View style={[C.panel, fondoPlano, { padding: 13, borderBottomWidth: 1, borderColor: T.line }]}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
             <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Evaluaciones</Text><Text style={{ color: T.muted, fontSize: 10 }}>{evaluacionesProximas.length} pendientes · próximas en todos los semestres</Text></View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -200,6 +220,7 @@ export function PanelUniversidad({
               <Pressable onPress={() => mostrarEvaluacion ? setMostrarEvaluacion(false) : abrirFormularioEvaluacion()} accessibilityLabel={mostrarEvaluacion ? 'Cerrar formulario de evaluación' : 'Agregar evaluación'} style={{ padding: 3 }}><Plus size={16} color={T.accent} /></Pressable>
             </View>
           </View>
+          {avisoEstadoEvaluacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginBottom: 6 }}>{avisoEstadoEvaluacion}</Text> : null}
           <View style={{ flexDirection: compacto ? 'column-reverse' : 'row', gap: 12, alignItems: 'stretch' }}>
             <ScrollView style={{ flex: 1, minWidth: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 5 }} nestedScrollEnabled>
               {mostrarEvaluacion && <View style={{ gap: 7, padding: 9, marginBottom: 6, borderRadius: 9, backgroundColor: T.panel2 }}>
@@ -218,16 +239,16 @@ export function PanelUniversidad({
                 <Text style={{ color: T.muted, fontSize: 10, textAlign: 'right' }}>{evaluacion.estudiar.length}/2000</Text>
                 {!asignaturasActivas.length && !asignaturaAnterior && <Text style={{ color: T.muted, fontSize: 10 }}>Puedes guardar esta evaluación como general o crear una asignatura para vincularla.</Text>}
                 {errorEvaluacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10 }}>{errorEvaluacion}</Text> : null}
-                <Pressable onPress={guardarEvaluacion} disabled={guardandoEvaluacion} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 7, opacity: guardandoEvaluacion ? 0.55 : 1 }]}><Text style={{ color: 'white', fontWeight: '700', fontSize: 10 }}>{guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}</Text></Pressable>
+                <Pressable onPress={guardarEvaluacion} disabled={guardandoEvaluacion} accessibilityRole="button" style={[C.button, { alignSelf: 'flex-start', paddingVertical: 7, opacity: guardandoEvaluacion ? 0.55 : 1 }]}><Text style={{ color: T.onAccent, fontWeight: '700', fontSize: 10 }}>{guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}</Text></Pressable>
               </View>}
               {fechaEvaluacionSeleccionada && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 7, paddingVertical: 5, borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Día: {parseFecha(fechaEvaluacionSeleccionada)?.toLocaleDateString('es-CO')}</Text><Pressable onPress={() => setFechaEvaluacionSeleccionada('')} accessibilityLabel="Quitar filtro de fecha"><Text style={{ color: T.accent, fontSize: 10 }}>Limpiar</Text></Pressable></View>}
               {evaluacionesDelDia.map(item => {
                 const asignatura = asignaturasEnTodosLosSemestres.find(actual => actual.id === item.asignaturaId);
                 const fechaBonita = parseFecha(item.fecha)?.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) || item.fecha;
-                return <View key={item.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 8, borderRadius: 8, backgroundColor: T.panel2, opacity: item.hecha ? 0.72 : 1 }}>
+                return <View key={item.id} dataSet={{ studyListRow: true }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7, padding: 8, borderRadius: 8, backgroundColor: T.panel2, opacity: item.hecha ? 0.72 : 1 }}>
                   <CalendarDays size={13} color={item.hecha ? T.accent2 : T.orange} />
                   <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>{item.tipo || 'Evaluación'} · {item.titulo}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{fechaBonita} · {asignatura?.nombre || (item.asignaturaId ? 'Asignatura anterior' : 'General')}</Text><Text numberOfLines={2} style={{ color: T.muted, fontSize: 10, marginTop: 2 }}>{item.estudiar || 'Sin temas de estudio definidos'}</Text></View>
-                  <Pressable onPress={() => onCambiarEstadoEvaluacion?.({ ...item, hecha: !item.hecha })} accessibilityLabel={item.hecha ? 'Marcar evaluación pendiente' : 'Marcar evaluación completada'}>{item.hecha ? <CheckCircle2 size={13} color={T.accent2} /> : <Circle size={13} color={T.muted} />}</Pressable>
+                  <Pressable onPress={() => cambiarEstadoEvaluacion(item)} disabled={idsEvaluacionActualizando.includes(item.id)} accessibilityState={{ disabled: idsEvaluacionActualizando.includes(item.id) }} accessibilityLabel={item.hecha ? 'Marcar evaluación pendiente' : 'Marcar evaluación completada'}>{item.hecha ? <CheckCircle2 size={13} color={T.accent2} /> : <Circle size={13} color={T.muted} />}</Pressable>
                   <Pressable onPress={() => editarEvaluacion(item)} accessibilityLabel={`Editar ${item.titulo}`}><Pencil size={12} color={T.muted} /></Pressable>
                   <Pressable onPress={() => onEliminarEvaluacion(item)} accessibilityLabel={`Eliminar ${item.titulo}`}><X size={12} color={T.danger} /></Pressable>
                 </View>;
@@ -247,6 +268,6 @@ export function PanelUniversidad({
     </View>
 
     {!compacto && panelProyectosUniversitarios}
-    <Modal transparent animationType="fade" visible={Boolean(proyectoRevisar)} onRequestClose={() => setProyectoRevisar(null)}><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}><View style={{ width: '100%', maxWidth: 440, padding: 18, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, gap: 10 }}><Text style={{ color: T.text, fontSize: 15, fontWeight: '900' }}>Revisar finalización</Text><Text style={{ color: T.text, fontSize: 11, fontWeight: '700' }}>{proyectoRevisar?.nombre}</Text>{(() => { const subtareas = (proyectoRevisar?.bloques || []).flatMap(bloque => bloque.subtareas || []); const pendientes = subtareas.filter(item => !item.hecha).length; return <Text style={{ color: pendientes ? T.orange : T.muted, fontSize: 10, lineHeight: 16 }}>{subtareas.length ? `${subtareas.length - pendientes} de ${subtareas.length} subtareas completas; ${pendientes} pendientes.` : 'Este proyecto no tiene subtareas para comprobar.'}{pendientes ? ' Puedes completarlo de todos modos si el trabajo está terminado.' : ''}</Text>; })()}<View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 7 }}><Pressable onPress={() => setProyectoRevisar(null)} style={{ paddingHorizontal: 10, paddingVertical: 8 }}><Text style={{ color: T.muted, fontSize: 10 }}>Seguir en curso</Text></Pressable><Pressable onPress={() => { onCompletarProyecto?.(proyectoRevisar, true, false); setProyectoRevisar(null); }} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>Completar, mantener visible</Text></Pressable><Pressable onPress={() => { onCompletarProyecto?.(proyectoRevisar, true, true); setProyectoRevisar(null); }} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Completar y archivar</Text></Pressable></View></View></View></Modal>
+    <Modal transparent animationType="fade" visible={Boolean(proyectoRevisar)} onRequestClose={() => setProyectoRevisar(null)}><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}><View style={{ width: '100%', maxWidth: 440, padding: 18, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, gap: 10 }}><Text style={{ color: T.text, fontSize: 15, fontWeight: '900' }}>Revisar finalización</Text><Text style={{ color: T.text, fontSize: 11, fontWeight: '700' }}>{proyectoRevisar?.nombre}</Text>{(() => { const subtareas = (proyectoRevisar?.bloques || []).flatMap(bloque => bloque.subtareas || []); const pendientes = subtareas.filter(item => !item.hecha).length; return <Text style={{ color: pendientes ? T.orange : T.muted, fontSize: 10, lineHeight: 16 }}>{subtareas.length ? `${subtareas.length - pendientes} de ${subtareas.length} subtareas completas; ${pendientes} pendientes.` : 'Este proyecto no tiene subtareas para comprobar.'}{pendientes ? ' Puedes completarlo de todos modos si el trabajo está terminado.' : ''}</Text>; })()}<View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 7 }}><Pressable onPress={() => setProyectoRevisar(null)} style={{ paddingHorizontal: 10, paddingVertical: 8 }}><Text style={{ color: T.muted, fontSize: 10 }}>Seguir en curso</Text></Pressable><Pressable onPress={() => { onCompletarProyecto?.(proyectoRevisar, true, false); setProyectoRevisar(null); }} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 10, fontWeight: '800' }}>Completar, mantener visible</Text></Pressable><Pressable onPress={() => { onCompletarProyecto?.(proyectoRevisar, true, true); setProyectoRevisar(null); }} style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Completar y archivar</Text></Pressable></View></View></View></Modal>
   </View>;
 }

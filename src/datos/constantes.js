@@ -101,6 +101,24 @@ export const PALETAS = {
   }
 };
 
+const luminanciaRelativa = color => {
+  const hex = String(color || '').replace('#', '');
+  const lineal = canalHex => {
+    const canal = Number.parseInt(canalHex, 16) / 255;
+    return canal <= 0.04045 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lineal(hex.slice(0, 2)) + 0.7152 * lineal(hex.slice(2, 4)) + 0.0722 * lineal(hex.slice(4, 6));
+};
+const contrasteRelativo = (colorA, colorB) => {
+  const [claro, oscuro] = [luminanciaRelativa(colorA), luminanciaRelativa(colorB)].sort((a, b) => b - a);
+  return (claro + 0.05) / (oscuro + 0.05);
+};
+for (const tema of Object.values(PALETAS)) {
+  tema.onAccent = contrasteRelativo(tema.accent, '#FFFFFF') >= contrasteRelativo(tema.accent, '#000000') ? '#FFFFFF' : '#000000';
+  tema.onAccent2 = contrasteRelativo(tema.accent2, '#FFFFFF') >= contrasteRelativo(tema.accent2, '#000000') ? '#FFFFFF' : '#000000';
+  tema.onDanger = contrasteRelativo(tema.danger, '#FFFFFF') >= contrasteRelativo(tema.danger, '#000000') ? '#FFFFFF' : '#000000';
+}
+
 export const COLORES_PROYECTO = ['accent', 'accent2', 'orange', 'pink'];
 
 export const diaInicial = () => {
@@ -177,6 +195,7 @@ export const inicial = {
   semestreActivoId: null,
   metaMateriasTotal: 0,
   evaluaciones: [],
+  mazosEstudio: [],
   preguntasEstudio: [],
   historialRepasosEstudio: [],
   eventosSemana: [],

@@ -338,6 +338,9 @@ function abrirVentanaEstudioActivo(entrada) {
   ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
   ventana.webContents.on('will-navigate', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
   ventana.webContents.on('will-redirect', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
+  ventana.webContents.on('console-message', evento => {
+    if (evento.level === 'error') console.error(`[Estudio activo] ${evento.sourceId}:${evento.lineNumber} ${evento.message}`);
+  });
   ventana.webContents.on('did-finish-load', () => ventana.webContents.send('estudio:actualizar', contextoEstudioActivo));
   ventana.once('ready-to-show', () => { if (!ventana.isDestroyed()) ventana.show(); });
   ventana.once('closed', () => { if (ventanaEstudioActivo === ventana) ventanaEstudioActivo = null; });
@@ -497,7 +500,11 @@ ipcMain.handle('estudio:accion', (evento, entrada) => {
   if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error('La ventana principal ya no está disponible.');
   const accion = normalizarAccionEstudio(entrada);
   const preguntaActual = contextoEstudioActivo.preguntas.find(item => item.id === accion.preguntaId);
-  if (accion.tipo === 'importar') {
+  if (accion.tipo === 'crear-mazo') {
+    if (contextoEstudioActivo.asignaturas.some(item => item.id === accion.mazo.id)) throw new Error('Ya existe un mazo con este identificador.');
+    if (accion.mazo.vinculoTipo === 'asignatura' && !contextoEstudioActivo.materias.some(item => item.id === accion.mazo.vinculoId)) throw new Error('La materia seleccionada ya no está disponible.');
+    if (accion.mazo.vinculoTipo === 'proyecto' && !contextoEstudioActivo.proyectos.some(item => item.id === accion.mazo.vinculoId)) throw new Error('El proyecto seleccionado ya no está disponible.');
+  } else if (accion.tipo === 'importar') {
     const asignatura = contextoEstudioActivo.asignaturas.find(item => item.id === accion.asignaturaId);
     if (!asignatura) throw new Error('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.');
     if (accion.operaciones.some(item => item.notaId && !asignatura.notas.some(nota => nota.id === item.notaId))) throw new Error('Una nota importada no pertenece a esta asignatura.');
@@ -1109,7 +1116,7 @@ async function abrirVentana() {
             console.error('Smoke test: la ventana independiente no mostró el mazo recibido.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
             process.exitCode = 1;
           } else {
-            await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Empezar repaso')); boton?.click(); return Boolean(boton); })()`);
+            await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Practicar todo el mazo')); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 200));
             const contenidoTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
             if (!contenidoTarjeta.includes('Pregunta de prueba')) {

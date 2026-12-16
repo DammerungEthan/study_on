@@ -1,7 +1,7 @@
 import { fechaKey, fechaValida, pad, id, PALETAS, inicial } from './constantes';
 import { acumularSegundosPorFecha } from './estadisticas';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
-import { normalizarHistorialRepasos, normalizarPreguntasEstudio } from './repasoEstudio';
+import { idMazoAsignatura, idMazoDeTarjeta, idMazoProyecto, normalizarHistorialRepasos, normalizarMazosEstudio, normalizarPreguntasEstudio } from './repasoEstudio';
 import { normalizarListaEventosCalendario } from './eventosCalendario';
 
 const crearDiasDelAnio = (anio, registros) => {
@@ -119,6 +119,107 @@ const normalizarDatos = guardado => {
   }));
   // Al iniciar, la sección universitaria abre el semestre más recientemente registrado.
   const semestreActivoId = semestres[semestres.length - 1]?.id || null;
+  let preguntasEstudio = normalizarPreguntasEstudio(fuente.preguntasEstudio);
+  let historialRepasosEstudio = normalizarHistorialRepasos(fuente.historialRepasosEstudio);
+  const proyectosEstudio = (Array.isArray(fuente.proyectos) ? fuente.proyectos : []).filter(proyecto => typeof proyecto?.id === 'string' && proyecto.id);
+  const asignaturasEstudio = semestres.flatMap(semestre => semestre.asignaturas || []).filter(asignatura => asignatura && typeof asignatura.id === 'string');
+  const idsAsignaturas = new Set(asignaturasEstudio.map(asignatura => asignatura.id));
+  const idsProyectos = new Set(proyectosEstudio.map(proyecto => proyecto.id));
+  let mazosEstudio;
+  if (Array.isArray(fuente.mazosEstudio)) {
+    mazosEstudio = normalizarMazosEstudio(fuente.mazosEstudio).map(mazo => {
+      const vinculoExiste = mazo.vinculoTipo === 'asignatura' ? idsAsignaturas.has(mazo.vinculoId) : mazo.vinculoTipo === 'proyecto' ? idsProyectos.has(mazo.vinculoId) : false;
+      return mazo.vinculoTipo && !vinculoExiste ? { ...mazo, vinculoTipo: null, vinculoId: null } : mazo;
+    });
+  } else {
+    // Migración: conserva los mazos antiguos con contenido, pero reúne los de bloques
+    // bajo un único mazo vinculado al proyecto y no crea entradas vacías.
+    const cambioMazo = new Map();
+    mazosEstudio = [];
+    asignaturasEstudio.forEach(asignatura => {
+      if (!preguntasEstudio.some(pregunta => pregunta.asignaturaId === asignatura.id)) return;
+      const nuevoId = idMazoAsignatura(asignatura.id);
+      cambioMazo.set(asignatura.id, nuevoId);
+      mazosEstudio.push({ id: nuevoId, nombre: asignatura.nombre, vinculoTipo: 'asignatura', vinculoId: asignatura.id });
+    });
+    const proyectosConTarjetas = new Map();
+    preguntasEstudio.forEach(pregunta => {
+      if (!pregunta.proyectoId || !idsProyectos.has(pregunta.proyectoId)) return;
+      if (!proyectosConTarjetas.has(pregunta.proyectoId)) proyectosConTarjetas.set(pregunta.proyectoId, proyectosEstudio.find(proyecto => proyecto.id === pregunta.proyectoId));
+    });
+    proyectosConTarjetas.forEach((proyecto, proyectoId) => {
+      const nuevoId = idMazoProyecto(proyectoId);
+      const nombre = `${proyecto.nombre || 'Proyecto'} · Tarjetas`.slice(0, 200);
+      mazosEstudio.push({ id: nuevoId, nombre, vinculoTipo: 'proyecto', vinculoId: proyectoId });
+      preguntasEstudio = preguntasEstudio.map(pregunta => pregunta.proyectoId === proyectoId
+        ? { ...pregunta, mazoId: nuevoId, asignaturaId: nuevoId, asignaturaNombre: nombre, contextoMazoId: nuevoId }
+        : pregunta);
+    });
+    const idMazoProyectoPorId = new Map([...proyectosConTarjetas.keys()].map(proyectoId => [proyectoId, idMazoProyecto(proyectoId)]));
+    historialRepasosEstudio = historialRepasosEstudio.map(evento => {
+      const nuevoId = (evento.proyectoId && idMazoProyectoPorId.get(evento.proyectoId)) || cambioMazo.get(evento.asignaturaId);
+      if (!nuevoId) return evento;
+      const proyecto = evento.proyectoId && proyectosEstudio.find(item => item.id === evento.proyectoId);
+      const asignatura = proyecto ? null : asignaturasEstudio.find(item => cambioMazo.get(item.id) === nuevoId);
+      const nombre = proyecto ? `${proyecto.nombre || 'Proyecto'} · Tarjetas` : asignatura?.nombre || evento.contextoNombre;
+      return { ...evento, mazoId: nuevoId, asignaturaId: nuevoId, contextoMazoId: nuevoId, contextoNombre: nombre };
+    });
+    preguntasEstudio = preguntasEstudio.map(pregunta => {
+      if (pregunta.proyectoId) return pregunta;
+      const nuevoId = cambioMazo.get(pregunta.asignaturaId);
+      if (!nuevoId) return pregunta;
+      const asignatura = asignaturasEstudio.find(item => item.id === pregunta.asignaturaId);
+      return { ...pregunta, mazoId: nuevoId, asignaturaId: nuevoId, asignaturaNombre: asignatura?.nombre || pregunta.asignaturaNombre, contextoMazoId: nuevoId };
+    });
+    mazosEstudio = normalizarMazosEstudio(mazosEstudio);
+  }
+
+  // Respaldos con lista de mazos parcial pueden coexistir con tarjetas todavía
+  // asignadas al ID antiguo de materia/proyecto. Completa solo los mazos que
+  // realmente tienen tarjetas y remapea también su historial.
+  if (Array.isArray(fuente.mazosEstudio)) {
+    const idsMazos = new Set(mazosEstudio.map(mazo => mazo.id));
+    const remapeos = new Map();
+    const asegurarMazo = (idAntiguo, tipo, vinculoId, nombre) => {
+      if (!idAntiguo || idsMazos.has(idAntiguo)) return null;
+      let mazo = mazosEstudio.find(item => item.vinculoTipo === tipo && item.vinculoId === vinculoId);
+      if (mazo) return mazo.id;
+      if (mazosEstudio.length >= 5000) return null;
+      let nuevoId = tipo === 'proyecto' ? idMazoProyecto(vinculoId) : idMazoAsignatura(vinculoId);
+      if (idsMazos.has(nuevoId)) nuevoId = `${nuevoId.slice(0, 146)}-${id()}`;
+      mazo = { id: nuevoId, nombre: String(nombre || 'Mazo').slice(0, 200), vinculoTipo: tipo, vinculoId };
+      mazosEstudio.push(mazo);
+      idsMazos.add(nuevoId);
+      return nuevoId;
+    };
+    preguntasEstudio.forEach(pregunta => {
+      const idAnterior = idMazoDeTarjeta(pregunta);
+      if (!idAnterior || idsMazos.has(idAnterior)) return;
+      const materia = asignaturasEstudio.find(item => item.id === idAnterior);
+      const proyecto = materia ? null : proyectosEstudio.find(item => item.id === pregunta.proyectoId || item.id === idAnterior);
+      if (!materia && !proyecto) return;
+      const tipo = materia ? 'asignatura' : 'proyecto';
+      const vinculoId = materia?.id || proyecto.id;
+      const nombre = materia?.nombre || `${proyecto.nombre || 'Proyecto'} · Tarjetas`;
+      const nuevoId = asegurarMazo(idAnterior, tipo, vinculoId, nombre);
+      if (nuevoId) remapeos.set(idAnterior, nuevoId);
+    });
+    if (remapeos.size) {
+      preguntasEstudio = preguntasEstudio.map(pregunta => {
+        const nuevoId = remapeos.get(idMazoDeTarjeta(pregunta));
+        return nuevoId ? { ...pregunta, mazoId: nuevoId, asignaturaId: nuevoId, contextoMazoId: nuevoId } : pregunta;
+      });
+      historialRepasosEstudio = historialRepasosEstudio.map(evento => {
+        const nuevoId = remapeos.get(idMazoDeTarjeta(evento));
+        return nuevoId ? { ...evento, mazoId: nuevoId, asignaturaId: nuevoId, contextoMazoId: nuevoId } : evento;
+      });
+      mazosEstudio = normalizarMazosEstudio(mazosEstudio);
+    }
+  }
+  // Persistimos el ID canónico tras cargar formatos anteriores, manteniendo el
+  // alias hasta que todas las versiones que leen respaldos antiguos expiren.
+  preguntasEstudio = preguntasEstudio.map(pregunta => ({ ...pregunta, mazoId: idMazoDeTarjeta(pregunta) }));
+  historialRepasosEstudio = historialRepasosEstudio.map(evento => ({ ...evento, mazoId: idMazoDeTarjeta(evento) }));
 
   return {
     ...inicial,
@@ -187,7 +288,10 @@ const normalizarDatos = guardado => {
     registros: (Array.isArray(fuente.registros) ? fuente.registros : []).map(normalizarFechaElemento),
     eventosSemana: normalizarListaEventosCalendario(Array.isArray(fuente.eventosSemana) ? fuente.eventosSemana : []).map(normalizarFechaElemento),
     semestres,
-    semestreActivoId
+    semestreActivoId,
+    mazosEstudio,
+    preguntasEstudio,
+    historialRepasosEstudio
   };
 };
 

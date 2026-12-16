@@ -58,3 +58,10 @@ test('los campos de búsqueda eliminan el borde interno duplicado y conservan el
   assert.match(css, /input\[data-study-search-input\][\s\S]*border: 0 !important; border-width: 0 !important; border-style: none !important/);
   assert.match(css, /input:focus-visible[\s\S]*outline: 2px solid/);
 });
+
+test('las filas de listas sin tarjeta pueden conservar un separador fino', () => {
+  for (const tema of [PALETAS.Lavanda, PALETAS['Violeta nocturno']]) {
+    const css = crearEstilosGlobales(tema);
+    assert.match(css, new RegExp(`#root \\[data-study-list-row\\]\\[data-study-divider="true"\\] \\{\\s*border-bottom: 1px solid ${tema.line.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')} !important;`));
+  }
+});

@@ -37,7 +37,7 @@ export function VentanaConfiguracion() {
   const datos = contexto.datos || inicial;
   const T = PALETAS[datos.tema] || PALETAS['Violeta nocturno'];
   const controles = obtenerEstiloControles(datos.estiloControles);
-  const C = useMemo(() => ({ panel: [ESTILOS_BASE.panel, { backgroundColor: T.panel, borderColor: controles.bordeAcento ? T.accent : T.line, borderWidth: controles.anchoBorde, borderRadius: controles.radioPanel, shadowOpacity: controles.sombra, shadowRadius: controles.radioSombra, elevation: controles.elevacion }], button: [ESTILOS_BASE.boton, { backgroundColor: T.accent, borderWidth: controles.anchoBorde, borderRadius: controles.radioControl }] }), [T, controles]);
+  const C = useMemo(() => ({ panel: [ESTILOS_BASE.panel, { backgroundColor: T.panel, borderColor: 'transparent', borderWidth: 0, borderRadius: controles.radioPanel, shadowOpacity: 0, elevation: 0 }], button: [ESTILOS_BASE.boton, { backgroundColor: T.accent, borderWidth: 0, borderRadius: controles.radioControl }] }), [T, controles]);
 
   useLayoutEffect(() => {
     if (typeof document === 'undefined') return;

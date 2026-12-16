@@ -113,7 +113,7 @@ export function DialogoFormula({
           borderRadius: 8,
           backgroundColor: T.accent
         }}><Text style={{
-            color: 'white',
+            color: T.onAccent,
             fontSize: 10,
             fontWeight: '800'
           }}>Insertar fórmula</Text></Pressable></View></View></View>;

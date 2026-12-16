@@ -1,5 +1,18 @@
 // Vacía primero las notas pendientes y luego confirma estado y temporizador.
 // Si la carga inicial no fue segura, no escribe un estado vacío encima de copias recuperables.
+// Para acciones IPC: solo publica el cambio después de que el almacenamiento
+// principal lo acepte, de modo que el emisor nunca reciba éxito anticipado.
+export async function guardarAntesDeAplicar({ siguiente, guardarDatos, aplicarDatos }) {
+  const resultado = await guardarDatos(siguiente, { inmediato: true });
+  if (!resultado?.ok) {
+    const error = new Error('No se pudo guardar el estado local.');
+    error.code = resultado?.errorCode || 'escritura';
+    throw error;
+  }
+  aplicarDatos(siguiente);
+  return resultado;
+}
+
 export async function guardarAntesDeCerrar({
   cargando,
   cargaSegura,

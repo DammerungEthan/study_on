@@ -646,10 +646,20 @@ export const exportarRespaldo = datos => {
 export const importarRespaldo = bruto => {
   validarTamanoRespaldo(bruto);
   const paquete = JSON.parse(bruto);
-  if (paquete?.formato === 'study-on-respaldo'
-    && Number.isInteger(paquete.schemaVersion)
-    && paquete.schemaVersion > SCHEMA_VERSION_RESPALDO) {
-    throw new Error('Este respaldo fue creado con una versión de Study On más nueva. Actualiza la aplicación para importarlo.');
+  if (paquete?.formato !== undefined && paquete.formato !== 'study-on-respaldo') {
+    throw new Error('El formato de respaldo no es compatible.');
+  }
+  if (paquete?.formato === 'study-on-respaldo') {
+    if (paquete.schemaVersion !== undefined
+      && (!Number.isInteger(paquete.schemaVersion) || paquete.schemaVersion < 1)) {
+      throw new Error('El respaldo declara un número de esquema inválido.');
+    }
+    if (paquete.schemaVersion > SCHEMA_VERSION_RESPALDO) {
+      throw new Error('Este respaldo fue creado con una versión de Study On más nueva. Actualiza la aplicación para importarlo.');
+    }
+    if (paquete.appVersion !== undefined && (typeof paquete.appVersion !== 'string' || paquete.appVersion.length > 40)) {
+      throw new Error('El respaldo declara una versión de aplicación inválida.');
+    }
   }
   const datos = paquete?.formato === 'study-on-respaldo' ? paquete.datos : paquete?.datos || paquete;
   return validarDatosRespaldo(datos);

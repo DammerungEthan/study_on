@@ -63,7 +63,8 @@ const normalizarSesionRepaso = sesion => {
   const intentosPorId = sesion.intentosPorId && typeof sesion.intentosPorId === 'object' && !Array.isArray(sesion.intentosPorId)
     ? Object.fromEntries(cola.filter(id => Number.isSafeInteger(sesion.intentosPorId[id]) && sesion.intentosPorId[id] >= 0).map(id => [id, sesion.intentosPorId[id]]))
     : {};
-  return { cola, total, completadas, intentosPorId };
+  const modo = ['repaso', 'diario', 'todo'].includes(sesion.modo) ? sesion.modo : 'diario';
+  return { cola, total, completadas, intentosPorId, modo };
 };
 
 export const restaurarSesionRepaso = (sesion, preguntas) => {
@@ -108,5 +109,13 @@ export const resumirCuotaRepasosDiaria = (historial, mazoId, fecha, meta = META_
   const realizados = typeof mazoId === 'string' && mazoId && /^\d{4}-\d{2}-\d{2}$/.test(fecha || '')
     ? (Array.isArray(historial) ? historial : []).filter(evento => evento?.asignaturaId === mazoId && evento.fecha === fecha).length
     : 0;
+  return { realizados, limite, restantes: Math.max(0, limite - realizados), alcanzada: realizados >= limite };
+};
+
+export const resumirCuotaNuevasDiaria = (historial, mazoId, fecha, meta = META_REPASOS_DIARIA_POR_MAZO) => {
+  const limite = Math.max(1, Math.min(500, Math.round(Number(meta) || META_REPASOS_DIARIA_POR_MAZO)));
+  const realizados = new Set(typeof mazoId === 'string' && mazoId && /^\d{4}-\d{2}-\d{2}$/.test(fecha || '')
+    ? (Array.isArray(historial) ? historial : []).filter(evento => evento?.asignaturaId === mazoId && evento.fecha === fecha && evento.nueva === true).map(evento => evento.preguntaId)
+    : []).size;
   return { realizados, limite, restantes: Math.max(0, limite - realizados), alcanzada: realizados >= limite };
 };

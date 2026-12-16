@@ -19,27 +19,27 @@ test('ignora estado dañado y entradas inválidas de expansión', () => {
 test('la sesión del modal se conserva por mazo y se reanuda solo con tarjetas pendientes', () => {
   const mapa = new Map();
   const almacenamiento = { getItem: clave => mapa.get(clave) ?? null, setItem: (clave, valor) => mapa.set(clave, valor) };
-  const sesion = { cola: ['c2', 'c3'], total: 3, completadas: 1, intentosPorId: { c2: 1, c3: 0 } };
+  const sesion = { cola: ['c2', 'c3'], total: 3, completadas: 1, intentosPorId: { c2: 1, c3: 0 }, modo: 'repaso' };
   assert.equal(guardarSesionRepaso('mazo-a', sesion, almacenamiento), true);
   assert.equal(guardarSesionRepaso('mazo-b', { cola: ['b1'], total: 1, completadas: 0 }, almacenamiento), true);
   assert.deepEqual(leerSesionRepaso('mazo-a', almacenamiento), sesion);
-  assert.deepEqual(leerSesionRepaso('mazo-b', almacenamiento), { cola: ['b1'], total: 1, completadas: 0, intentosPorId: {} });
+  assert.deepEqual(leerSesionRepaso('mazo-b', almacenamiento), { cola: ['b1'], total: 1, completadas: 0, intentosPorId: {}, modo: 'diario' });
   assert.equal(guardarSesionRepaso('mazo-a', null, almacenamiento), true);
   assert.equal(leerSesionRepaso('mazo-a', almacenamiento), null);
-  assert.deepEqual(leerSesionRepaso('mazo-b', almacenamiento), { cola: ['b1'], total: 1, completadas: 0, intentosPorId: {} });
+  assert.deepEqual(leerSesionRepaso('mazo-b', almacenamiento), { cola: ['b1'], total: 1, completadas: 0, intentosPorId: {}, modo: 'diario' });
 });
 
 test('ignora sesiones dañadas, colas vacías y limita valores restaurados', () => {
   const almacenamiento = { getItem: () => JSON.stringify({ 'mazo-a': { cola: [], total: 4, completadas: 4 }, 'mazo-b': { cola: ['x', 'x', 2], total: 1, completadas: 5 } }) };
   assert.equal(leerSesionRepaso('mazo-a', almacenamiento), null);
-  assert.deepEqual(leerSesionRepaso('mazo-b', almacenamiento), { cola: ['x'], total: 1, completadas: 0, intentosPorId: {} });
+  assert.deepEqual(leerSesionRepaso('mazo-b', almacenamiento), { cola: ['x'], total: 1, completadas: 0, intentosPorId: {}, modo: 'diario' });
   assert.equal(leerSesionRepaso('mazo-a', { getItem: () => 'roto' }), null);
 });
 
 test('reanudar omite la tarjeta ya calificada antes de un cierre inesperado', () => {
-  const sesion = { cola: ['ya-calificada', 'pendiente'], total: 3, completadas: 0, intentosPorId: { 'ya-calificada': 1, pendiente: 0 } };
+  const sesion = { cola: ['ya-calificada', 'pendiente'], total: 3, completadas: 0, intentosPorId: { 'ya-calificada': 1, pendiente: 0 }, modo: 'repaso' };
   const restaurada = restaurarSesionRepaso(sesion, [{ id: 'ya-calificada', intentos: 2 }, { id: 'pendiente', intentos: 0 }]);
-  assert.deepEqual(restaurada, { cola: ['pendiente'], total: 3, completadas: 1, intentosPorId: { pendiente: 0 } });
+  assert.deepEqual(restaurada, { cola: ['pendiente'], total: 3, completadas: 1, intentosPorId: { pendiente: 0 }, modo: 'repaso' });
   assert.equal(restaurarSesionRepaso(sesion, []), null);
 });
 

@@ -76,7 +76,7 @@ export function EditorProyecto({
       }} />)}</View>{error ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginTop: 10 }}>{error}</Text> : null}<Pressable onPress={guardar} style={[C.button, {
       marginTop: 22
     }]}><Text style={{
-        color: 'white',
+        color: T.onAccent,
         fontWeight: '700'
       }}>Guardar proyecto</Text></Pressable><Pressable onPress={onClose} style={{
       padding: 12,
@@ -129,10 +129,10 @@ export function EditorEventoSemana({
       </View>
       {frecuencia !== 'nunca' && <View style={{ marginTop: 8 }}><Text style={{ color: T.muted, fontSize: 10, marginBottom: 4 }}>Número de eventos, incluido este (máximo {MAX_EVENTOS_REPETIDOS})</Text><TextInput value={String(v.cantidadRepeticiones ?? 2)} onChangeText={cantidadRepeticiones => cambiar('cantidadRepeticiones', cantidadRepeticiones)} keyboardType="number-pad" inputMode="numeric" maxLength={2} style={[C.input, { maxWidth: 100 }]} /></View>}
     </>}
-    <Pressable onPress={() => onSave({ ...v, alcanceSerie })} accessibilityRole="button" style={[C.button, { marginTop: 20 }]}><Text style={{ color: 'white', fontWeight: '700' }}>Guardar evento</Text></Pressable>
+    <Pressable onPress={() => onSave({ ...v, alcanceSerie })} accessibilityRole="button" style={[C.button, { marginTop: 20 }]}><Text style={{ color: T.onAccent, fontWeight: '700' }}>Guardar evento</Text></Pressable>
     {v.id && !confirmarEliminacionSerie && !confirmarEliminacionEvento && <Pressable onPress={() => v.serieId && alcanceSerie === 'serie' ? setConfirmarEliminacionSerie(true) : setConfirmarEliminacionEvento(true)} accessibilityRole="button" style={[C.button, { marginTop: 8, backgroundColor: T.danger + '22' }]}><Trash2 size={14} color={T.danger} /><Text style={{ color: T.danger, fontWeight: '700' }}>{v.serieId && alcanceSerie === 'serie' ? 'Eliminar toda la serie' : 'Eliminar evento'}</Text></Pressable>}
-    {confirmarEliminacionEvento && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 11 }}>¿Eliminar solo este evento? Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionEvento(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('solo')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: 'white', fontWeight: '700' }}>Eliminar evento</Text></Pressable></View></View>}
-    {confirmarEliminacionSerie && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 11 }}>Se eliminarán {v.cantidadRepeticiones} eventos de esta serie. Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionSerie(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('serie')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: 'white', fontWeight: '700' }}>Eliminar serie</Text></Pressable></View></View>}
+    {confirmarEliminacionEvento && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 11 }}>¿Eliminar solo este evento? Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionEvento(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('solo')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>Eliminar evento</Text></Pressable></View></View>}
+    {confirmarEliminacionSerie && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 11 }}>Se eliminarán {v.cantidadRepeticiones} eventos de esta serie. Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionSerie(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('serie')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>Eliminar serie</Text></Pressable></View></View>}
     <Pressable onPress={onClose} accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable>
   </ScrollView>;
 }
@@ -200,7 +200,7 @@ export function EditorBloque({
         })} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View></View><Pressable onPress={guardar} style={[C.button, {
       marginTop: 20
     }]}><Text style={{
-        color: 'white',
+        color: T.onAccent,
         fontWeight: '700'
       }}>Guardar bloque</Text></Pressable>{error ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginTop: 8 }}>{error}</Text> : null}{v.id && <Pressable onPress={onDelete} style={[C.button, {
       marginTop: 8,
@@ -259,7 +259,7 @@ export function EditorTarea({
     })} keyboardType="numeric" style={C.input} /><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Pressable onPress={() => onSave(v)} style={[C.button, {
       marginTop: 20
     }]}><Text style={{
-        color: 'white',
+        color: T.onAccent,
         fontWeight: '700'
       }}>Guardar tarea</Text></Pressable><Pressable onPress={onClose} style={{
       padding: 12,
@@ -333,14 +333,14 @@ export function DetalleBloque({
         }
       }} style={[C.button, {
         paddingHorizontal: 12
-      }]}><Plus size={15} color="white" /></Pressable></View><Text style={{
+      }]}><Plus size={15} color={T.onAccent} /></Pressable></View><Text style={{
       fontSize: 10,
       color: T.muted,
       marginTop: 6
     }}>Pulsa el tiempo para elegir entre 15, 25, 45 y 60 minutos.</Text><Pressable onPress={onEdit} style={[C.button, {
       marginTop: 18
     }]}><Text style={{
-        color: 'white',
+        color: T.onAccent,
         fontWeight: '700'
       }}>Editar bloque</Text></Pressable><Pressable onPress={onClose} style={{
       padding: 12,

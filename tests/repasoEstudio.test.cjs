@@ -1,14 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { cargarModulo } = require('./cargarModulo.cjs');
-const { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearMazosProyecto, crearPreguntaEstudio, desvincularTarjetasDeProyecto, idMazoProyecto, moverTarjetasDeBloqueAlMazoGeneral, normalizarHistorialRepasos, normalizarPreguntasEstudio, obtenerPreguntasVencidas, resumirActividadRepasos, resumirMazoEstudio, trasladarTarjetasDeBloqueAProyecto } = cargarModulo('src/datos/repasoEstudio.js');
+const { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearMazosProyecto, crearPreguntaEstudio, desvincularTarjetasDeProyecto, idMazoProyecto, moverTarjetasDeBloqueAlMazoGeneral, normalizarHistorialRepasos, normalizarPreguntasEstudio, obtenerPreguntasAprender, obtenerPreguntasAprenderDisponibles, obtenerPreguntasNuevas, obtenerPreguntasVencidas, resumirActividadRepasos, resumirMazoEstudio, trasladarTarjetasDeBloqueAProyecto } = cargarModulo('src/datos/repasoEstudio.js');
 const { validarDatosRespaldo } = cargarModulo('src/datos/validacionRespaldo.js');
 const { normalizarDatos } = cargarModulo('src/datos/normalizacion.js');
 const { META_REPASOS_DIARIA_POR_MAZO, resumirCuotaRepasosDiaria } = cargarModulo('src/datos/preferenciasEstudioActivo.js');
 
-test('crea preguntas con campos estables y exige pregunta y respuesta', () => {
+test('crea preguntas con identidad explícita de mazo y exige pregunta y respuesta', () => {
   const item = crearPreguntaEstudio({ asignatura: { id: 'a1', nombre: 'Biología' }, tema: 'Célula', pista: 'Piensa en la producción de energía.', tipoEjercicio: 'explicar', pregunta: '¿Qué es una mitocondria?', respuesta: 'Orgánulo que participa en la producción de energía.' }, '2026-12-03');
   assert.equal(item.asignaturaId, 'a1');
+  assert.equal(item.mazoId, 'a1');
   assert.equal(item.proximaRevision, '2026-12-03');
   assert.equal(item.pista, 'Piensa en la producción de energía.');
   assert.equal(item.tipoEjercicio, 'explicar');
@@ -30,6 +31,7 @@ test('los mazos de proyecto y bloque tienen identidad aislada y conservan su rel
   assert.equal(tarjeta.contextoMazoId, bloque.id);
   const evento = crearEventoRepaso(tarjeta, 'bien', '2026-12-08');
   assert.equal(evento.proyectoId, 'proyecto-1');
+  assert.equal(evento.mazoId, bloque.id);
   assert.equal(evento.bloqueId, 'bloque-1');
   assert.equal(normalizarHistorialRepasos([evento])[0].contextoMazoId, bloque.id);
   assert.equal(resumirMazoEstudio([tarjeta], bloque.id, '2026-12-08').total, 1);
@@ -46,10 +48,13 @@ test('los mazos de proyecto y bloque tienen identidad aislada y conservan su rel
   assert.equal(trasladado.preguntas[0].asignaturaId, idMazoProyecto('proyecto-2', 'bloque-1'));
   assert.equal(trasladado.historial[0].proyectoId, 'proyecto-2');
   const eliminado = desvincularTarjetasDeProyecto({ preguntas: [tarjeta], historial: [evento], proyectoId: 'proyecto-1', proyectoNombre: 'Tesis' });
-  assert.equal(eliminado.preguntas[0].asignaturaId, null);
-  assert.match(eliminado.preguntas[0].asignaturaNombre, /Proyecto eliminado/);
-  assert.equal(eliminado.historial[0].asignaturaId, null);
-  assert.equal(eliminado.historial[0].contextoNombre, 'Proyecto eliminado · Tesis');
+  assert.equal(eliminado.preguntas[0].asignaturaId, tarjeta.asignaturaId, 'se conserva el mazo para reasignarlo');
+  assert.equal(eliminado.preguntas[0].proyectoId, null);
+  assert.equal(eliminado.preguntas[0].bloqueId, null);
+  assert.equal(eliminado.preguntas[0].contextoMazoId, tarjeta.asignaturaId);
+  assert.equal(eliminado.historial[0].asignaturaId, evento.asignaturaId);
+  assert.equal(eliminado.historial[0].proyectoId, null);
+  assert.equal(eliminado.historial[0].contextoNombre, evento.contextoNombre);
 });
 
 test('los metadatos de archivado y finalización aparecen en todos los mazos del proyecto', () => {
@@ -64,6 +69,16 @@ test('la meta diaria cuenta por mazo, reinicia por fecha y nunca limita el total
   assert.deepEqual(resumirCuotaRepasosDiaria(historial, 'mazo-a', '2026-12-08'), { realizados: 21, limite: 20, restantes: 0, alcanzada: true });
   assert.equal(resumirCuotaRepasosDiaria(historial, 'mazo-b', '2026-12-08').realizados, 1);
   assert.equal(resumirCuotaRepasosDiaria(historial, 'mazo-a', '2026-12-09').realizados, 0);
+});
+
+test('nuevas hoy solo considera tarjetas completas sin intentos y las ordena por antigüedad', () => {
+  const nuevas = obtenerPreguntasNuevas([
+    { id: 'incompleta', intentos: 0, pregunta: 'Pregunta', respuesta: '  ' },
+    { id: 'antigua', intentos: 0, pregunta: 'Pregunta 1', respuesta: 'Respuesta 1', creadaEn: 10 },
+    { id: 'ya-repasada', intentos: 1, pregunta: 'Pregunta 2', respuesta: 'Respuesta 2', creadaEn: 1 },
+    { id: 'reciente', intentos: 0, pregunta: 'Pregunta 3', respuesta: 'Respuesta 3', creadaEn: 20 }
+  ]);
+  assert.deepEqual(nuevas.map(item => item.id), ['antigua', 'reciente']);
 });
 
 test('programa intervalos según la autoevaluación y respeta el límite anual', () => {
@@ -132,6 +147,8 @@ test('los respaldos validan la forma y límites de las tarjetas de repaso', () =
   assert.throws(() => validarDatosRespaldo({ preguntasEstudio: [{ pregunta: 'P', respuesta: 'R'.repeat(20001) }] }), /respuesta vacía o demasiado larga/);
   assert.throws(() => validarDatosRespaldo({ preguntasEstudio: [{ pregunta: 'P', respuesta: 'R', pista: 'x'.repeat(1001) }] }), /pista.*no es válida/);
   assert.throws(() => validarDatosRespaldo({ preguntasEstudio: [{ pregunta: 'P', respuesta: 'R', tipoEjercicio: 'otro' }] }), /tipo de ejercicio.*no es válido/);
+  assert.doesNotThrow(() => validarDatosRespaldo({ preguntasEstudio: [{ id: 'q', mazoId: 'm1', pregunta: 'P', respuesta: 'R' }], historialRepasosEstudio: [{ id: 'r', preguntaId: 'q', mazoId: 'm1', fecha: '2026-12-11', resultado: 'bien' }] }));
+  assert.throws(() => validarDatosRespaldo({ preguntasEstudio: [{ pregunta: 'P', respuesta: 'R', mazoId: 'm1', asignaturaId: 'm2' }] }), /identificadores de mazo incompatibles/);
 });
 
 test('la normalización general conserva pistas, tipo de ejercicio y progreso al restaurar un respaldo', () => {
@@ -142,6 +159,47 @@ test('la normalización general conserva pistas, tipo de ejercicio y progreso al
   assert.equal(guardado.preguntasEstudio[0].proximaRevision, '2027-01-01');
   assert.equal(guardado.preguntasEstudio[0].pista, 'Pista');
   assert.equal(guardado.preguntasEstudio[0].tipoEjercicio, 'comparar');
+  assert.equal(guardado.preguntasEstudio[0].mazoId, 'a1', 'un respaldo legado migra asignaturaId a la identidad de mazo');
+});
+
+test('la migración completa mazos ausentes o parciales, repara referencias y conserva nombres e IDs únicos', () => {
+  const materia = { id: 'materia-antigua', nombre: 'Física' };
+  const proyecto = { id: 'proyecto-antiguo', nombre: 'Laboratorio' };
+  const tarjetaMateria = { id: 'q-materia', asignaturaId: materia.id, pregunta: 'P', respuesta: 'R', intentos: 3, intervaloDias: 9, imagenesPregunta: [] };
+  const tarjetaProyecto = { id: 'q-proyecto', asignaturaId: proyecto.id, proyectoId: proyecto.id, pregunta: 'P2', respuesta: 'R2', intentos: 2 };
+  const historial = [{ id: 'r-proyecto', preguntaId: tarjetaProyecto.id, asignaturaId: proyecto.id, proyectoId: proyecto.id, contextoNombre: 'Laboratorio', fecha: '2026-12-11', resultado: 'bien' }];
+
+  for (const mazosEstudio of [undefined, [], [{ id: 'otro-mazo', nombre: 'Mismo nombre', vinculoTipo: null, vinculoId: null }]]) {
+    const migrado = normalizarDatos({
+      semestres: [{ id: 's1', nombre: 'Semestre 1', asignaturas: [materia] }],
+      proyectos: [proyecto], preguntasEstudio: [tarjetaMateria, tarjetaProyecto], historialRepasosEstudio: historial,
+    ...(mazosEstudio === undefined ? {} : { mazosEstudio: mazosEstudio.map(mazo => ({ ...mazo, nombre: 'Física' })) })
+    });
+    assert.equal(migrado.preguntasEstudio[0].mazoId, migrado.preguntasEstudio[0].asignaturaId);
+    assert.notEqual(migrado.preguntasEstudio[0].mazoId, materia.id);
+    assert.equal(migrado.preguntasEstudio[0].intentos, 3);
+    assert.equal(migrado.preguntasEstudio[0].intervaloDias, 9);
+    assert.equal(migrado.preguntasEstudio[1].mazoId, migrado.mazosEstudio.find(mazo => mazo.vinculoTipo === 'proyecto')?.id);
+    assert.equal(migrado.historialRepasosEstudio[0].mazoId, migrado.preguntasEstudio[1].mazoId);
+    assert.equal(new Set(migrado.mazosEstudio.map(mazo => mazo.id)).size, migrado.mazosEstudio.length);
+    if (mazosEstudio?.length) assert.equal(new Set(migrado.mazosEstudio.map(mazo => mazo.nombre)).size < migrado.mazosEstudio.length, true, 'nombres iguales no colisionan ni sustituyen IDs');
+  }
+
+  const referenciaRota = normalizarDatos({
+    proyectos: [], mazosEstudio: [{ id: 'mazo-conservado', nombre: 'Física', vinculoTipo: 'proyecto', vinculoId: 'eliminado' }],
+    preguntasEstudio: [{ ...tarjetaMateria, mazoId: 'mazo-conservado', asignaturaId: 'mazo-conservado' }]
+  });
+  assert.equal(referenciaRota.mazosEstudio[0].vinculoTipo, null);
+  assert.equal(referenciaRota.preguntasEstudio[0].mazoId, 'mazo-conservado');
+
+  const alLimite = normalizarDatos({ mazosEstudio: Array.from({ length: 5000 }, (_, i) => ({ id: `m${i}`, nombre: i === 4999 ? 'Último' : `Mazo ${i}` })) });
+  assert.equal(alLimite.mazosEstudio.length, 5000);
+  assert.equal(alLimite.mazosEstudio[4999].nombre, 'Último');
+});
+
+test('los IDs repetidos de mazo se deduplican sin reemplazar el primer nombre', () => {
+  const mazos = normalizarDatos({ mazosEstudio: [{ id: 'm1', nombre: 'Original' }, { id: 'm1', nombre: 'Duplicado' }] }).mazosEstudio;
+  assert.deepEqual(mazos.map(item => [item.id, item.nombre]), [['m1', 'Original']]);
 });
 
 test('una pregunta requiere asignatura y una nota debe pertenecer a esa asignatura', () => {
@@ -167,4 +225,14 @@ test('las tarjetas nuevas no se cuentan también como vencidas el día de su cre
   const resumen = resumirMazoEstudio([nueva], 'a1', '2026-12-07');
   assert.equal(resumen.nuevas, 1);
   assert.equal(resumen.vencidas.length, 0);
+});
+
+test('No la recordé crea una fase intradía contada como Aprender y disponible tras diez minutos', () => {
+  const inicial = crearPreguntaEstudio({ asignatura: { id: 'a1', nombre: 'Física' }, pregunta: 'P', respuesta: 'R' });
+  const aprendizaje = calificarPregunta(inicial, 'otra_vez');
+  assert.equal(obtenerPreguntasAprender([aprendizaje]).length, 1);
+  assert.equal(obtenerPreguntasAprenderDisponibles([aprendizaje], aprendizaje.aprendizajeHasta - 1).length, 0);
+  assert.equal(obtenerPreguntasAprenderDisponibles([aprendizaje], aprendizaje.aprendizajeHasta).length, 1);
+  assert.equal(obtenerPreguntasVencidas([aprendizaje]).length, 0);
+  assert.equal(resumirMazoEstudio([aprendizaje], 'a1').aprender.length, 1);
 });

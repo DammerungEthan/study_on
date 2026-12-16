@@ -21,7 +21,7 @@ const ATRIBUTOS_PERMITIDOS = new Set([
 
 const ESTILOS_PERMITIDOS = new Set([
   'background-color', 'border', 'border-radius', 'color', 'cursor', 'display',
-  'float', 'font-size', 'font-style', 'font-weight', 'height', 'margin',
+  'float', 'font-size', 'font-style', 'font-weight', 'height', 'line-height', 'margin',
   'margin-bottom', 'margin-left', 'margin-right', 'margin-top', 'max-width',
   'min-width', 'overflow-x', 'padding', 'padding-bottom', 'padding-left',
   'padding-right', 'padding-top', 'text-align', 'text-decoration', 'vertical-align',
@@ -47,6 +47,7 @@ const limpiarEstilo = valor => String(valor || '').split(';').map(declaracion =>
   const valorSeguro = declaracion.slice(separador + 1).trim();
   if (!ESTILOS_PERMITIDOS.has(propiedad) || !valorSeguro
     || /(url\s*\(|expression\s*\(|javascript:|vbscript:|@import|behavior\s*:|\\)/i.test(valorSeguro)) return '';
+  if (propiedad === 'line-height' && !/^(?:[1-3](?:\.\d{1,2})?|\d{1,3}(?:px|%))$/i.test(valorSeguro)) return '';
   return `${propiedad}: ${valorSeguro}`;
 }).filter(Boolean).join('; ');
 

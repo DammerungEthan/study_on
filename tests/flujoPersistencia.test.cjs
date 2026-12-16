@@ -1,6 +1,38 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { guardarAntesDeCerrar } = require('../src/datos/flujoPersistencia.js');
+const { guardarAntesDeAplicar, guardarAntesDeCerrar } = require('../src/datos/flujoPersistencia.js');
+
+test('no publica una acción ni confirma éxito antes de guardar el estado principal', async () => {
+  const orden = [];
+  await guardarAntesDeAplicar({
+    siguiente: { preguntasEstudio: [{ id: 'q1' }] },
+    guardarDatos: async (datos, opciones) => { orden.push(['guardar', datos.preguntasEstudio.length, opciones.inmediato]); return { ok: true, almacenamiento: 'IndexedDB' }; },
+    aplicarDatos: datos => orden.push(['aplicar', datos.preguntasEstudio[0].id])
+  });
+  assert.deepEqual(orden, [['guardar', 1, true], ['aplicar', 'q1']]);
+});
+
+test('un fallo al persistir deja el estado anterior y no ejecuta el commit en memoria', async () => {
+  let aplicado = false;
+  await assert.rejects(guardarAntesDeAplicar({
+    siguiente: { preguntasEstudio: [{ id: 'q1' }] },
+    guardarDatos: async () => ({ ok: false, errorCode: 'permisos' }),
+    aplicarDatos: () => { aplicado = true; }
+  }), error => error.code === 'permisos');
+  assert.equal(aplicado, false);
+});
+
+test('un fallo al guardar una evaluación no la marca como creada ni completada en memoria', async () => {
+  const anterior = { evaluaciones: [{ id: 'e1', titulo: 'Parcial', hecha: false }] };
+  let actual = anterior;
+  await assert.rejects(guardarAntesDeAplicar({
+    siguiente: { ...anterior, evaluaciones: [{ ...anterior.evaluaciones[0], hecha: true }] },
+    guardarDatos: async () => ({ ok: false, errorCode: 'espacio' }),
+    aplicarDatos: estado => { actual = estado; }
+  }), error => error.code === 'espacio');
+  assert.equal(actual, anterior);
+  assert.equal(actual.evaluaciones[0].hecha, false);
+});
 
 function dependencias(extra = {}) {
   const orden = [];

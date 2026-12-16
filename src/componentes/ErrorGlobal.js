@@ -6,8 +6,12 @@ export class ErrorGlobal extends React.Component {
 
   static getDerivedStateFromError(error) { return { error }; }
 
-  componentDidCatch(error) {
-    console.error('Error fatal de render en Study On.', error?.name || 'Error');
+  componentDidCatch(error, info) {
+    // Mantener el mensaje amable en pantalla, pero conservar el detalle técnico
+    // en la consola de Electron para poder localizar errores de render reales.
+    console.error('Error fatal de render en Study On.', error?.name || 'Error', error?.message || '');
+    if (error?.stack) console.error(error.stack);
+    if (info?.componentStack) console.error(info.componentStack);
   }
 
   render() {

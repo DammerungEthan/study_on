@@ -25,8 +25,8 @@ export function VentanaNotasProyecto() {
   const T = PALETAS[contexto.tema] || PALETAS['Violeta nocturno'];
   const controles = obtenerEstiloControles(contexto.estiloControles);
   const C = useMemo(() => ({
-    panel: [ESTILOS_BASE.panel, { backgroundColor: T.panel, borderColor: T.line, borderWidth: controles.anchoBorde, borderRadius: controles.radioPanel }],
-    subtle: [ESTILOS_BASE.sutil, { backgroundColor: T.panel2, borderColor: T.line, borderWidth: controles.anchoBorde, borderRadius: controles.radioSutil }]
+    panel: [ESTILOS_BASE.panel, { backgroundColor: T.panel, borderColor: 'transparent', borderWidth: 0, borderRadius: controles.radioPanel }],
+    subtle: [ESTILOS_BASE.sutil, { backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 0, borderRadius: controles.radioSutil }]
   }), [T, controles]);
   const nota = contexto.proyecto?.notas?.find(item => item.id === contexto.notaId) || null;
   const guardarPendiente = useCallback(async () => {

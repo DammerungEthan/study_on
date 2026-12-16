@@ -4,11 +4,11 @@ import { formatearAcumulado } from '../datos/normalizacion';
 import { milisegundosTranscurridos } from '../datos/estadisticas';
 
 const TarjetaEstadistica = memo(function TarjetaEstadistica({ titulo, valor, Icono, color, T, C, compacto }) {
-  return <View style={[C.panel, {
+  return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, borderWidth: 0, borderBottomColor: T.line }, {
     flex: 1,
     minWidth: compacto ? 96 : 110,
     padding: compacto ? 8 : 10,
-    borderRadius: 14
+    borderRadius: 0
   }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Icono size={12} color={color} />
       <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 10, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
@@ -66,14 +66,14 @@ function TarjetaResumen({
   C,
   compacto
 }) {
-  return <View style={[C.panel, {
+  return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, borderWidth: 0, borderBottomColor: T.line }, {
     flex: 1,
     minWidth: compacto ? 132 : 170,
     padding: 10,
-    borderRadius: 14,
-    backgroundColor: T.panel,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
     borderColor: T.line,
-    borderWidth: 1
+    borderWidth: 0
   }]}>
       <View style={{
       flexDirection: 'row',
