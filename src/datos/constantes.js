@@ -5,10 +5,11 @@ export const PALETAS = {
   'Violeta nocturno': {
     bg: '#10121B', panel: '#171A26', panel2: '#202433', line: '#30364A',
     text: '#F4F5FA', muted: '#A9B0C0', accent: '#765CC0', accent2: '#42A68D',
+    heatmap: ['#25283A', '#514077', '#765CC0', '#A58BE8', '#42A68D'],
     orange: '#C7833A', pink: '#B96083', danger: '#D85B69', input: '#141722'
   },
   'Lavanda': {
-    bg: '#ECE9F3', panel: '#FFFFFF', panel2: '#E1DDE9', line: '#B7B1C7',
+    bg: '#ECE9F3', panel: '#FBFAFD', panel2: '#E1DDE9', line: '#B7B1C7',
     text: '#292735', muted: '#625E70', accent: '#684BA9', accent2: '#287963',
     orange: '#965B20', pink: '#9F496D', danger: '#B43E52', input: '#FAF9FC',
     heatmap: ['#E8E1F3', '#C9B8E4', '#A58ACF', '#8060B2', '#59388E']
@@ -16,32 +17,35 @@ export const PALETAS = {
   'Océano profundo': {
     bg: '#101A21', panel: '#172630', panel2: '#20343F', line: '#344A55',
     text: '#EDF4F6', muted: '#A5B5BC', accent: '#267D8D', accent2: '#429478',
+    heatmap: ['#263944', '#285461', '#267D8D', '#4CABB5', '#65C8A6'],
     orange: '#B77A37', pink: '#AA6689', danger: '#D45E68', input: '#131F27'
   },
   'Bosque': {
     bg: '#141B18', panel: '#1C2621', panel2: '#27342D', line: '#3A4940',
     text: '#F0F4F0', muted: '#AAB7AD', accent: '#477957', accent2: '#7A9B55',
+    heatmap: ['#303B32', '#3D684A', '#477957', '#79A66F', '#B0D182'],
     orange: '#B47A3D', pink: '#A9687D', danger: '#D65E66', input: '#18211C'
   },
   'Atardecer': {
     bg: '#1D1719', panel: '#282022', panel2: '#35292B', line: '#4B3A3C',
     text: '#F6F1EF', muted: '#B9AAA7', accent: '#A95449', accent2: '#A47A43',
+    heatmap: ['#403034', '#71413F', '#A95449', '#D47D62', '#E6B76B'],
     orange: '#B8813D', pink: '#B15B77', danger: '#D35A67', input: '#231B1D'
   },
   'Azul hielo': {
-    bg: '#E8EEF5', panel: '#FFFFFF', panel2: '#DCE5EF', line: '#A9B9CA',
+    bg: '#E8EEF5', panel: '#FAFCFE', panel2: '#DCE5EF', line: '#A9B9CA',
     text: '#202B38', muted: '#5B6877', accent: '#315E91', accent2: '#26745F',
     orange: '#965A20', pink: '#994967', danger: '#B23D50', input: '#F8FAFC',
     heatmap: ['#DCE7F2', '#B4CBE2', '#86A9CC', '#5B83AE', '#315E91']
   },
   'Rosa cuarzo': {
-    bg: '#F2EAED', panel: '#FFFEFE', panel2: '#E7DCE0', line: '#BCAAB1',
+    bg: '#F2EAED', panel: '#FFFAFB', panel2: '#E7DCE0', line: '#BCAAB1',
     text: '#342A2D', muted: '#685B5F', accent: '#9D526C', accent2: '#347A68',
     orange: '#965E2E', pink: '#A45170', danger: '#B43F52', input: '#FBF8F8',
     heatmap: ['#F1E0E5', '#DFBBC7', '#CA91A5', '#B46D87', '#91425F']
   },
   'Menta': {
-    bg: '#E8F0EB', panel: '#FFFFFF', panel2: '#DCE7E0', line: '#A9B9AE',
+    bg: '#E8F0EB', panel: '#FAFCFA', panel2: '#DCE7E0', line: '#A9B9AE',
     text: '#25332B', muted: '#5C6C62', accent: '#287457', accent2: '#4E8064',
     orange: '#94602B', pink: '#984E6D', danger: '#B13F50', input: '#F8FAF8',
     heatmap: ['#DCEAE1', '#B5D3C0', '#87B39A', '#589071', '#287457']
@@ -49,10 +53,11 @@ export const PALETAS = {
   'Grafito': {
     bg: '#181A1D', panel: '#202328', panel2: '#292D33', line: '#3A4048',
     text: '#F2F3F4', muted: '#ADB2B9', accent: '#626E80', accent2: '#4E8878',
+    heatmap: ['#343941', '#4B5B6D', '#71839B', '#9AAFC8', '#62B9A0'],
     orange: '#B17B3D', pink: '#A75D79', danger: '#D65B68', input: '#1C1F23'
   },
   'Citrus': {
-    bg: '#EDEDE2', panel: '#FFFDF7', panel2: '#E1E1D2', line: '#B8B69E',
+    bg: '#EDEDE2', panel: '#FCFBF5', panel2: '#E1E1D2', line: '#B8B69E',
     text: '#303126', muted: '#626251', accent: '#687538', accent2: '#347563',
     orange: '#925B22', pink: '#984D6B', danger: '#B13F4D', input: '#FAF9F2',
     heatmap: ['#E7E8D7', '#C9CEAA', '#A9B477', '#87934F', '#66732F']
@@ -60,30 +65,35 @@ export const PALETAS = {
   'Medianoche azul': {
     bg: '#111824', panel: '#182232', panel2: '#222E41', line: '#354257',
     text: '#F0F3F8', muted: '#ADB8C8', accent: '#426A9F', accent2: '#368875',
+    heatmap: ['#2A374B', '#36547B', '#426A9F', '#6D9BD0', '#4FB89B'],
     orange: '#B57B3C', pink: '#A45D80', danger: '#D65D6B', input: '#151E2B'
   },
   'Pizarra azul': {
     bg: '#171C24', panel: '#202833', panel2: '#2B3644', line: '#3B4858',
     text: '#F0F3F7', muted: '#B3BFCC', accent: '#83A9D5', accent2: '#75B79F',
+    heatmap: ['#344253', '#506B88', '#83A9D5', '#B4D0ED', '#75B79F'],
     orange: '#D3A16C', pink: '#D08EAA', danger: '#EA8088', input: '#1B222C'
   },
   'Bosque apagado': {
     bg: '#171D1A', panel: '#222A25', panel2: '#2D3831', line: '#405047',
     text: '#EFF4EF', muted: '#B7C4BA', accent: '#94B99A', accent2: '#78BCAA',
+    heatmap: ['#37443B', '#587A61', '#94B99A', '#C0D9BC', '#78BCAA'],
     orange: '#D0A16B', pink: '#D095A8', danger: '#E88382', input: '#1B241F'
   },
   'Ciruela nocturna': {
     bg: '#1D1921', panel: '#29232E', panel2: '#362E3B', line: '#4B4053',
     text: '#F5F0F6', muted: '#C2B6C8', accent: '#BD9BCD', accent2: '#83B8A7',
+    heatmap: ['#43394A', '#705A7B', '#BD9BCD', '#D8B8E4', '#83B8A7'],
     orange: '#D2A56E', pink: '#D49AB8', danger: '#EA858D', input: '#241E29'
   },
   'Arena nocturna': {
     bg: '#211D19', panel: '#2D2822', panel2: '#3B332A', line: '#51463A',
     text: '#F5F1E9', muted: '#C9BFAF', accent: '#D6B07A', accent2: '#8FBA9B',
+    heatmap: ['#493C2D', '#80613C', '#D6B07A', '#E9CF9F', '#8FBA9B'],
     orange: '#D9A866', pink: '#D49BAA', danger: '#E8887C', input: '#28231D'
   },
   'Arcilla': {
-    bg: '#EFE8E1', panel: '#FFFCF8', panel2: '#E4D9CE', line: '#B9AA9A',
+    bg: '#EFE8E1', panel: '#FFFAF5', panel2: '#E4D9CE', line: '#B9AA9A',
     text: '#302B26', muted: '#655D54', accent: '#92563C', accent2: '#3D745B',
     orange: '#90591F', pink: '#984E68', danger: '#AD3D48', input: '#FAF7F3',
     heatmap: ['#F0E1D7', '#DDBEAC', '#C6987F', '#AB7458', '#895138']
@@ -91,10 +101,11 @@ export const PALETAS = {
   'Pizarra de luna': {
     bg: '#111827', panel: '#1B2535', panel2: '#263449', line: '#3B4A60',
     text: '#F4F7FC', muted: '#B9C5D6', accent: '#A78BFA', accent2: '#5EEAD4',
+    heatmap: ['#2D3A50', '#6653A5', '#A78BFA', '#C6B5FF', '#5EEAD4'],
     orange: '#F6BD70', pink: '#E9A5C2', danger: '#FB7185', input: '#151F2E'
   },
   'Tinta y papel': {
-    bg: '#E9EDF3', panel: '#FFFFFF', panel2: '#DDE4EF', line: '#A9B6C7',
+    bg: '#E9EDF3', panel: '#FAFBFD', panel2: '#DDE4EF', line: '#A9B6C7',
     text: '#202938', muted: '#536174', accent: '#4357C5', accent2: '#167C68',
     orange: '#85520D', pink: '#984267', danger: '#B4233D', input: '#FAFBFD',
     heatmap: ['#DFE3F7', '#BCC5EF', '#929FE0', '#6979D0', '#4357C5']

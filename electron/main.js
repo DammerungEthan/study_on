@@ -1175,6 +1175,50 @@ async function abrirVentana() {
           }
         }
       }
+      if (process.exitCode !== 1) {
+        const servidorHttp = require('node:http').createServer();
+        let solicitudesImagen = 0;
+        servidorHttp.on('request', (_solicitud, respuesta) => {
+          solicitudesImagen += 1;
+          respuesta.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+          respuesta.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/t9sAAAAASUVORK5CYII=', 'base64'));
+        });
+        let navegadorPrueba;
+        try {
+          await new Promise((resolve, reject) => {
+            servidorHttp.once('error', reject);
+            servidorHttp.listen(0, '127.0.0.1', resolve);
+          });
+          const direccionImagen = `http://127.0.0.1:${servidorHttp.address().port}/nota-remota.png`;
+          const codigoSanitizador = (await fs.promises.readFile(path.join(carpetaAplicacion, 'src', 'datos', 'seguridad.js'), 'utf8'))
+            .replace(/^import \{ decodificarMapaMental \} from ['"].*?['"];\s*/m, 'const decodificarMapaMental = () => null;\n')
+            .replace(/\bexport const /g, 'const ');
+          navegadorPrueba = new BrowserWindow({
+            show: false,
+            webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+          });
+          await navegadorPrueba.loadURL('data:text/html;charset=utf-8,<body></body>');
+          const resultadoSanitizado = await navegadorPrueba.webContents.executeJavaScript(`${codigoSanitizador}
+            ;(() => {
+              const html = sanitizarHtmlNotas(${JSON.stringify(`<p>Nota restaurada</p><img src="${direccionImagen}" alt="Abrir recurso externo" onerror="alert(1)">`)});
+              document.body.innerHTML = html;
+              return { html: document.body.innerHTML, texto: document.body.innerText, imagenes: document.images.length };
+            })()`);
+          await new Promise(resolve => setTimeout(resolve, 350));
+          if (solicitudesImagen !== 0 || resultadoSanitizado.imagenes !== 0
+            || !resultadoSanitizado.html.includes('<a href=')
+            || !resultadoSanitizado.texto.includes('Nota restaurada')) {
+            console.error('Smoke test: una imagen remota de nota no quedó bloqueada.', JSON.stringify({ solicitudes: solicitudesImagen, imagenes: resultadoSanitizado.imagenes }));
+            process.exitCode = 1;
+          }
+        } catch (error) {
+          console.error('Smoke test: no se pudo verificar el bloqueo de imágenes remotas.', error?.name || 'Error');
+          process.exitCode = 1;
+        } finally {
+          if (navegadorPrueba && !navegadorPrueba.isDestroyed()) navegadorPrueba.destroy();
+          await new Promise(resolve => servidorHttp.close(resolve));
+        }
+      }
       if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación principal, apertura del mazo y reutilización de la ventana independiente.');
       console.log(`Capturas de Electron (1366×768, compacto, mazo y repaso): ${carpetaCapturas}`);
     }

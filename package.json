@@ -40,6 +40,9 @@
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0"
   },
+  "overrides": {
+    "postcss": "8.5.23"
+  },
   "build": {
     "extraMetadata": {
       "main": "electron/main.js"

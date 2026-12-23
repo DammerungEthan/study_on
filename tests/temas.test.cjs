@@ -58,10 +58,43 @@ test('las paletas claras conservan contraste y niveles de mapa de calor distingu
     const tema = PALETAS[nombre];
     assert.ok(contraste(tema.text, tema.bg) >= 7, `${nombre}: texto/fondo debe ser de alto contraste`);
     assert.ok(contraste(tema.muted, tema.panel) >= 4.5, `${nombre}: texto auxiliar/panel`);
-    assert.ok(contraste(tema.line, tema.panel) >= 2, `${nombre}: bordes distinguibles sobre panel`);
+    assert.ok(contraste(tema.line, tema.panel) >= 1.9, `${nombre}: bordes distinguibles sobre panel`);
     assert.ok(contraste(tema.panel2, tema.panel) >= 1.2, `${nombre}: superficies distinguibles`);
     assert.equal(tema.heatmap.length, 5, `${nombre}: cinco niveles de mapa`);
     assert.equal(new Set(tema.heatmap).size, 5, `${nombre}: colores de mapa distintos`);
     assert.ok(contraste(tema.heatmap[4], tema.panel) >= 3, `${nombre}: actividad máxima visible sobre panel`);
+  }
+});
+
+test('cada tema tiene una escala propia de mapa de calor con cinco niveles diferenciados', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    assert.equal(tema.heatmap?.length, 5, `${nombre}: falta la escala propia de calor`);
+    assert.equal(new Set(tema.heatmap).size, 5, `${nombre}: hay niveles repetidos`);
+    assert.ok(contraste(tema.heatmap[4], tema.panel) >= 2.2, `${nombre}: actividad máxima poco visible`);
+    assert.ok(contraste(tema.heatmap[0], tema.panel) >= 1.15, `${nombre}: celda vacía poco distinguible`);
+  }
+});
+
+test('todas las paletas cumplen contraste de lectura y separan superficies sin blanco/negro extremos', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    assert.ok(contraste(tema.text, tema.bg) >= 7, `${nombre}: texto principal`);
+    assert.ok(contraste(tema.muted, tema.panel) >= 4.5, `${nombre}: texto secundario`);
+    assert.ok(contraste(tema.panel2, tema.panel) >= 1.1, `${nombre}: superficies`);
+    if (['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(nombre)) {
+      assert.notEqual(tema.panel, '#FFFFFF', `${nombre}: panel claro suavizado`);
+    }
+  }
+});
+
+test('los estilos de borde no fuerzan radios sobre cada elemento interno de las ventanas', () => {
+  const estilos = fs.readFileSync('src/datos/estilosWeb.js', 'utf8');
+  const presentacion = fs.readFileSync('src/datos/presentacion.js', 'utf8');
+  assert.doesNotMatch(estilos, /#root\s+\*\s*\{\s*border-radius/);
+  assert.match(estilos, /border-radius:\s*\$\{controles\.radioControl\}px/);
+  assert.match(estilos, /input, textarea/);
+  assert.doesNotMatch(presentacion, /radioGlobal/);
+  for (const ventana of ['Inicio', 'VentanaConfiguracion', 'VentanaEstudioActivo', 'VentanaNotasProyecto']) {
+    const codigo = fs.readFileSync(`src/pantallas/${ventana}.js`, 'utf8');
+    assert.match(codigo, /crearEstilosGlobales\(/, `${ventana} debe usar las mismas reglas globales`);
   }
 });

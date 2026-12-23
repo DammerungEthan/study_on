@@ -6,8 +6,8 @@ export const TIPOGRAFIAS = [
 
 export const ESTILOS_CONTROLES = [
   { id: 'clasico', nombre: 'Clásico', descripcion: 'Equilibrado y redondeado', radioPanel: 16, radioControl: 10, radioSutil: 11, anchoBorde: 1, bordeAcento: false, sombra: 0.1, radioSombra: 14, elevacion: 2, altoBoton: 36 },
-  { id: 'plano', nombre: 'Plano rectangular', descripcion: 'Sin radios, sombras ni bordes marcados', radioPanel: 0, radioControl: 0, radioSutil: 0, radioGlobal: 0, anchoBorde: 0, bordeAcento: false, sombra: 0, radioSombra: 0, elevacion: 0, altoBoton: 36 },
-  { id: 'moderno', nombre: 'Moderno', descripcion: 'Curvas amplias y superficies ligeras', radioPanel: 24, radioControl: 16, radioSutil: 18, radioGlobal: 18, anchoBorde: 1, bordeAcento: false, sombra: 0.16, radioSombra: 20, elevacion: 4, altoBoton: 42 }
+  { id: 'plano', nombre: 'Plano rectangular', descripcion: 'Sin radios, sombras ni bordes marcados', radioPanel: 0, radioControl: 0, radioSutil: 0, anchoBorde: 0, bordeAcento: false, sombra: 0, radioSombra: 0, elevacion: 0, altoBoton: 36 },
+  { id: 'moderno', nombre: 'Moderno', descripcion: 'Curvas amplias y superficies ligeras', radioPanel: 24, radioControl: 16, radioSutil: 18, anchoBorde: 1, bordeAcento: false, sombra: 0.16, radioSombra: 20, elevacion: 4, altoBoton: 42 }
 ];
 
 export const obtenerTipografia = id => TIPOGRAFIAS.find(opcion => opcion.id === id) || TIPOGRAFIAS[0];

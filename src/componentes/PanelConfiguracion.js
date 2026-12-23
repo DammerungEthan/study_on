@@ -47,7 +47,7 @@ function SelectorTemas({ T, paletas, tema, alCambiarTema }) {
               <View style={{ width: 38, height: 19, borderRadius: 5, backgroundColor: paleta.panel, borderWidth: 1, borderColor: paleta.line }} />
               <View style={{ width: 17, height: 14, borderRadius: 4, backgroundColor: paleta.panel2 }} />
               {[paleta.accent, paleta.accent2].map(color => <View key={color} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />)}
-              {tema === nombre && <View style={{ marginLeft: 'auto', width: 16, height: 16, borderRadius: 8, backgroundColor: paleta.accent, alignItems: 'center', justifyContent: 'center' }}><Check size={10} color="#fff" /></View>}
+              {tema === nombre && <View style={{ marginLeft: 'auto', width: 16, height: 16, borderRadius: 8, backgroundColor: paleta.accent, alignItems: 'center', justifyContent: 'center' }}><Check size={10} color={paleta.onAccent} /></View>}
             </View>
             <Text numberOfLines={1} style={{ color: paleta.text, fontSize: 10, fontWeight: '700' }}>{NOMBRES_TEMA[nombre] || nombre}</Text>
           </Pressable>)}
@@ -81,7 +81,11 @@ function VistaPreviaTema({ T }) {
     <View style={{ padding: 10, gap: 6, borderRadius: 9, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel }}>
       <Text style={{ color: T.text, fontSize: 11, lineHeight: 17 }}>Una sesión breve permite recordar una idea y revisar la respuesta después.</Text>
       <Text style={{ color: T.muted, fontSize: 10 }}>Texto secundario · materia y fecha de repaso</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><View style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, backgroundColor: T.accent }}><Text style={{ color: T.bg, fontSize: 10, fontWeight: '800' }}>Acción principal</Text></View><View style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>Control secundario</Text></View><Text style={{ alignSelf: 'center', color: T.danger, fontSize: 10 }}>Aviso de ejemplo</Text></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><View style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 10, fontWeight: '800' }}>Acción principal</Text></View><View style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>Control secundario</Text></View><Text style={{ alignSelf: 'center', color: T.danger, fontSize: 10 }}>Aviso de ejemplo</Text></View>
+      <View accessibilityLabel="Vista previa del mapa de calor" style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingTop: 7, borderTopWidth: 1, borderColor: T.line }}>
+        {(T.heatmap || [T.panel2, T.accent + '66', T.accent + 'AA', T.accent, T.accent2]).map((color, indice) => <View key={`${color}-${indice}`} style={{ width: 15, height: 15, borderRadius: 4, backgroundColor: color, borderWidth: indice === 0 ? 1 : 0, borderColor: T.line }} />)}
+        <Text style={{ color: T.muted, fontSize: 9, marginLeft: 3 }}>Mapa de calor</Text>
+      </View>
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ratios.map(([titulo, ratio, minimo]) => <Text key={titulo} style={{ color: Number(ratio) >= minimo ? T.accent2 : T.danger, fontSize: 10 }}>{titulo}: {ratio}:1 (mín. {minimo}:1)</Text>)}</View>
   </View>;

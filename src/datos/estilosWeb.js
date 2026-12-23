@@ -7,7 +7,6 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
   const rgbFondo = tema.bg.slice(1).match(/.{2}/g).map(hex => parseInt(hex, 16) / 255);
   const luminosidadFondo = rgbFondo.map(valor => valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4).reduce((total, valor, indice) => total + valor * [0.2126, 0.7152, 0.0722][indice], 0);
   const realceTextoClaro = luminosidadFondo > 0.5 ? '-webkit-text-stroke: .12px currentColor;' : '';
-  const radioGlobal = controles.radioGlobal === undefined ? '' : `#root * { border-radius: ${controles.radioGlobal}px !important; }`;
   const estilosPrevia = ESTILOS_CONTROLES.map(opcion => `
     #root [data-study-style-preview="${opcion.id}"] [data-study-style-sample-panel] { border-radius: ${opcion.radioPanel}px !important; }
     #root [data-study-style-preview="${opcion.id}"] [data-study-style-sample-button] { border-radius: ${opcion.radioControl}px !important; }
@@ -64,7 +63,6 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       box-shadow: none !important;
       min-height: ${controles.altoBoton}px;
     }
-    ${radioGlobal}
     ${estilosPrevia}
     ${estilosMovimientoReducido}
     #root [data-study-project-tree-row] { border: 0 !important; border-radius: 10px !important; }
