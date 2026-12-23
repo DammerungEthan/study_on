@@ -1127,10 +1127,95 @@ async function abrirVentana() {
         ventana.setSize(1366, 768);
       }
       if (process.exitCode !== 1) {
+        const abrirCalendario = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.textContent.trim() === 'Calendario'); boton?.click(); return Boolean(boton); })()`);
+        await new Promise(resolve => setTimeout(resolve, 350));
+        const abrirAgenda = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Agenda'); boton?.click(); return Boolean(boton); })()`);
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const agregarEvento = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label^="Agregar evento el "]'); boton?.click(); return Boolean(boton); })()`);
+        await new Promise(resolve => setTimeout(resolve, 200));
+        const eventoCreado = await ventana.webContents.executeJavaScript(`(() => {
+          const set = (selector, valor) => {
+            const input = document.querySelector(selector);
+            if (!input) return false;
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+            setter.call(input, valor);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            return true;
+          };
+          const porTexto = texto => [...document.querySelectorAll('[role="radio"], [role="button"]')].find(item => item.textContent.trim() === texto);
+          const titulo = set('input[placeholder="Ej. Estudiar cálculo"]', 'Evento smoke');
+          const diario = porTexto('Diaria'); diario?.click();
+          const colores = [...document.querySelectorAll('[role="radio"][aria-label^="Color "]')];
+          const color = colores[1]?.getAttribute('aria-label') || '';
+          colores[1]?.click();
+          return { titulo, diario: Boolean(diario), color };
+        })()`);
+        await new Promise(resolve => setTimeout(resolve, 180));
+        const cantidadPuesta = await ventana.webContents.executeJavaScript(`(() => { const input = [...document.querySelectorAll('input')].find(item => item.inputMode === 'numeric'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, '2'); input.dispatchEvent(new Event('input', { bubbles: true })); return input.value === '2'; })()`);
+        const guardarEvento = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar evento'); boton?.click(); return Boolean(boton); })()`);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const diagnosticoEvento = await ventana.webContents.executeJavaScript(`(() => ({ texto: (document.body?.innerText || '').slice(-900), inputs: [...document.querySelectorAll('input')].map(item => ({ placeholder: item.placeholder, type: item.type, inputMode: item.inputMode, value: item.value, aria: item.getAttribute('aria-label') })), botones: [...document.querySelectorAll('[role="button"]')].map(item => item.textContent.trim()).filter(Boolean).slice(-18) }))()`);
+        const cantidadOcurrencias = await ventana.webContents.executeJavaScript(`(() => [...document.querySelectorAll('*')].filter(item => item.textContent.trim() === 'Evento smoke').length)()`);
+        const ocurrencias = cantidadOcurrencias;
+        let cambioColorEvento = false;
+        let ocurrenciasConColor = 0;
+        let borrarUnaOcurrencia = false;
+        let diagnosticoCambio = null;
+        if (ocurrencias === 2 && eventoCreado?.color) {
+          const abrirPrimeraOcurrencia = await ventana.webContents.executeJavaScript(`(() => { const etiqueta = [...document.querySelectorAll('*')].find(item => item.textContent.trim() === 'Evento smoke'); const fila = etiqueta?.parentElement; fila?.click(); return Boolean(fila); })()`);
+          await new Promise(resolve => setTimeout(resolve, 180));
+          const alcanceSolo = await ventana.webContents.executeJavaScript(`(() => {
+            const solo = [...document.querySelectorAll('[role="radio"], [role="button"]')].find(item => item.textContent.trim() === 'Solo este evento');
+            solo?.click(); return Boolean(solo);
+          })()`);
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const cambio = await ventana.webContents.executeJavaScript(`(() => {
+            const radios = [...document.querySelectorAll('[role="radio"][aria-label^="Color "]')];
+            const otra = radios.find(item => item.getAttribute('aria-label') !== ${JSON.stringify(eventoCreado.color)});
+            otra?.click();
+            return { color: otra?.getAttribute('aria-label') || '' };
+          })()`);
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const guardarColor = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar evento'); boton?.click(); return Boolean(boton); })()`);
+          await new Promise(resolve => setTimeout(resolve, 350));
+          ocurrenciasConColor = await ventana.webContents.executeJavaScript(`(() => [...document.querySelectorAll('*')].filter(item => item.textContent.trim() === 'Evento smoke').length)()`);
+          const abrirEventoEditado = await ventana.webContents.executeJavaScript(`(() => { const etiqueta = [...document.querySelectorAll('*')].find(item => item.textContent.trim() === 'Evento smoke'); const fila = etiqueta?.parentElement; fila?.click(); return Boolean(fila); })()`);
+          await new Promise(resolve => setTimeout(resolve, 150));
+          const estadoColor = await ventana.webContents.executeJavaScript(`(() => { const item = document.querySelector('[role="radio"][aria-label="${String(cambio.color).replace(/"/g, '\\"')}"]'); return { encontrado: Boolean(item), checked: item?.getAttribute('aria-checked'), selected: item?.getAttribute('aria-selected'), borderWidth: item ? getComputedStyle(item).borderWidth : null, label: item?.getAttribute('aria-label') }; })()`).catch(() => null);
+          const colorPersistido = estadoColor?.checked === 'true' || estadoColor?.selected === 'true' || estadoColor?.borderWidth === '3px';
+          const cerrarEditor = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Cancelar'); boton?.click(); return Boolean(boton); })()`);
+          await new Promise(resolve => setTimeout(resolve, 150));
+          const abrirParaBorrar = await ventana.webContents.executeJavaScript(`(() => { const etiqueta = [...document.querySelectorAll('*')].find(item => item.textContent.trim() === 'Evento smoke'); const fila = etiqueta?.parentElement; fila?.click(); return Boolean(fila); })()`);
+          await new Promise(resolve => setTimeout(resolve, 150));
+          const elegirUna = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="radio"], [role="button"]')].find(item => item.textContent.trim() === 'Solo este evento'); boton?.click(); return Boolean(boton); })()`);
+          const solicitarBorrado = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Eliminar evento'); boton?.click(); return Boolean(boton); })()`);
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const confirmarBorrado = await ventana.webContents.executeJavaScript(`(() => { const botones = [...document.querySelectorAll('[role="button"]')].filter(item => item.textContent.trim() === 'Eliminar evento'); const boton = botones.at(-1); if (!boton) return false; boton.click(); return true; })()`);
+          await new Promise(resolve => setTimeout(resolve, 400));
+          const ocurrenciasRestantes = await ventana.webContents.executeJavaScript(`(() => [...document.querySelectorAll('*')].filter(item => item.textContent.trim() === 'Evento smoke').length)()`);
+          await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(item => item.textContent.trim() === 'Inicio')?.click()`);
+          await new Promise(resolve => setTimeout(resolve, 300));
+          await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(item => item.textContent.trim() === 'Calendario')?.click()`);
+          await new Promise(resolve => setTimeout(resolve, 350));
+          const volverAAgenda = await ventana.webContents.executeJavaScript(`(() => { if (document.body?.innerText.includes('Agenda semanal')) return true; const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Agenda'); boton?.click(); return Boolean(boton); })()`);
+          await new Promise(resolve => setTimeout(resolve, 300));
+          const ocurrenciasTrasNavegar = await ventana.webContents.executeJavaScript(`(() => [...document.querySelectorAll('*')].filter(item => item.textContent.trim() === 'Evento smoke').length)()`);
+          cambioColorEvento = Boolean(abrirPrimeraOcurrencia && alcanceSolo && guardarColor && abrirEventoEditado && colorPersistido && cerrarEditor);
+          borrarUnaOcurrencia = Boolean(elegirUna && solicitarBorrado && confirmarBorrado && ocurrenciasRestantes === 1 && volverAAgenda && ocurrenciasTrasNavegar === 1);
+          diagnosticoCambio = { abrirPrimeraOcurrencia, alcanceSolo, cambio, guardarColor, abrirEventoEditado, estadoColor, cerrarEditor, abrirParaBorrar, elegirUna, solicitarBorrado, confirmarBorrado, ocurrenciasRestantes, volverAAgenda, ocurrenciasTrasNavegar };
+        }
+        if (!abrirCalendario || !abrirAgenda || !agregarEvento || !eventoCreado?.titulo || !eventoCreado.diario
+          || !cantidadPuesta || !guardarEvento || ocurrencias !== 2 || ocurrenciasConColor !== 2
+          || !cambioColorEvento || !borrarUnaOcurrencia) {
+          console.error('Smoke test: falló crear una serie, cambiar color/ocurrencia o borrar solo una fecha del calendario.', JSON.stringify({ abrirCalendario, abrirAgenda, agregarEvento, eventoCreado, cantidadPuesta, guardarEvento, ocurrencias, ocurrenciasConColor, cambioColorEvento, borrarUnaOcurrencia, diagnosticoCambio, diagnosticoEvento }));
+          process.exitCode = 1;
+        } else await guardarCaptura('calendario-eventos', ventana);
+      }
+      if (process.exitCode !== 1) {
         const resultadoAbrir = await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
-          asignaturaId: 'smoke-mate',
-          asignaturas: [{ id: 'smoke-mate', nombre: 'Mazo de prueba', notas: [] }, { id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
-          preguntas: [{ id: 'smoke-q', asignaturaId: 'smoke-mate', asignaturaNombre: 'Mazo de prueba', pregunta: 'Pregunta de prueba', respuesta: 'Respuesta de prueba', proximaRevision: '2000-01-01' }]
+          asignaturaId: null,
+          asignaturas: [],
+          preguntas: []
         })`);
         if (resultadoAbrir !== true) {
           console.error('Smoke test: IPC no abrió la ventana de Estudio activo.');
@@ -1138,21 +1223,77 @@ async function abrirVentana() {
         } else {
           const primeraVentanaEstudio = ventanaEstudioActivo;
           let contenidoEstudio = '';
-          for (let intento = 0; intento < 30 && !contenidoEstudio.includes('Mazo de prueba'); intento++) {
+          for (let intento = 0; intento < 30 && !contenidoEstudio.includes('Crea tu primer mazo'); intento++) {
             await new Promise(resolve => setTimeout(resolve, 250));
             contenidoEstudio = await primeraVentanaEstudio?.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') || '';
           }
-          const contextoRecibido = primeraVentanaEstudio && !primeraVentanaEstudio.isDestroyed()
-            ? await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null)
-            : null;
-          const tarjetaRecibida = contextoRecibido?.preguntas?.some(item => item.id === 'smoke-q' && item.pregunta === 'Pregunta de prueba');
-          if (!primeraVentanaEstudio || primeraVentanaEstudio.isDestroyed() || !contenidoEstudio.includes('Mazo de prueba') || !tarjetaRecibida) {
+          if (!primeraVentanaEstudio || primeraVentanaEstudio.isDestroyed() || !contenidoEstudio.includes('Crea tu primer mazo')) {
             const diagnostico = primeraVentanaEstudio && !primeraVentanaEstudio.isDestroyed()
               ? await primeraVentanaEstudio.webContents.executeJavaScript('({ url: location.href, estado: document.readyState, longitud: document.body?.innerText?.length || 0, electronAPI: typeof window.electronAPI?.getStudyContext })').catch(() => null)
               : null;
-            console.error('Smoke test: la ventana independiente no mostró el mazo recibido.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
+            console.error('Smoke test: la ventana independiente no mostró el estado vacío de mazos.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
             process.exitCode = 1;
           } else {
+            const crearMazo = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear mazo"]'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 180));
+            const mazoNombrado = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const input = document.querySelector('[aria-label="Nombre del mazo"]'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Mazo de prueba'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+            const guardarMazo = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Crear mazo'); boton?.click(); return Boolean(boton); })()`);
+            let idMazoSmoke = null;
+            for (let intento = 0; intento < 30 && !idMazoSmoke; intento++) {
+              await new Promise(resolve => setTimeout(resolve, 250));
+              const contextoMazo = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);
+              idMazoSmoke = contextoMazo?.asignaturas?.find(item => item.nombre === 'Mazo de prueba')?.id || null;
+            }
+            if (!crearMazo || !mazoNombrado || !guardarMazo || !idMazoSmoke) {
+              console.error('Smoke test: no se pudo crear y sincronizar un mazo desde la ventana independiente.');
+              process.exitCode = 1;
+            }
+          }
+          if (process.exitCode !== 1) {
+            const primeraVentanaEstudio = ventanaEstudioActivo;
+            const crearTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear tarjeta"]'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 180));
+            const camposTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const poner = (selector, valor) => { const input = document.querySelector(selector); if (!input) return false; const prototipo = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototipo, 'value').set.call(input, valor); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return poner('[aria-label="Pregunta o concepto que debes recordar"]', 'Pregunta de prueba') && poner('[aria-label="Respuesta o explicación"]', 'Respuesta de prueba'); })()`);
+            const guardarTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar tarjeta'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 700));
+            const crearSegundaTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear tarjeta"]'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 180));
+            const camposSegundaTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const poner = (selector, valor) => { const input = document.querySelector(selector); if (!input) return false; const prototipo = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototipo, 'value').set.call(input, valor); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return poner('[aria-label="Pregunta o concepto que debes recordar"]', 'Segunda pregunta de prueba') && poner('[aria-label="Respuesta o explicación"]', 'Segunda respuesta de prueba'); })()`);
+            const guardarSegundaTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar tarjeta'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 700));
+            const contextoRecibido = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);
+            const tarjetasRecibidas = ['Pregunta de prueba', 'Segunda pregunta de prueba'].every(pregunta => contextoRecibido?.preguntas?.some(item => item.pregunta === pregunta && contextoRecibido.asignaturas?.some(mazo => mazo.id === item.asignaturaId)));
+            if (!crearTarjeta || !camposTarjeta || !guardarTarjeta || !crearSegundaTarjeta || !camposSegundaTarjeta || !guardarSegundaTarjeta || !tarjetasRecibidas) {
+              const diagnosticoTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript('({ texto: (document.body?.innerText || "").slice(-700), campos: [...document.querySelectorAll("input,textarea")].map(item => ({ etiqueta: item.getAttribute("aria-label"), valor: item.value })), asignaturaId: window.electronAPI.getStudyContext()?.asignaturaId, asignaturas: window.electronAPI.getStudyContext()?.asignaturas?.map(item => ({ id: item.id, nombre: item.nombre })) })').catch(() => null);
+              console.error('Smoke test: no se pudieron crear y persistir dos tarjetas desde la ventana independiente.', JSON.stringify({ crearTarjeta, camposTarjeta, guardarTarjeta, crearSegundaTarjeta, camposSegundaTarjeta, guardarSegundaTarjeta, tarjetasRecibidas, diagnosticoTarjeta }));
+              process.exitCode = 1;
+            } else {
+              const anioActualMapa = new Date().getFullYear();
+              const avanzarAnioMapa = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Año siguiente"]'); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 180));
+              const mapaVisitado = await primeraVentanaEstudio.webContents.executeJavaScript(`document.querySelector('[aria-label="Mapa anual de tarjetas ${anioActualMapa + 1}"]') !== null`).catch(() => false);
+              const cerrarVentanaEstudio = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.closeStudyWindow()').catch(() => false);
+              await new Promise(resolve => setTimeout(resolve, 350));
+              const ventanaCerrada = !ventanaEstudioActivo || ventanaEstudioActivo.isDestroyed();
+              const abrirDeNuevo = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.textContent.trim() === 'Mazos'); boton?.click(); return Boolean(boton); })()`);
+              let textoMazoReabierto = '';
+              for (let intento = 0; intento < 30 && !textoMazoReabierto.includes(`Mapa de calor de tarjetas · ${anioActualMapa}`); intento++) {
+                await new Promise(resolve => setTimeout(resolve, 200));
+                textoMazoReabierto = ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()
+                  ? await ventanaEstudioActivo.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') : '';
+              }
+              const contextoMazoReabierto = ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()
+                ? await ventanaEstudioActivo.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null) : null;
+              const tarjetasPersistidasAlReabrir = ['Pregunta de prueba', 'Segunda pregunta de prueba'].every(pregunta => contextoMazoReabierto?.preguntas?.some(item => item.pregunta === pregunta));
+              if (!avanzarAnioMapa || !mapaVisitado || !cerrarVentanaEstudio || !ventanaCerrada || !abrirDeNuevo
+                || !textoMazoReabierto.includes(`Mapa de calor de tarjetas · ${anioActualMapa}`) || !tarjetasPersistidasAlReabrir) {
+                console.error('Smoke test: el mazo no volvió al año local actual o perdió tarjetas al cerrar y reabrir.', JSON.stringify({ avanzarAnioMapa, mapaVisitado, cerrarVentanaEstudio, ventanaCerrada, abrirDeNuevo, tarjetasPersistidasAlReabrir, textoMazo: textoMazoReabierto.slice(-350) }));
+                process.exitCode = 1;
+              }
+            }
+          }
+          if (process.exitCode !== 1) {
+            const primeraVentanaEstudio = ventanaEstudioActivo;
             await guardarCaptura('mazo', primeraVentanaEstudio);
             await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Practicar todo el mazo')); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 700));
@@ -1160,10 +1301,42 @@ async function abrirVentana() {
             if (!contenidoTarjeta.includes('Pregunta de prueba')) {
               console.error('Smoke test: no se pudo iniciar el repaso del mazo independiente.');
               process.exitCode = 1;
-            } else await guardarCaptura('repaso', primeraVentanaEstudio);
+            } else {
+              const cerrarRepaso = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Cerrar sesión de estudio"]'); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 220));
+              const repasoConservado = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText.includes("Continuar repaso") || false').catch(() => false);
+              const reanudarRepaso = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Continuar repaso')); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 300));
+              const repasoReanudado = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              await guardarCaptura('repaso', primeraVentanaEstudio);
+              const mostrarRespuesta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Mostrar respuesta')); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 250));
+              const respuestaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              if (respuestaVisible.includes('Respuesta de prueba')) await guardarCaptura('repaso-respuesta', primeraVentanaEstudio);
+              const calificar = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Bien'); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 500));
+              const siguientePregunta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              if (siguientePregunta.includes('Segunda pregunta de prueba')) await guardarCaptura('repaso-segunda', primeraVentanaEstudio);
+              const mostrarRespuestaSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Mostrar respuesta')); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 180));
+              const respuestaSegundaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              const calificarSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Bien'); boton?.click(); return Boolean(boton); })()`);
+              await new Promise(resolve => setTimeout(resolve, 700));
+              const sesionCompletada = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              const contextoCalificado = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);
+              const calificacionPersistida = ['Pregunta de prueba', 'Segunda pregunta de prueba'].every(pregunta => contextoCalificado?.preguntas?.some(item => item.pregunta === pregunta && item.intentos > 0 && contextoCalificado.historialRepasos?.some(evento => evento.preguntaId === item.id)));
+              if (!cerrarRepaso || !repasoConservado || !reanudarRepaso || !repasoReanudado.includes('Pregunta de prueba')
+                || !mostrarRespuesta || !respuestaVisible.includes('Respuesta de prueba') || !calificar
+                || !siguientePregunta.includes('Segunda pregunta de prueba') || !mostrarRespuestaSegunda
+                || !respuestaSegundaVisible.includes('Segunda respuesta de prueba') || !calificarSegunda
+                || !sesionCompletada.includes('Sesión completada') || !calificacionPersistida) {
+                console.error('Smoke test: falló conservar/reanudar la sesión, mostrar respuesta, guardar la calificación o cerrar el repaso.');
+                process.exitCode = 1;
+              } else await guardarCaptura('repaso-completado', primeraVentanaEstudio);
+            }
             await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
               asignaturaId: 'smoke-historia',
-              asignaturas: [{ id: 'smoke-mate', nombre: 'Mazo de prueba', notas: [] }, { id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
+              asignaturas: [{ id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
               preguntas: []
             })`);
             await new Promise(resolve => setTimeout(resolve, 250));
@@ -1219,12 +1392,65 @@ async function abrirVentana() {
           await new Promise(resolve => servidorHttp.close(resolve));
         }
       }
-      if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación principal, apertura del mazo y reutilización de la ventana independiente.');
+      if (process.exitCode !== 1) {
+        const abrirConfiguracion = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Configuración"]'); boton?.click(); return Boolean(boton); })()`);
+        let textoConfiguracion = '';
+        for (let intento = 0; intento < 30 && !textoConfiguracion.includes('Apariencia y legibilidad'); intento++) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          textoConfiguracion = ventanaConfiguracion && !ventanaConfiguracion.isDestroyed()
+            ? await ventanaConfiguracion.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') : '';
+        }
+        if (!abrirConfiguracion || !ventanaConfiguracion || ventanaConfiguracion.isDestroyed() || !textoConfiguracion.includes('Apariencia y legibilidad')) {
+          console.error('Smoke test: la ventana de Configuración no cargó la sección de apariencia.');
+          process.exitCode = 1;
+        } else {
+          await guardarCaptura('configuracion-oscura', ventanaConfiguracion);
+          const temaClaroSeleccionado = await ventanaConfiguracion.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Usar tema Lavanda suave"]'); boton?.click(); return Boolean(boton); })()`);
+          let temaConfiguracion = '';
+          for (let intento = 0; intento < 20 && temaConfiguracion !== 'Lavanda'; intento++) {
+            await new Promise(resolve => setTimeout(resolve, 150));
+            temaConfiguracion = (await ventanaConfiguracion.webContents.executeJavaScript('window.electronAPI.getSettingsContext()').catch(() => null))?.datos?.tema || '';
+          }
+          await new Promise(resolve => setTimeout(resolve, 350));
+          const fondosClaro = await Promise.all([
+            ventana.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => ''),
+            ventanaConfiguracion.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => ''),
+            ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()
+              ? ventanaEstudioActivo.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => '') : Promise.resolve('')
+          ]);
+          const aplicacionesClarasCorrectas = fondosClaro.length === 3 && fondosClaro.every(color => {
+            const canales = color.match(/\d+/g)?.slice(0, 3).map(Number) || [];
+            return canales.length === 3 && canales.every(canal => canal >= 180);
+          });
+          if (!temaClaroSeleccionado || temaConfiguracion !== 'Lavanda' || !aplicacionesClarasCorrectas) {
+            console.error('Smoke test: el tema claro no se aplicó de forma coherente en sus ventanas.', JSON.stringify({ temaClaroSeleccionado, temaConfiguracion, ventanasActualizadas: aplicacionesClarasCorrectas }));
+            process.exitCode = 1;
+          } else {
+            await guardarCaptura('configuracion-clara', ventanaConfiguracion);
+            await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(item => item.textContent.trim() === 'Inicio')?.click()`);
+            await new Promise(resolve => setTimeout(resolve, 350));
+            await guardarCaptura('inicio-tema-claro', ventana);
+            if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) {
+              await new Promise(resolve => setTimeout(resolve, 350));
+              await guardarCaptura('mazo-tema-claro', ventanaEstudioActivo);
+            }
+            const volverTemaOscuro = await ventanaConfiguracion.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Usar tema Violeta profundo"]'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 350));
+            const temaRestaurado = (await ventanaConfiguracion.webContents.executeJavaScript('window.electronAPI.getSettingsContext()').catch(() => null))?.datos?.tema;
+            if (!volverTemaOscuro || temaRestaurado !== 'Violeta nocturno') {
+              console.error('Smoke test: no se pudo restaurar el tema oscuro desde Configuración.');
+              process.exitCode = 1;
+            }
+          }
+        }
+      }
+      if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación, serie de calendario/color/ocurrencia, creación de mazo/tarjetas, persistencia/reanudación/calificación del repaso, IPC seguro y reutilización.');
       console.log(`Capturas de Electron (1366×768, compacto, mazo y repaso): ${carpetaCapturas}`);
     }
+    const codigoSalidaSmoke = process.exitCode === 1 ? 1 : 0;
     if (!ventana.isDestroyed()) await new Promise(resolve => { ventana.once('closed', resolve); ventana.close(); });
     await fs.promises.rm(path.join(carpetaSmoke, 'profile'), { recursive: true, force: true });
-    app.quit();
+    process.exit(codigoSalidaSmoke);
     return;
   }
 
