@@ -1,6 +1,6 @@
 {
   "name": "study-on",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gestor local de estudio con timeline, tareas, temporizadores y apuntes",
   "author": "Study On",
   "desktopName": "study-on",
@@ -50,7 +50,10 @@
     "appId": "com.studyon.app",
     "productName": "Study On",
     "executableName": "study-on",
-    "directories": { "output": "release", "buildResources": "build" },
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
     "files": [
       "electron/**/*",
       "dist/**/*",
