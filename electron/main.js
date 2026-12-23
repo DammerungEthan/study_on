@@ -1332,7 +1332,23 @@ async function abrirVentana() {
                 || !sesionCompletada.includes('Sesión completada') || !calificacionPersistida) {
                 console.error('Smoke test: falló conservar/reanudar la sesión, mostrar respuesta, guardar la calificación o cerrar el repaso.');
                 process.exitCode = 1;
-              } else await guardarCaptura('repaso-completado', primeraVentanaEstudio);
+              } else {
+                await guardarCaptura('repaso-completado', primeraVentanaEstudio);
+                const ahoraMapa = new Date();
+                const fechaMapa = `${ahoraMapa.getFullYear()}-${String(ahoraMapa.getMonth() + 1).padStart(2, '0')}-${String(ahoraMapa.getDate()).padStart(2, '0')}`;
+                await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(item => item.textContent.trim() === 'Inicio')?.click()`);
+                let mapasSeparadosCorrectos = false;
+                for (let intento = 0; intento < 20 && !mapasSeparadosCorrectos; intento++) {
+                  await new Promise(resolve => setTimeout(resolve, 200));
+                  const mapaGeneralConRepasos = await ventana.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[aria-label]')).some(item => item.getAttribute('aria-label') === ${JSON.stringify(`${fechaMapa}: 0 minutos de estudio y 2 repasos de tarjetas`)})`).catch(() => false);
+                  const mapaMazoSoloRepasos = await primeraVentanaEstudio.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[aria-label]')).some(item => item.getAttribute('aria-label') === ${JSON.stringify(`${fechaMapa}: 2 repasos de tarjetas`)})`).catch(() => false);
+                  mapasSeparadosCorrectos = mapaGeneralConRepasos && mapaMazoSoloRepasos;
+                }
+                if (!mapasSeparadosCorrectos) {
+                  console.error('Smoke test: Inicio y Estudio activo no muestran los dos repasos con unidades separadas en la fecha local.');
+                  process.exitCode = 1;
+                }
+              }
             }
             await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
               asignaturaId: 'smoke-historia',
