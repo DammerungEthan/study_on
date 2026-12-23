@@ -2,6 +2,7 @@ const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session, Not
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp, clasificarErrorEscritura, mostrarVentanaPantallaCompleta } = require('./utilidades.cjs');
@@ -18,6 +19,10 @@ const { crearRegistroSolicitudes } = require('./solicitudes-pendientes.cjs');
 const { normalizarBibliotecaMusica, alternarPistaEnPlaylist } = require('./biblioteca-musica.cjs');
 const { listarArchivosAudio } = require('./recorrer-musica.cjs');
 const carpetaAplicacion = path.resolve(__dirname, '..');
+const carpetaSmoke = process.env.STUDY_ON_SMOKE === '1'
+  ? path.join(os.tmpdir(), `study-on-smoke-${process.pid}`)
+  : null;
+if (carpetaSmoke) app.setPath('userData', path.join(carpetaSmoke, 'profile'));
 const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study_on' };
 const RUTA_RESPALDO_GITHUB = 'study-on-data/respaldo.json';
 const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
@@ -998,8 +1003,8 @@ async function abrirVentana() {
   const modoSmoke = process.env.STUDY_ON_SMOKE === '1';
   let errorEnRenderer = false;
   const ventana = new BrowserWindow({
-    width: 1440,
-    height: 960,
+    width: modoSmoke ? 1366 : 1440,
+    height: modoSmoke ? 768 : 960,
     minWidth: 760,
     minHeight: 560,
     title: 'Study On',
@@ -1058,15 +1063,30 @@ async function abrirVentana() {
   await ventana.loadURL('study-on://app/');
 
   if (modoSmoke) {
+    const carpetaCapturas = path.join(carpetaSmoke, 'capturas');
+    await fs.promises.mkdir(carpetaCapturas, { recursive: true, mode: 0o700 });
+    if (process.platform === 'linux') await fs.promises.chmod(carpetaCapturas, 0o700);
+    const guardarCaptura = async (nombre, ventanaCapturada = ventana) => {
+      const imagen = await ventanaCapturada.webContents.capturePage();
+      await fs.promises.writeFile(path.join(carpetaCapturas, `${nombre}.png`), imagen.toPNG(), { mode: 0o600 });
+    };
     let textoVisible = '';
-    for (let intento = 0; intento < 30 && textoVisible.length < 10; intento++) {
+    let navegacionLista = false;
+    for (let intento = 0; intento < 60 && !navegacionLista; intento++) {
       await new Promise(resolve => setTimeout(resolve, 500));
-      textoVisible = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+      const estadoVista = await ventana.webContents.executeJavaScript(`(() => ({ texto: document.body?.innerText || '', navegacion: ['Inicio', 'Calendario', 'Universidad', 'Proyectos'].every(nombre => [...document.querySelectorAll('[data-study-list-row][role="button"]')].some(fila => fila.textContent.trim() === nombre)) }))()`).catch(() => ({ texto: '', navegacion: false }));
+      textoVisible = estadoVista.texto;
+      navegacionLista = estadoVista.navegacion;
     }
-    if (textoVisible.trim().length < 10 || textoVisible.includes('No se pudo mostrar Study On') || errorEnRenderer) {
+    if (!navegacionLista || textoVisible.includes('No se pudo mostrar Study On') || errorEnRenderer) {
       console.error('Smoke test: Study On cargó la ventana, pero no presentó contenido visible.');
       process.exitCode = 1;
     } else {
+        ventana.showInactive();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(x => x.textContent.trim() === 'Inicio')?.click()`);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await guardarCaptura('inicio');
         const ipcDisponible = await ventana.webContents.executeJavaScript(
           'typeof window.electronAPI?.katexCss === "function" ? window.electronAPI.katexCss().then(css => typeof css === "string" ? "ok" : "respuesta inválida") : "preload no disponible"'
         ).catch(() => 'IPC falló.');
@@ -1076,11 +1096,12 @@ async function abrirVentana() {
         }
       for (const pagina of ['Calendario', 'Universidad', 'Proyectos', 'Inicio']) {
           if (process.exitCode === 1) break;
-        const estado = await ventana.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('[role="button"]')].find(x => x.textContent.trim() === ${JSON.stringify(pagina)}); if (!b) return 'falta botón ${pagina}'; b.click(); return 'ok'; })()`);
+        const estado = await ventana.webContents.executeJavaScript(`(() => { const b = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(x => x.textContent.trim() === ${JSON.stringify(pagina)}); if (!b) return 'falta botón ${pagina}'; b.click(); return 'ok'; })()`);
         if (estado !== 'ok') { console.error(`Smoke test: ${estado}.`); process.exitCode = 1; break; }
-        await new Promise(resolve => setTimeout(resolve, 180));
-        const contenido = await ventana.webContents.executeJavaScript('document.body?.innerText || ""');
-        if (!contenido.includes(pagina)) { console.error(`Smoke test: no se mostró la pestaña ${pagina}.`); process.exitCode = 1; break; }
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const seleccionada = await ventana.webContents.executeJavaScript(`document.querySelector('[data-study-active-page="${pagina.toLowerCase()}"]') !== null`);
+        if (!seleccionada) { console.error(`Smoke test: no se seleccionó la pestaña ${pagina}.`); process.exitCode = 1; break; }
+        await guardarCaptura(pagina.toLowerCase());
       }
       for (const [tecla, pagina] of [['1', 'Inicio'], ['2', 'Calendario'], ['3', 'Universidad'], ['4', 'Proyectos']]) {
         if (process.exitCode === 1) break;
@@ -1088,6 +1109,22 @@ async function abrirVentana() {
         await new Promise(resolve => setTimeout(resolve, 180));
         const contenido = await ventana.webContents.executeJavaScript('document.body?.innerText || ""');
         if (!contenido.includes(pagina)) { console.error(`Smoke test: Ctrl+${tecla} no abrió ${pagina}.`); process.exitCode = 1; break; }
+      }
+      if (process.exitCode !== 1) {
+        ventana.setSize(800, 600);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        for (const pagina of ['Inicio', 'Calendario', 'Universidad', 'Proyectos']) {
+          const seleccionada = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.textContent.trim() === ${JSON.stringify(pagina)}); boton?.click(); return Boolean(boton); })()`);
+          await new Promise(resolve => setTimeout(resolve, 500));
+          const vistaActiva = await ventana.webContents.executeJavaScript(`document.querySelector('[data-study-active-page="${pagina.toLowerCase()}"]') !== null`);
+          if (!seleccionada || !vistaActiva) {
+            console.error(`Smoke test: no se pudo capturar ${pagina} en ventana compacta.`);
+            process.exitCode = 1;
+            break;
+          }
+          await guardarCaptura(`compacto-${pagina.toLowerCase()}`);
+        }
+        ventana.setSize(1366, 768);
       }
       if (process.exitCode !== 1) {
         const resultadoAbrir = await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
@@ -1116,13 +1153,14 @@ async function abrirVentana() {
             console.error('Smoke test: la ventana independiente no mostró el mazo recibido.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
             process.exitCode = 1;
           } else {
+            await guardarCaptura('mazo', primeraVentanaEstudio);
             await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Practicar todo el mazo')); boton?.click(); return Boolean(boton); })()`);
-            await new Promise(resolve => setTimeout(resolve, 200));
+            await new Promise(resolve => setTimeout(resolve, 700));
             const contenidoTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
             if (!contenidoTarjeta.includes('Pregunta de prueba')) {
               console.error('Smoke test: no se pudo iniciar el repaso del mazo independiente.');
               process.exitCode = 1;
-            }
+            } else await guardarCaptura('repaso', primeraVentanaEstudio);
             await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
               asignaturaId: 'smoke-historia',
               asignaturas: [{ id: 'smoke-mate', nombre: 'Mazo de prueba', notas: [] }, { id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
@@ -1138,9 +1176,11 @@ async function abrirVentana() {
         }
       }
       if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación principal, apertura del mazo y reutilización de la ventana independiente.');
+      console.log(`Capturas de Electron (1366×768, compacto, mazo y repaso): ${carpetaCapturas}`);
     }
-    ventana.close();
-    app.exit(process.exitCode === 1 ? 1 : 0);
+    if (!ventana.isDestroyed()) await new Promise(resolve => { ventana.once('closed', resolve); ventana.close(); });
+    await fs.promises.rm(path.join(carpetaSmoke, 'profile'), { recursive: true, force: true });
+    app.quit();
     return;
   }
 

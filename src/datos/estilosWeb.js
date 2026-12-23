@@ -138,6 +138,10 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       border: 0 !important; border-width: 0 !important; border-style: none !important;
       box-shadow: none !important;
     }
+    #root select[data-study-line-field] {
+      min-height: 34px !important; border: 0 !important; border-bottom: 1px solid ${tema.line} !important;
+      border-radius: 0 !important; box-shadow: none !important; background: transparent !important;
+    }
     #root [data-study-main-menu] { background: transparent !important; min-height: 30px !important; }
     #root [data-study-timer-mode] { min-height: 29px !important; }
     input, textarea {
@@ -154,7 +158,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       background: transparent !important;
     }
 
-    [role="button"]:focus-visible, button:focus-visible, input:focus-visible,
+    [role="button"]:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
     textarea:focus-visible, [contenteditable="true"]:focus-visible {
       outline: 2px solid ${tema.accent};
       outline-offset: 2px;

@@ -813,16 +813,13 @@ function ContenidoEditorNotas({
     flex: 1,
     minHeight: 0,
     flexDirection: 'row',
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: T.panel2,
-    borderWidth: 1,
-    borderColor: T.line
+    overflow: 'visible',
+    backgroundColor: 'transparent'
   }}>
     <View style={{
       width: 46,
       flexShrink: 0,
-      backgroundColor: T.panel,
+      backgroundColor: 'transparent',
       borderRightWidth: 1,
       borderRightColor: T.line
     }}>

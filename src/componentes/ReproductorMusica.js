@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { FolderOpen, Music2, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, Trash2, Upload, X } from 'lucide-react-native';
 
 const tamanoLegible = bytes => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
 export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenInicial = 45, repetirInicial = false, aleatorioInicial = false, pausarAlTerminar = false, alCambiarVolumen, alCambiarRepetir, alCambiarAleatorio, sinBordes = false }) {
+  const { width: anchoVentana } = useWindowDimensions();
+  const compacto = anchoVentana < 900;
   const [abierto, setAbierto] = useState(false);
   const [biblioteca, setBiblioteca] = useState([]);
   const [playlists, setPlaylists] = useState({ general: [], concentracion: [] });
@@ -180,7 +182,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
           <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={siguiente} accessibilityRole="button" accessibilityLabel="Siguiente pista" style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><SkipForward size={13} color={T.accent} /></Pressable>
         </View>
       </View>}
-      <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={() => setAbierto(true)} accessibilityRole="button" accessibilityLabel="Abrir reproductor de música local" style={[C.button, { minHeight: 29, paddingHorizontal: 9, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: sinBordes ? 'transparent' : T.panel2, ...(sinBordes ? { borderWidth: 0, borderColor: 'transparent' } : {}) }]}><Music2 size={13} color={T.accent} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Música</Text></Pressable>
+      <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={() => setAbierto(true)} accessibilityRole="button" accessibilityLabel="Abrir reproductor de música local" title="Música" style={[C.button, { minHeight: 29, paddingHorizontal: compacto ? 6 : 9, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: sinBordes ? 'transparent' : T.panel2, ...(sinBordes ? { borderWidth: 0, borderColor: 'transparent' } : {}) }]}><Music2 size={13} color={T.accent} />{!compacto && <Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Música</Text>}</Pressable>
     </View>
     <audio ref={audioRef} preload="none" onPlay={() => setReproduciendo(true)} onPause={() => setReproduciendo(false)} onEnded={() => { if (!repetir) setReproduciendo(false); }} />
     <Modal transparent animationType="fade" visible={abierto} onRequestClose={() => setAbierto(false)}>

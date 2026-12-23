@@ -29,12 +29,15 @@ const ESTILOS_PERMITIDOS = new Set([
 ]);
 
 const ESQUEMA = /^[a-z][a-z\d+.-]*:/i;
-const limpiarUrl = (valor, tipo) => {
+export const limpiarUrlNotas = (valor, tipo) => {
   const url = String(valor || '').replace(/[\u0000-\u0020\u007f]/g, '').trim();
   if (!url) return '';
-  if (tipo === 'src' && /^study-on-media:[\w.-]+$/i.test(url)) return url;
-  if (tipo === 'src' && /^data:image\/(png|jpe?g|gif|webp|bmp|avif);base64,/i.test(url)) return url;
-  if (tipo === 'src' && /^blob:/i.test(url)) return url;
+  if (tipo === 'src') {
+    if (/^study-on-media:[\w.-]+$/i.test(url) || /^blob:/i.test(url)) return url;
+    const imagenData = url.match(/^data:image\/(png|jpe?g|gif|webp|bmp|avif);base64,([a-z\d+/]+={0,2})$/i);
+    if (imagenData && imagenData[2].length % 4 !== 1) return url;
+    return '';
+  }
   if (/^(https?:|mailto:|tel:)/i.test(url)) return url;
   if (ESQUEMA.test(url) || url.startsWith('//')) return '';
   return url;
@@ -60,6 +63,9 @@ export const sanitizarHtmlNotas = html => {
     const limpiar = nodo => {
       for (const hijo of Array.from(nodo.children)) {
         const etiqueta = hijo.tagName.toLowerCase();
+        const srcImagenRemota = etiqueta === 'img' && /^https?:\/\//i.test(hijo.getAttribute('src') || '')
+          ? hijo.getAttribute('src')
+          : '';
         if (['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'template', 'noscript'].includes(etiqueta)) {
           hijo.remove();
           continue;
@@ -81,7 +87,7 @@ export const sanitizarHtmlNotas = html => {
             else hijo.removeAttribute('style');
           }
           if (nombre === 'href' || nombre === 'src') {
-            const url = limpiarUrl(atributo.value, nombre);
+            const url = limpiarUrlNotas(atributo.value, nombre);
             if (url) hijo.setAttribute(nombre, url);
             else hijo.removeAttribute(nombre);
           }
@@ -90,6 +96,14 @@ export const sanitizarHtmlNotas = html => {
           if (nombre === 'data-mindmap-json') {
             if (!decodificarMapaMental(atributo.value)) hijo.removeAttribute(nombre);
           }
+        }
+        if (srcImagenRemota) {
+          const enlace = documento.createElement('a');
+          enlace.setAttribute('href', limpiarUrlNotas(srcImagenRemota, 'href'));
+          enlace.setAttribute('title', 'Imagen remota bloqueada para proteger tu privacidad; pulsa para abrir el enlace.');
+          enlace.textContent = hijo.getAttribute('alt') || 'Abrir imagen externa';
+          hijo.replaceWith(enlace);
+          continue;
         }
         if (etiqueta === 'a' && hijo.getAttribute('target') === '_blank') hijo.setAttribute('rel', 'noopener noreferrer');
       }

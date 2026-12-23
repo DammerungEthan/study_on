@@ -49,11 +49,12 @@ export function DialogoTabla(props) {
               fontWeight: '700'
             }}>Filas</Text><TextInput value={filas} onChangeText={alCambiarFilas} keyboardType="number-pad" selectTextOnFocus accessibilityLabel="Cantidad de filas" style={{
               color: T.text,
-              backgroundColor: T.panel2,
-              borderWidth: 1,
+              backgroundColor: 'transparent',
+              borderWidth: 0,
+              borderBottomWidth: 1,
               borderColor: T.line,
-              borderRadius: 8,
-              paddingHorizontal: 10,
+              borderRadius: 0,
+              paddingHorizontal: 2,
               paddingVertical: 9,
               fontSize: 12
             }} /></View><View style={{
@@ -65,11 +66,12 @@ export function DialogoTabla(props) {
               fontWeight: '700'
             }}>Columnas</Text><TextInput value={columnas} onChangeText={alCambiarColumnas} keyboardType="number-pad" selectTextOnFocus accessibilityLabel="Cantidad de columnas" style={{
               color: T.text,
-              backgroundColor: T.panel2,
-              borderWidth: 1,
+              backgroundColor: 'transparent',
+              borderWidth: 0,
+              borderBottomWidth: 1,
               borderColor: T.line,
-              borderRadius: 8,
-              paddingHorizontal: 10,
+              borderRadius: 0,
+              paddingHorizontal: 2,
               paddingVertical: 9,
               fontSize: 12
             }} /></View></View><Text style={{
@@ -82,9 +84,7 @@ export function DialogoTabla(props) {
           gap: 8
         }}><Pressable onPress={() => alCerrar()} style={{
             paddingHorizontal: 12,
-            paddingVertical: 9,
-            borderRadius: 8,
-            backgroundColor: T.panel2
+            paddingVertical: 9
           }}><Text style={{
               color: T.muted,
               fontSize: 10,
@@ -92,7 +92,6 @@ export function DialogoTabla(props) {
             }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
             paddingHorizontal: 13,
             paddingVertical: 9,
-            borderRadius: 8,
             backgroundColor: T.accent
           }}><Text style={{
               color: 'white',
@@ -133,20 +132,22 @@ export function DialogoEnlace(props) {
           fontWeight: '800'
         }}>Insertar enlace</Text><TextInput value={url} onChangeText={alCambiarUrl} placeholder="https://ejemplo.com" placeholderTextColor={T.muted} autoFocus style={{
           color: T.text,
-          backgroundColor: T.panel2,
-          borderWidth: 1,
+          backgroundColor: 'transparent',
+          borderWidth: 0,
+          borderBottomWidth: 1,
           borderColor: T.line,
-          borderRadius: 8,
-          paddingHorizontal: 10,
+          borderRadius: 0,
+          paddingHorizontal: 2,
           paddingVertical: 9,
           fontSize: 12
         }} /><TextInput value={texto} onChangeText={alCambiarTexto} placeholder="Texto del enlace (opcional)" placeholderTextColor={T.muted} style={{
           color: T.text,
-          backgroundColor: T.panel2,
-          borderWidth: 1,
+          backgroundColor: 'transparent',
+          borderWidth: 0,
+          borderBottomWidth: 1,
           borderColor: T.line,
-          borderRadius: 8,
-          paddingHorizontal: 10,
+          borderRadius: 0,
+          paddingHorizontal: 2,
           paddingVertical: 9,
           fontSize: 12
         }} /><View style={{
@@ -155,16 +156,13 @@ export function DialogoEnlace(props) {
           gap: 8
         }}><Pressable onPress={() => alCerrar()} style={{
             paddingHorizontal: 12,
-            paddingVertical: 9,
-            borderRadius: 8,
-            backgroundColor: T.panel2
+            paddingVertical: 9
           }}><Text style={{
               color: T.muted,
               fontSize: 10
             }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
             paddingHorizontal: 13,
             paddingVertical: 9,
-            borderRadius: 8,
             backgroundColor: T.accent
           }}><Text style={{
               color: 'white',
@@ -209,10 +207,9 @@ export function DialogoExportar(props) {
         }) => ({
           paddingHorizontal: 12,
           paddingVertical: 11,
-          borderRadius: 9,
-          borderWidth: 1,
+          borderBottomWidth: 1,
           borderColor: hovered || pressed ? T.accent : T.line,
-          backgroundColor: hovered || pressed ? T.accent + '22' : T.panel2
+          backgroundColor: hovered || pressed ? T.accent + '18' : 'transparent'
         })}><Text style={{
             color: T.text,
             fontSize: 12,
@@ -221,9 +218,7 @@ export function DialogoExportar(props) {
           alignSelf: 'flex-end',
           marginTop: 3,
           paddingHorizontal: 12,
-          paddingVertical: 8,
-          borderRadius: 8,
-          backgroundColor: T.panel2
+          paddingVertical: 8
         }}><Text style={{
             color: T.muted,
             fontSize: 10

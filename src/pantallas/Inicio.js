@@ -4,7 +4,7 @@ import { crearEstilosGlobales } from '../datos/estilosWeb';
 import { calcularDesplazamientoTimeline } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
-import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
@@ -48,6 +48,7 @@ const mensajePersistencia = codigo => ({
   escritura: 'No se guardaron los últimos cambios por un fallo del almacenamiento local. Conserva el borrador abierto y vuelve a intentarlo.'
 }[codigo] || 'No se guardaron los últimos cambios. Conserva el borrador abierto y vuelve a intentarlo.');
 export default function Inicio() {
+  const { width: anchoVentana } = useWindowDimensions();
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
   const fechaInicialApp = useRef(new Date()).current;
   const [datos, setDatosEstado] = useState(inicial),
@@ -186,7 +187,8 @@ export default function Inicio() {
     cargaSegura
   });
   const ultimoRespaldoRef = useRef(0);
-  const compacto = ancho < 820;
+  const anchoAdaptable = Math.min(ancho || anchoVentana, anchoVentana);
+  const compacto = anchoAdaptable < 900;
   const anchoPanelLateral = ancho < 760 ? ancho * 0.58 : Math.min(270, Math.max(225, ancho * 0.21));
   useEffect(() => {
     Animated.timing(anchoPanelLateralAnimado, {
@@ -2044,8 +2046,9 @@ export default function Inicio() {
       {resumenAhora}
       <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
-        {paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{resumenAsignaturas}</View>}
+        {!compacto && paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{resumenAsignaturas}</View>}
       </View>
+      {compacto && paginaActiva !== 'universidad' && resumenAsignaturas}
       <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: T.line }}>
         <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
       </Pressable>
@@ -2058,9 +2061,9 @@ export default function Inicio() {
   </View>;
   const contenidoCalendario = <View style={{ gap: 10 }}>
     <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Calendario</Text></View>
-    <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'flex-start', gap: 10 }}>
-      <View style={{ flex: compacto ? undefined : 1, width: compacto ? '100%' : undefined, minWidth: 0, gap: 10 }}>{vistaSemanal}</View>
-      <View style={{ width: compacto ? '100%' : 280, gap: 8, marginTop: compacto ? 0 : 41 }}>{calendarioPanel}{seguimientoSemanal}</View>
+    <View style={{ flexDirection: anchoAdaptable < 900 ? 'column' : 'row', alignItems: 'flex-start', gap: 10 }}>
+      <View style={{ flex: anchoAdaptable < 900 ? undefined : 1, width: anchoAdaptable < 900 ? '100%' : undefined, minWidth: 0, gap: 10 }}>{vistaSemanal}</View>
+      <View style={{ width: anchoAdaptable < 900 ? '100%' : 280, gap: 8, marginTop: anchoAdaptable < 900 ? 0 : 41 }}>{calendarioPanel}{seguimientoSemanal}</View>
     </View>
   </View>;
   const idsMaterias = useMemo(() => new Set(semestres.flatMap(semestre => (semestre.asignaturas || []).map(asignatura => asignatura.id))), [semestres]);
@@ -2668,10 +2671,10 @@ export default function Inicio() {
   const etiquetaPagina = paginaActiva === 'universidad' ? 'Universidad' : paginaActiva === 'proyectos' ? 'Proyectos' : paginaActiva === 'calendario' ? 'Calendario' : 'Inicio';
   if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 11, marginTop: 7 }}>Cargando tu espacio de estudio…</Text><View accessibilityRole="progressbar" accessibilityLabel="Cargando Study On" style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
-    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} /><Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>Hoy</Text></Pressable>{ancho >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 10 }}>{estadoGuardado}</Text>}</>}>
+    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>Hoy</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 10 }}>{estadoGuardado}</Text>}</>}>
       <Pressable dataSet={{ studyMainMenu: true }} onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={17} color={T.text} /></Pressable>
       <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizadorConAudio} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onOpenSettings={() => setModal('temporizador')} sinBordes />
-      <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 10, fontWeight: '700' }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text>
+      {anchoAdaptable >= 900 && <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 10, fontWeight: '700' }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text>}
       <ReproductorMusica T={T} C={C} playlistInicial={datos.playlistMusicaInicial} volumenInicial={datos.volumenMusicaInicial} repetirInicial={datos.repetirMusica} aleatorioInicial={datos.aleatorioMusica} pausarAlTerminar={datos.pausarMusicaAlTerminarTemporizador} alCambiarVolumen={valor => actualizarDato('volumenMusicaInicial', valor)} alCambiarRepetir={valor => actualizarDato('repetirMusica', valor)} alCambiarAleatorio={valor => actualizarDato('aleatorioMusica', valor)} sinBordes />
     </BarraTituloVentana>
     <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', overflow: 'hidden' }}>
@@ -2705,7 +2708,7 @@ export default function Inicio() {
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={abrirVentanaConfiguracion} accessibilityRole="button" accessibilityLabel="Configuración" title="Configuración" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Menu size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>Configuración</Text></Pressable></View>
       </View>
       </Animated.View>
-      <View style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>
+      <View dataSet={{ studyActivePage: paginaActiva }} style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>
     </View>
     {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Guardando tus cambios</Text><Text style={{ color: T.muted, fontSize: 11, marginTop: 5 }}>La ventana se cerrará cuando termine.</Text></View></View>}
     <ModalesInicio {...propsModales} />
