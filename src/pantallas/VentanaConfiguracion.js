@@ -90,7 +90,8 @@ export function VentanaConfiguracion() {
     if (!archivo) return;
     try {
       if (archivo.size > 50 * 1024 * 1024) { setMensaje('El respaldo supera el límite de 50 MB. Elige un archivo más pequeño.'); return; }
-      await accion({ tipo: 'importar', contenido: await archivo.text() });
+      const resultado = await accion({ tipo: 'importar', contenido: await archivo.text() });
+      if (resultado && !resultado.cancelada) setMensaje('Respaldo restaurado.');
     } catch (error) { console.error('Falló la lectura del respaldo seleccionado.', error?.name || 'Error'); setMensaje('No se pudo leer el archivo de respaldo. Comprueba que sea accesible y vuelve a seleccionarlo.'); }
   };
   const githubEstado = contexto.github?.estado || {};
@@ -108,7 +109,11 @@ export function VentanaConfiguracion() {
     alCambiarPausarMusica: valor => cambiar('pausarMusicaAlTerminarTemporizador', valor), alCambiarMostrarAppAlVencer: valor => cambiar('mostrarAppAlVencerTemporizador', valor), alCambiarReducirMovimiento: valor => cambiar('reducirMovimiento', valor),
     alCambiarArrastre: valor => cambiar('arrastrarHabilitado', valor),
     alCambiarMetaSemanal: valor => cambiar('metaSemanalMinutos', valor), alCambiarPreferenciasMetricas: valor => cambiar('preferenciasMetricas', valor),
-    alExportarRespaldo: () => void accion({ tipo: 'exportar' }), alImportarRespaldo: importar,
+    alExportarRespaldo: async () => {
+      const resultado = await accion({ tipo: 'exportar' });
+      if (resultado && !resultado.cancelada) setMensaje('Respaldo exportado.');
+    },
+    alImportarRespaldo: importar,
     github: {
       estado: githubEstado, token, mensaje: contexto.github?.mensaje || '', sincronizando: contexto.github?.sincronizando, conflicto: contexto.github?.conflicto,
       automatico: datos.sincronizacionGithub, alCambiarToken: setToken,
@@ -128,7 +133,7 @@ export function VentanaConfiguracion() {
       <Settings2 size={20} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 18, fontWeight: '900' }}>Configuración</Text></View>
       <Pressable onPress={restablecer} accessibilityRole="button" style={{ padding: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}><RotateCcw size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>Restaurar valores</Text></Pressable>
     </View>
-    {mensaje ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ color: T.orangeText || T.accentText, fontSize: 12, paddingHorizontal: 18, paddingTop: 8 }}>{mensaje}</Text> : null}
+    {mensaje ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ color: /^Respaldo (exportado|restaurado)\./.test(mensaje) ? T.accent2Text : T.orangeText || T.accentText, fontSize: 12, paddingHorizontal: 18, paddingTop: 8 }}>{mensaje}</Text> : null}
     {cargando ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: T.muted }}>Cargando preferencias…</Text></View> : <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30, gap: 12 }}>
       <Pressable dataSet={{ studySettingsBack: true }} onPress={() => window.electronAPI?.returnToMainFromSettings?.().catch(error => { console.error('No se pudo volver a la ventana principal.', error?.name || 'Error'); setMensaje('No se pudo volver a Study On. Vuelve a intentarlo.'); })} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 5 }}><ArrowLeft size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>Volver a Study On</Text></Pressable>
       <PanelConfiguracion {...props} />

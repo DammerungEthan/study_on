@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Palette, Redo2, Sigma, Table2, Trash2, Type, Underline, Undo2 } from 'lucide-react-native';
+import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, PaintBucket, Palette, Redo2, Sigma, Table2, Trash2, Type, Underline, Undo2 } from 'lucide-react-native';
 import { DialogoFormula } from './DialogoFormula';
 import { DialogoTabla, DialogoEnlace, DialogoExportar } from './DialogosEditorNotas';
 import { escaparHtml, vistaPreviaFormula, htmlFormula, obtenerCssKatex } from '../datos/formulas';
@@ -871,7 +871,7 @@ function ContenidoEditorNotas({
         {boton('Insertar enlace', Link2, abrirEnlace)}{boton('Insertar fórmula matemática', Sigma, abrirDialogoFormula)}{boton('Insertar tabla', Table2, abrirDialogoTabla)}{boton('Insertar imagen', ImagePlus, abrirSelectorImagen)}
         <View style={{ position: 'relative' }}>{boton('Colores de texto', Palette, () => setMenuColoresTexto(actual => !actual))}{menuColoresTexto && <View style={{ position: 'absolute', zIndex: 30, top: 34, left: 0, flexDirection: 'row', flexWrap: 'wrap', width: 156, gap: 5, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, boxShadow: '0 5px 18px #0006' }}>{['#202838', '#B42318', '#C2410C', '#A16207', '#15803D', '#0E7490', '#1D4ED8', '#7E22CE', '#BE185D'].map(color => <Pressable key={color} onPress={() => { aplicarColorTexto(color); setMenuColoresTexto(false); }} accessibilityRole="button" accessibilityLabel={`Aplicar color ${color}`} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: color === '#202838' ? 2 : 1, borderColor: T.line }} />)}<Pressable onPress={() => { setMenuColoresTexto(false); abrirSelectorColor(); }} accessibilityRole="button" accessibilityLabel="Elegir color personalizado" style={{ paddingHorizontal: 7, justifyContent: 'center', borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>Personalizado…</Text></Pressable></View>}</View>
         <input ref={entradaColorRef} type="color" value={colorTexto} onChange={aplicarColorTexto} aria-label="Elegir color del texto" title="Color del texto" style={{ display: 'none' }} />
-        {boton('Color de la hoja', Palette, () => setMenuColorHoja(true))}
+        {boton('Color de la hoja', PaintBucket, () => setMenuColorHoja(true))}
         {boton('Exportar nota', FileDown, () => setMenuExportar(v => !v))}
       </ScrollView>
       <input ref={entradaImagenRef} type="file" accept="image/*" style={{

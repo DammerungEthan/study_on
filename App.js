@@ -18,7 +18,7 @@ export default function App() {
       'lucide-play': 'Iniciar o reproducir', 'lucide-pause': 'Pausar',
       'lucide-download': 'Descargar o exportar', 'lucide-upload': 'Importar o cargar',
       'lucide-folder-plus': 'Crear carpeta', 'lucide-folder': 'Abrir carpeta',
-      'lucide-palette': 'Cambiar color', 'lucide-settings': 'Abrir configuración',
+      'lucide-palette': 'Cambiar color', 'lucide-paint-bucket': 'Cambiar el color de la hoja', 'lucide-settings': 'Abrir configuración',
       'lucide-calendar': 'Abrir calendario', 'lucide-clock': 'Temporizador',
       'lucide-arrow-down': 'Mover hacia abajo', 'lucide-arrow-up': 'Mover hacia arriba',
       'lucide-volume-2': 'Controlar música', 'lucide-music-2': 'Abrir música',

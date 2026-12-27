@@ -1,3 +1,4 @@
+import { estiloPestana } from './ElementosBase';
 import React from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { BookOpen, ChevronDown, ChevronLeft, Folder, FolderPlus, GripVertical, Plus, Trash2, X } from 'lucide-react-native';
@@ -38,7 +39,7 @@ export function PantallaApuntes(props) {
     paddingHorizontal: compacto ? 7 : 12,
     paddingTop: 0,
     paddingBottom: compacto ? 7 : 12
-  }}><View style={[C.panel, {
+  }}><View style={[{
       flex: 1,
       paddingHorizontal: compacto ? 9 : 12,
       paddingTop: compacto ? 6 : 8,
@@ -53,15 +54,14 @@ export function PantallaApuntes(props) {
       }}>
       <View style={{
           width: compacto ? '100%' : 230,
+          borderRightWidth: compacto ? 0 : 1,
+          borderColor: T.line,
+          paddingRight: compacto ? 0 : 8,
           minHeight: compacto ? 0 : 320,
           gap: 6
         }}>
-        <Pressable onPress={() => setAsignaturaAbierta(null)} accessibilityRole="button" style={[C.button, {
-            alignSelf: 'flex-start',
-            paddingVertical: 4,
-            paddingHorizontal: 9
-          }]}><ChevronLeft size={14} color="white" /><Text style={{
-              color: 'white',
+        <Pressable onPress={() => setAsignaturaAbierta(null)} accessibilityRole="button" dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}><ChevronLeft size={14} color={T.accent} /><Text style={{
+              color: T.accentText,
               fontWeight: '700',
               fontSize: 12
             }}>Atrás</Text></Pressable>
@@ -78,9 +78,10 @@ export function PantallaApuntes(props) {
             flex: 1,
             minHeight: 120,
             maxHeight: compacto ? 150 : undefined,
-            borderRadius: 10,
-            backgroundColor: T.panel2,
-            padding: 7,
+            borderTopWidth: 1,
+            borderColor: T.line,
+            paddingTop: 8,
+            paddingRight: compacto ? 0 : 6,
             gap: 5
           }}>
         <View style={{
@@ -100,7 +101,7 @@ export function PantallaApuntes(props) {
                   borderRadius: 8,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: T.panel
+                  backgroundColor: 'transparent'
                 }}><FolderPlus size={14} color={T.accent} /></Pressable><Pressable onPress={() => abrirFormularioNota()} accessibilityRole="button" accessibilityLabel="Crear nota" style={{
                   width: 26,
                   height: 26,
@@ -108,20 +109,13 @@ export function PantallaApuntes(props) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: T.accent
-                }}><Plus size={14} color="white" /></Pressable></View></View>
+                }}><Plus size={14} color={T.onAccent} /></Pressable></View></View>
         <View style={{
                 flexDirection: 'row',
                 flexWrap: 'wrap',
                 gap: 4
-              }}>{[['manual', 'Manual'], ['recientes', 'Recientes'], ['antiguas', 'Antiguas'], ['az', 'A–Z']].map(([valor, texto]) => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={valor} onPress={() => guardarOrdenArbol(valor)} style={{
-                  paddingHorizontal: 7,
-                  paddingVertical: 5,
-                  borderRadius: 7,
-                  backgroundColor: ordenArbol === valor ? T.accent + '30' : T.panel,
-                  borderWidth: 1,
-                  borderColor: ordenArbol === valor ? T.accent : T.line
-                }}><Text style={{
-                    color: ordenArbol === valor ? T.accentText : T.muted,
+              }}>{[['manual', 'Manual'], ['recientes', 'Recientes'], ['antiguas', 'Antiguas'], ['az', 'A–Z']].map(([valor, texto]) => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={valor} onPress={() => guardarOrdenArbol(valor)} style={[estiloPestana(T, ordenArbol === valor), { paddingHorizontal: 2 }]}><Text style={{
+                    color: ordenArbol === valor ? T.text : T.muted,
                     fontSize: 12,
                     fontWeight: '700'
                   }}>{texto}</Text></Pressable>)}</View>
@@ -141,9 +135,9 @@ export function PantallaApuntes(props) {
                 paddingHorizontal: 8,
                 paddingVertical: 7,
                 borderRadius: 8,
-                backgroundColor: notaActiva?.id === n.id ? T.accent + '30' : T.panel,
+                backgroundColor: notaActiva?.id === n.id ? T.accent + '25' : 'transparent',
                 borderWidth: 1,
-                borderColor: destinoArbol?.id === n.id ? T.accent : notaActiva?.id === n.id ? T.accent : T.line
+                borderColor: destinoArbol?.id === n.id ? T.accent : 'transparent'
               }}><View onMouseDown={iniciarArrastre('nota', n, null)} style={{
                   paddingVertical: 4,
                   cursor: 'grab'
@@ -163,7 +157,7 @@ export function PantallaApuntes(props) {
                     flexDirection: 'row',
                     alignItems: 'center',
                     borderRadius: 8,
-                    backgroundColor: T.panel
+                    backgroundColor: 'transparent'
                   }}>
                 <Pressable dataSet={claseFilaArbol('carpeta', carpeta)} {...propsDestinoArrastre('carpeta', carpeta)} onPress={() => manejarClicDespuesDeArrastre(() => {
                       setCarpetasAbiertas(actual => ({

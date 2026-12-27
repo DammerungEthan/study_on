@@ -2,7 +2,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-export function PanelHoy({ T, compacto, elementos }) {
+export function PanelHoy({ T, compacto, elementos, plan = [], alAbrirPlan }) {
   return <View style={{ gap: 8, paddingBottom: 12, borderBottomWidth: 1, borderColor: T.line }}>
     <Text accessibilityRole="header" style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>Para hoy</Text>
     <View style={{ flexDirection: compacto ? 'column' : 'row' }}>
@@ -22,5 +22,19 @@ export function PanelHoy({ T, compacto, elementos }) {
         {compacto ? null : <Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{detalle}</Text>}
       </Pressable>)}
     </View>
+    {plan.length ? <View style={{ borderTopWidth: 1, borderColor: T.line, paddingTop: 8 }}>
+      <Text accessibilityRole="header" style={{ color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 2 }}>Qué estudiar hoy</Text>
+      {plan.map(item => <Pressable
+        key={item.id}
+        onPress={() => alAbrirPlan(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.titulo}. ${item.detalle}`}
+        dataSet={{ studyPlainButton: true }}
+        style={{ flexDirection: compacto ? 'column' : 'row', alignItems: compacto ? 'flex-start' : 'center', gap: compacto ? 2 : 10, paddingVertical: 6, paddingHorizontal: compacto ? 0 : 12 }}
+      >
+        <Text style={{ color: T.accentText, fontSize: 13, fontWeight: '800' }}>{item.titulo}</Text>
+        <Text style={{ color: T.muted, fontSize: 12 }}>{item.detalle}</Text>
+      </Pressable>)}
+    </View> : null}
   </View>;
 }

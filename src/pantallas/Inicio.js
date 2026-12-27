@@ -26,6 +26,7 @@ import { ReproductorMusica } from '../componentes/ReproductorMusica';
 import { PanelSemestres } from '../componentes/Semestres';
 import { PanelSeguimientoSemanal } from '../componentes/PanelSeguimientoSemanal';
 import { PanelHoy } from '../componentes/PanelHoy';
+import { recomendarEstudio } from '../datos/planEstudio';
 import { useTemporizador } from '../ganchos/useTemporizador';
 import { useSincronizacionGithub } from '../ganchos/useSincronizacionGithub';
 import { useResumenEstudio } from '../ganchos/useResumenEstudio';
@@ -2055,7 +2056,12 @@ export default function Inicio() {
   const proximaEvaluacion = (datos.evaluaciones || [])
     .filter(item => !item.hecha && item.fecha >= fechaKey(new Date()))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
-  const panelHoy = <PanelHoy T={T} compacto={compacto} elementos={[{
+  const planHoy = recomendarEstudio({
+    evaluaciones: datos.evaluaciones || [], semestres: datos.semestres || [], proyectos: datos.proyectos || [],
+    mazos: datos.mazosEstudio || [], preguntas: datos.preguntasEstudio || [], historial: datos.historialRepasosEstudio || [],
+    hoy: fechaKey(new Date()), almacenamiento: typeof window !== 'undefined' ? window.localStorage : null
+  });
+  const panelHoy = <PanelHoy T={T} compacto={compacto} plan={planHoy} alAbrirPlan={item => abrirEstudioActivo(item.mazoId)} elementos={[{
     titulo: 'Tarjetas',
     valor: tarjetasPorRepasar ? `${tarjetasPorRepasar} por repasar` : 'Sin repasos pendientes',
     detalle: tarjetasNuevas ? `${tarjetasNuevas} sin estrenar` : 'Abrir mazos',
