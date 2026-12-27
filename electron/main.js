@@ -22,7 +22,11 @@ const carpetaAplicacion = path.resolve(__dirname, '..');
 const carpetaSmoke = process.env.STUDY_ON_SMOKE === '1'
   ? path.join(os.tmpdir(), `study-on-smoke-${process.pid}`)
   : null;
-if (carpetaSmoke) app.setPath('userData', path.join(carpetaSmoke, 'profile'));
+if (carpetaSmoke) {
+  app.setPath('userData', path.join(carpetaSmoke, 'profile'));
+  // Sin GPU (CI bajo Xvfb) capturePage falla con UnknownVizError.
+  app.disableHardwareAcceleration();
+}
 const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study-on-data' };
 const RUTA_RESPALDO_GITHUB = 'respaldo.json';
 const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
