@@ -11,7 +11,7 @@ const TarjetaEstadistica = memo(function TarjetaEstadistica({ titulo, valor, Ico
     borderRadius: 0
   }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Icono size={12} color={color} />
-      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 10, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
+      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 12, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
     </View><Text numberOfLines={1} style={{ fontSize: compacto ? 14 : 15, fontWeight: '800', color: T.text, marginTop: 5 }}>{valor}</Text>
   </View>;
 });
@@ -40,10 +40,10 @@ export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, ra
     return [periodo, segundos];
   })), [registros, rangos, temporizador?.target?.fecha, segundosEnCurso]);
   const definiciones = {
-    anio: ['Tiempo acumulado año', formatearAcumulado(acumulados.anio), iconos.anio, T.accent],
-    mes: ['Tiempo acumulado mes', formatearAcumulado(acumulados.mes), iconos.mes, T.accent2],
-    semana: ['Tiempo acumulado semana', formatearAcumulado(acumulados.semana), iconos.semana, T.orange],
-    dia: ['Tiempo acumulado día', formatearAcumulado(acumulados.dia), iconos.dia, T.pink],
+    anio: ['Este año', formatearAcumulado(acumulados.anio), iconos.anio, T.accent],
+    mes: ['Este mes', formatearAcumulado(acumulados.mes), iconos.mes, T.accent2],
+    semana: ['Esta semana', formatearAcumulado(acumulados.semana), iconos.semana, T.orange],
+    dia: ['Hoy', formatearAcumulado(acumulados.dia), iconos.dia, T.pink],
     racha: ['Racha', `${racha} ${racha === 1 ? 'día' : 'días'}`, iconos.racha, T.accent2]
   };
   const visibles = preferenciasMetricas?.visibles || Object.keys(definiciones);
@@ -84,7 +84,7 @@ function TarjetaResumen({
         <Text numberOfLines={2} style={{
         flex: 1,
         color: T.muted,
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700'
       }}>
           {titulo}
@@ -92,7 +92,7 @@ function TarjetaResumen({
       </View>
       <Text numberOfLines={1} style={{
       color: T.text,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '800',
       marginTop: 6
     }}>
@@ -100,7 +100,7 @@ function TarjetaResumen({
       </Text>
       <Text numberOfLines={1} style={{
       color: T.muted,
-      fontSize: 10,
+      fontSize: 12,
       marginTop: 2
     }}>
         {detalle}

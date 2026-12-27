@@ -80,11 +80,11 @@ export function ModalesInicio(props) {
         minWidth: 0
       }}><Text numberOfLines={1} style={{
           color: T.text,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '800'
         }}>{vistaArrastre.nombre}</Text><Text style={{
           color: T.accentText,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '700',
           marginTop: 2
         }}>Suelta sobre otra fila</Text></View><GripVertical size={14} color={T.accent} /></View>}
@@ -109,13 +109,13 @@ export function ModalesInicio(props) {
               fontWeight: '800'
             }}>Crear nota</Text><Text style={{
               color: T.muted,
-              fontSize: 10,
+              fontSize: 12,
               marginTop: 4
             }}>{borradorNota.carpetaId ? `Se guardará en ${carpetasAsignatura.find(c => c.id === borradorNota.carpetaId)?.nombre || 'la carpeta'}` : 'Define el nombre y el color de la hoja antes de crearla.'}</Text></View><View style={{
             gap: 6
           }}><Text style={{
               color: T.text,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '700'
             }}>Nombre</Text><TextInput autoFocus value={borradorNota.titulo} onChangeText={titulo => setBorradorNota(actual => ({
               ...actual,
@@ -133,7 +133,7 @@ export function ModalesInicio(props) {
             gap: 8
           }}><Text style={{
               color: T.text,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '700'
             }}>Color de la hoja</Text><View style={{
               flexDirection: 'row',
@@ -161,30 +161,30 @@ export function ModalesInicio(props) {
                   borderColor: color.borde
                 }} /><Text style={{
                   color: T.text,
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: borradorNota.colorHoja === color.id ? '800' : '600'
                 }}>{color.nombre}</Text></Pressable>)}</View></View><View style={{
             flexDirection: 'row',
             justifyContent: 'flex-end',
             gap: 8,
             marginTop: 2
-          }}><Pressable onPress={() => setModal('')} style={{
+          }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setModal('')} style={{
               paddingHorizontal: 13,
               paddingVertical: 9,
               borderRadius: 9,
               backgroundColor: T.panel2
             }}><Text style={{
                 color: T.muted,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: '700'
-              }}>Cancelar</Text></Pressable><Pressable disabled={!borradorNota.titulo.trim()} onPress={crearNotaAsignatura} style={{
+              }}>Cancelar</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} disabled={!borradorNota.titulo.trim()} onPress={crearNotaAsignatura} style={{
               paddingHorizontal: 14,
               paddingVertical: 9,
               borderRadius: 9,
               backgroundColor: borradorNota.titulo.trim() ? T.accent : T.accent + '66'
             }}><Text style={{
                 color: 'white',
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: '800'
               }}>Crear nota</Text></Pressable></View></Pressable></Pressable></Modal>
  <Modal transparent animationType="fade" visible={!!modal && modal !== 'nuevaNota'} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{
@@ -213,7 +213,7 @@ export function ModalesInicio(props) {
                 fontSize: 17
               }}>{modal === 'detalle' ? 'Detalle del bloque' : modal === 'proyecto' ? edicion?.id ? 'Editar proyecto' : 'Nuevo proyecto' : modal === 'tarea' ? 'Nueva tarea' : modal === 'editarTarea' ? 'Editar tarea' : modal === 'temporizador' ? 'Temporizador' : modal === 'eventoSemana' ? edicion?.id ? 'Editar evento semanal' : 'Nuevo evento semanal' : 'Bloque del timeline'}</Text><Text style={{
                 color: T.muted,
-                fontSize: 10,
+                fontSize: 12,
                 marginTop: 4
               }}>Se sincroniza con tus estadísticas</Text></View><BotonIcono onPress={() => setModal('')} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
  {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={(datos?.semestres || []).flatMap(semestre => semestre.asignaturas || [])} proyectos={datos?.proyectos || proyectos} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
@@ -320,20 +320,20 @@ export function ModalesInicio(props) {
             fontWeight: '800'
           }}>{confirmacion.titulo}</Text><Text style={{
             color: T.muted,
-            fontSize: 11
+            fontSize: 12
           }}>{confirmacion.mensaje}</Text><View style={{
             flexDirection: 'row',
             justifyContent: 'flex-end',
             gap: 8
-          }}><Pressable onPress={() => setConfirmacion(null)} style={{
+          }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setConfirmacion(null)} style={{
               paddingHorizontal: 12,
               paddingVertical: 9,
               borderRadius: 8,
               backgroundColor: T.panel2
             }}><Text style={{
                 color: T.text,
-                fontSize: 10
-              }}>Cancelar</Text></Pressable><Pressable onPress={() => {
+                fontSize: 12
+              }}>Cancelar</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => {
               const accion = confirmacion.accion;
               setConfirmacion(null);
               accion();
@@ -341,12 +341,12 @@ export function ModalesInicio(props) {
               paddingHorizontal: 12,
               paddingVertical: 9,
               borderRadius: 8,
-              backgroundColor: T.danger
+              backgroundColor: confirmacion.etiqueta ? T.accent : T.danger
             }}><Text style={{
-                color: '#fff',
-                fontSize: 10,
+                color: confirmacion.etiqueta ? T.onAccent : T.onDanger,
+                fontSize: 12,
                 fontWeight: '800'
-              }}>Eliminar</Text></Pressable></View></Pressable></Pressable></Modal>}
+              }}>{confirmacion.etiqueta || 'Eliminar'}</Text></Pressable></View></Pressable></Pressable></Modal>}
  {aviso ? <Pressable onPress={() => setAviso('')} accessibilityRole="alert" accessibilityLabel={`Aviso: ${aviso}. Toca para cerrar.`} style={{
       position: 'absolute',
       left: 16,
@@ -360,7 +360,7 @@ export function ModalesInicio(props) {
       borderColor: T.accent
     }}><Text style={{
         color: T.text,
-        fontSize: 11
+        fontSize: 12
       }}>{aviso}</Text></Pressable> : null}
  </>;
 }

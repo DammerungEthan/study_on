@@ -38,7 +38,7 @@ export function CuadriculaCalendario({
         evaluacionesDia = key ? evaluacionesPorFecha.get(key) || [] : [],
         tieneEvaluacion = evaluacionesDia.length > 0,
         titulosEvaluaciones = evaluacionesDia.map(item => item.titulo).filter(Boolean).join(', ');
-      return <Pressable key={i} onPress={() => valid && onSelect(d)} style={{
+      return <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={i} onPress={() => valid && onSelect(d)} style={{
         width: '14.285%',
         height: compacto ? 30 : 40,
         alignItems: 'center',

@@ -35,7 +35,7 @@ export function DialogoTabla(props) {
             fontWeight: '800'
           }}>Insertar tabla</Text><Text style={{
             color: T.muted,
-            fontSize: 10,
+            fontSize: 12,
             marginTop: 3
           }}>Elige la cantidad de filas y columnas.</Text></View><View style={{
           flexDirection: 'row',
@@ -45,7 +45,7 @@ export function DialogoTabla(props) {
             gap: 5
           }}><Text style={{
               color: T.text,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '700'
             }}>Filas</Text><TextInput value={filas} onChangeText={alCambiarFilas} keyboardType="number-pad" selectTextOnFocus accessibilityLabel="Cantidad de filas" style={{
               color: T.text,
@@ -62,7 +62,7 @@ export function DialogoTabla(props) {
             gap: 5
           }}><Text style={{
               color: T.text,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '700'
             }}>Columnas</Text><TextInput value={columnas} onChangeText={alCambiarColumnas} keyboardType="number-pad" selectTextOnFocus accessibilityLabel="Cantidad de columnas" style={{
               color: T.text,
@@ -76,26 +76,26 @@ export function DialogoTabla(props) {
               fontSize: 12
             }} /></View></View><Text style={{
           color: T.muted,
-          fontSize: 10,
+          fontSize: 12,
           textAlign: 'center'
         }}>{(() => { const medida = normalizarDimensionesTabla(filas, columnas); return `${medida.filas} filas × ${medida.columnas} columnas (${medida.celdas} celdas; máximo 120)`; })()}</Text><View style={{
           flexDirection: 'row',
           justifyContent: 'flex-end',
           gap: 8
-        }}><Pressable onPress={() => alCerrar()} style={{
+        }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => alCerrar()} style={{
             paddingHorizontal: 12,
             paddingVertical: 9
           }}><Text style={{
               color: T.muted,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '700'
-            }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
+            }}>Cancelar</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alInsertar} style={{
             paddingHorizontal: 13,
             paddingVertical: 9,
             backgroundColor: T.accent
           }}><Text style={{
               color: 'white',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '800'
             }}>Insertar tabla</Text></Pressable></View></Pressable></Pressable></Modal>;
 }
@@ -154,19 +154,19 @@ export function DialogoEnlace(props) {
           flexDirection: 'row',
           justifyContent: 'flex-end',
           gap: 8
-        }}><Pressable onPress={() => alCerrar()} style={{
+        }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => alCerrar()} style={{
             paddingHorizontal: 12,
             paddingVertical: 9
           }}><Text style={{
               color: T.muted,
-              fontSize: 10
-            }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
+              fontSize: 12
+            }}>Cancelar</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alInsertar} style={{
             paddingHorizontal: 13,
             paddingVertical: 9,
             backgroundColor: T.accent
           }}><Text style={{
               color: 'white',
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: '800'
             }}>Insertar</Text></Pressable></View></Pressable></Pressable></Modal>;
 }
@@ -199,9 +199,9 @@ export function DialogoExportar(props) {
           fontWeight: '800'
         }}>Exportar nota</Text><Text style={{
           color: T.muted,
-          fontSize: 10,
+          fontSize: 12,
           marginBottom: 3
-        }}>Elige el formato y luego la ruta donde guardar.</Text>{[['Markdown (.md)', 'md'], ['Documento PDF', 'pdf'], ['Texto plano (.txt)', 'txt']].map(([etiqueta, formato]) => <Pressable key={formato} onPress={() => alExportar(formato)} style={({
+        }}>Elige el formato y luego la ruta donde guardar.</Text>{[['Markdown (.md)', 'md'], ['Documento PDF', 'pdf'], ['Texto plano (.txt)', 'txt']].map(([etiqueta, formato]) => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={formato} onPress={() => alExportar(formato)} style={({
           hovered,
           pressed
         }) => ({
@@ -214,13 +214,13 @@ export function DialogoExportar(props) {
             color: T.text,
             fontSize: 12,
             fontWeight: '700'
-          }}>{etiqueta}</Text></Pressable>)}<Pressable onPress={() => alCerrar()} style={{
+          }}>{etiqueta}</Text></Pressable>)}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => alCerrar()} style={{
           alignSelf: 'flex-end',
           marginTop: 3,
           paddingHorizontal: 12,
           paddingVertical: 8
         }}><Text style={{
             color: T.muted,
-            fontSize: 10
+            fontSize: 12
           }}>Cancelar</Text></Pressable></Pressable></Pressable></Modal>;
 }

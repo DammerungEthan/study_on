@@ -169,7 +169,7 @@ test('las acciones principales de estudio activo usan tipografía legible y tama
   assert.ok(ventana.includes("fontSize: 12, fontWeight: '800' }}>Crear tarjeta"));
   assert.ok(panel.includes("fontSize: 12, fontWeight: '800' }}>Repasar · {vencidas.length}"));
   assert.ok(panel.includes("fontSize: 12, fontWeight: '800' }}>Nuevas hoy · {nuevasHoy.length}"));
-  assert.ok(panel.includes("fontSize: 11, fontWeight: '700' }}>Practicar todo el mazo"));
+  assert.ok(panel.includes("fontSize: 12, fontWeight: '700' }}>Practicar todo el mazo"));
 });
 
 test('la lista de materias y sus acciones académicas tienen tamaño legible', () => {
@@ -185,7 +185,7 @@ test('los filtros de proyectos universitarios y acciones de evaluación son legi
   const componente = fs.readFileSync('src/componentes/PanelUniversidad.js', 'utf8');
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)"));
   assert.ok(componente.includes('placeholder="Buscar proyecto o asignatura" placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 100, color: T.text, fontSize: 12'));
-  assert.ok(componente.includes('fontSize: 11 }}>Recientes</Text>'));
+  assert.ok(componente.includes('fontSize: 12 }}>Recientes</Text>'));
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{mostrarHistorialEvaluaciones ? 'Próximas' : 'Historial'}"));
 });
 
@@ -202,16 +202,16 @@ test('nombres de proyecto y evaluación y su acción de guardado tienen jerarqu�
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{proyecto.nombre}</Text>"));
   assert.ok(componente.includes("fontSize: 12, fontWeight: '800' }}>{item.tipo || 'Evaluación'} · {item.titulo}</Text>"));
   assert.ok(componente.includes("fontWeight: '700', fontSize: 12 }}>{guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}"));
-  assert.ok(componente.includes("fontSize: 11, fontWeight: '700' }}>{tipo}</Text>"));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{tipo}</Text>"));
 });
 
 test('los campos y herramientas frecuentes del formulario de tarjeta no usan tamaño de metadato', () => {
   const componente = fs.readFileSync('src/componentes/PanelEstudioActivo.js', 'utf8');
   for (const etiqueta of ['Mazo', 'Nota relacionada', 'Tema opcional', 'Tipo de ejercicio', 'Pista opcional']) {
-    assert.ok(componente.includes(`fontSize: 11, fontWeight: '700' }}>${etiqueta}</Text>`), etiqueta);
+    assert.ok(componente.includes(`fontSize: 12, fontWeight: '700' }}>${etiqueta}</Text>`), etiqueta);
   }
-  assert.ok(componente.includes("fontSize: 11, fontWeight: '700' }}>Fórmula</Text>"));
-  assert.ok(componente.includes("fontSize: 11, fontWeight: 700, cursor: 'pointer' }}><ImagePlus size={13} /> Imagen"));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>Fórmula</Text>"));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: 700, cursor: 'pointer' }}><ImagePlus size={13} /> Imagen"));
 });
 
 test('cada icono lucide usado por Study On tiene una descripción contextual para tooltip', () => {

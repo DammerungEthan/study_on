@@ -98,7 +98,7 @@ export function BotonIcono({
   onPress,
   style
 }) {
-  return <Pressable onPress={onPress} style={[{
+  return <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onPress} style={[{
     width: 38,
     height: 38,
     borderRadius: 13,
@@ -118,7 +118,7 @@ export function Etiqueta({
     paddingHorizontal: 10,
     paddingVertical: 5
   }}><Text style={{
-      fontSize: 11,
+      fontSize: 12,
       color: c,
       fontWeight: '700'
     }}>{children}</Text></View>;

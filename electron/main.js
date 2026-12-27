@@ -1364,7 +1364,9 @@ async function abrirVentana() {
           }
         }
       }
-      if (process.exitCode !== 1) {
+      // El paquete no incluye src/: esta comprobación solo corre desde el código fuente.
+      if (app.isPackaged) console.log('Smoke test: bloqueo de imágenes remotas omitido en el paquete.');
+      if (process.exitCode !== 1 && !app.isPackaged) {
         const servidorHttp = require('node:http').createServer();
         let solicitudesImagen = 0;
         servidorHttp.on('request', (_solicitud, respuesta) => {

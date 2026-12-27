@@ -39,7 +39,7 @@ class LimiteErroresEditor extends React.Component {
         fontWeight: '800'
       }}>No se pudo abrir esta nota</Text><Text style={{
         color: this.props.T.muted,
-        fontSize: 11
+        fontSize: 12
       }}>Ocurrió un error al mostrar el editor. Reintenta; el contenido guardado no se elimina.</Text><Pressable accessibilityRole="button" onPress={() => this.setState({
         error: null
       })} style={{
@@ -50,7 +50,7 @@ class LimiteErroresEditor extends React.Component {
         backgroundColor: this.props.T.accent
       }}><Text style={{
           color: 'white',
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '700'
         }}>Reintentar</Text></Pressable></View>;
   }
@@ -422,7 +422,7 @@ function ContenidoEditorNotas({
     justifyContent: 'center',
     backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent'
   })}><Icono size={15} color={T.text} /></Pressable>;
-  const botonTexto = (etiqueta, texto, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({ etiqueta, x: medida / 2 })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} dataSet={{ studyNoteToolbarButton: true }} style={({ hovered, pressed }) => ({ width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent' })}><Text style={{ color: T.text, fontSize: 9, fontWeight: '800' }}>{texto}</Text></Pressable>;
+  const botonTexto = (etiqueta, texto, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({ etiqueta, x: medida / 2 })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} dataSet={{ studyNoteToolbarButton: true }} style={({ hovered, pressed }) => ({ width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent' })}><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>{texto}</Text></Pressable>;
   const abrirSelectorImagen = () => {
     guardarSeleccion();
     entradaImagenRef.current?.click();
@@ -854,10 +854,10 @@ function ContenidoEditorNotas({
             background: T.panel2,
             border: `1px solid ${T.line}`,
             borderRadius: 5,
-            fontSize: 11
+            fontSize: 12
           }} /><Text style={{
             color: T.muted,
-            fontSize: 10
+            fontSize: 12
           }}>{tamanoTexto} px</Text></View>}
         {boton('Lista con viñetas', List, () => ejecutar('insertUnorderedList'))}{boton('Lista numerada', ListOrdered, () => ejecutar('insertOrderedList'))}
         {boton('Alineación del párrafo', AlignLeft, () => setMenuAlineacion(true))}
@@ -869,7 +869,7 @@ function ContenidoEditorNotas({
           marginVertical: 3
         }} />
         {boton('Insertar enlace', Link2, abrirEnlace)}{boton('Insertar fórmula matemática', Sigma, abrirDialogoFormula)}{boton('Insertar tabla', Table2, abrirDialogoTabla)}{boton('Insertar imagen', ImagePlus, abrirSelectorImagen)}
-        <View style={{ position: 'relative' }}>{boton('Colores de texto', Palette, () => setMenuColoresTexto(actual => !actual))}{menuColoresTexto && <View style={{ position: 'absolute', zIndex: 30, top: 34, left: 0, flexDirection: 'row', flexWrap: 'wrap', width: 156, gap: 5, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, boxShadow: '0 5px 18px #0006' }}>{['#202838', '#B42318', '#C2410C', '#A16207', '#15803D', '#0E7490', '#1D4ED8', '#7E22CE', '#BE185D'].map(color => <Pressable key={color} onPress={() => { aplicarColorTexto(color); setMenuColoresTexto(false); }} accessibilityRole="button" accessibilityLabel={`Aplicar color ${color}`} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: color === '#202838' ? 2 : 1, borderColor: T.line }} />)}<Pressable onPress={() => { setMenuColoresTexto(false); abrirSelectorColor(); }} accessibilityRole="button" accessibilityLabel="Elegir color personalizado" style={{ paddingHorizontal: 7, justifyContent: 'center', borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>Personalizado…</Text></Pressable></View>}</View>
+        <View style={{ position: 'relative' }}>{boton('Colores de texto', Palette, () => setMenuColoresTexto(actual => !actual))}{menuColoresTexto && <View style={{ position: 'absolute', zIndex: 30, top: 34, left: 0, flexDirection: 'row', flexWrap: 'wrap', width: 156, gap: 5, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, boxShadow: '0 5px 18px #0006' }}>{['#202838', '#B42318', '#C2410C', '#A16207', '#15803D', '#0E7490', '#1D4ED8', '#7E22CE', '#BE185D'].map(color => <Pressable key={color} onPress={() => { aplicarColorTexto(color); setMenuColoresTexto(false); }} accessibilityRole="button" accessibilityLabel={`Aplicar color ${color}`} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: color === '#202838' ? 2 : 1, borderColor: T.line }} />)}<Pressable onPress={() => { setMenuColoresTexto(false); abrirSelectorColor(); }} accessibilityRole="button" accessibilityLabel="Elegir color personalizado" style={{ paddingHorizontal: 7, justifyContent: 'center', borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>Personalizado…</Text></Pressable></View>}</View>
         <input ref={entradaColorRef} type="color" value={colorTexto} onChange={aplicarColorTexto} aria-label="Elegir color del texto" title="Color del texto" style={{ display: 'none' }} />
         {boton('Color de la hoja', Palette, () => setMenuColorHoja(true))}
         {boton('Exportar nota', FileDown, () => setMenuExportar(v => !v))}
@@ -899,11 +899,11 @@ function ContenidoEditorNotas({
         borderBottomColor: T.line
       }}><Text style={{
           color: T.muted,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '700'
         }}>Imagen</Text><Text style={{
           color: T.text,
-          fontSize: 10,
+          fontSize: 12,
           width: 31
         }}>{anchoImagen}%</Text><input type="range" min="10" max="100" value={anchoImagen} aria-label="Cambiar tamaño de imagen" title="Cambiar tamaño de imagen" onChange={evento => cambiarAnchoImagen(evento.target.value)} style={{
           width: 120,
@@ -946,7 +946,7 @@ function ContenidoEditorNotas({
         elevation: 8
       }}><Text style={{
           color: '#ffffff',
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '700'
         }}>{tooltip.etiqueta}</Text></View>}
     <ScrollView ref={hojaScrollRef} style={{
@@ -1017,7 +1017,7 @@ function ContenidoEditorNotas({
             borderTopWidth: 1,
             borderTopColor: temaHoja.borde,
             color: '#98a1af',
-            fontSize: 10,
+            fontSize: 12,
             textAlign: 'center'
           }}>STUDY ON · TAMAÑO CARTA</Text>
       </View>
@@ -1027,7 +1027,7 @@ function ContenidoEditorNotas({
       <Pressable onPress={() => setMenuAlineacion(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
           <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Alineación del párrafo</Text>
-          {[['left', 'Alinear a la izquierda', 'justifyLeft'], ['center', 'Centrar', 'justifyCenter'], ['right', 'Alinear a la derecha', 'justifyRight'], ['justify', 'Justificar', 'justifyFull']].map(([idOpcion, etiqueta, comando]) => <Pressable key={idOpcion} onPress={() => { ejecutar(comando); setMenuAlineacion(false); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 11 }}>{etiqueta}</Text></Pressable>)}
+          {[['left', 'Alinear a la izquierda', 'justifyLeft'], ['center', 'Centrar', 'justifyCenter'], ['right', 'Alinear a la derecha', 'justifyRight'], ['justify', 'Justificar', 'justifyFull']].map(([idOpcion, etiqueta, comando]) => <Pressable key={idOpcion} onPress={() => { ejecutar(comando); setMenuAlineacion(false); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{etiqueta}</Text></Pressable>)}
         </Pressable>
       </Pressable>
     </Modal>
@@ -1035,7 +1035,7 @@ function ContenidoEditorNotas({
       <Pressable onPress={() => setMenuEspaciado(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
           <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Espaciado entre líneas</Text>
-          {[['1.25', 'Compacto · 1,25'], ['1.5', 'Normal · 1,5'], ['1.75', 'Amplio · 1,75'], ['2', 'Doble · 2']].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 11, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accentText, fontSize: 11, fontWeight: '800' }}>Actual</Text> : null}</Pressable>)}
+          {[['1.25', 'Compacto · 1,25'], ['1.5', 'Normal · 1,5'], ['1.75', 'Amplio · 1,75'], ['2', 'Doble · 2']].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Actual</Text> : null}</Pressable>)}
         </Pressable>
       </Pressable>
     </Modal>
@@ -1059,7 +1059,7 @@ function ContenidoEditorNotas({
         }}>
           <View>
             <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>Color de la hoja</Text>
-            <Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Elige un tono para esta nota.</Text>
+            <Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>Elige un tono para esta nota.</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {COLORES_HOJA.map(color => <Pressable key={color.id} onPress={() => {
@@ -1076,9 +1076,9 @@ function ContenidoEditorNotas({
               backgroundColor: T.panel2,
               borderWidth: colorHoja === color.id ? 2 : 1,
               borderColor: colorHoja === color.id ? T.accent : T.line
-            }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.fondo, borderWidth: 1, borderColor: color.borde }} /><Text numberOfLines={1} style={{ color: T.text, fontSize: 10 }}>{color.nombre}</Text></Pressable>)}
+            }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.fondo, borderWidth: 1, borderColor: color.borde }} /><Text numberOfLines={1} style={{ color: T.text, fontSize: 12 }}>{color.nombre}</Text></Pressable>)}
           </View>
-          <Pressable onPress={() => setMenuColorHoja(false)} style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Cerrar</Text></Pressable>
+          <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setMenuColorHoja(false)} style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>Cerrar</Text></Pressable>
         </Pressable>
       </Pressable>
     </Modal>
@@ -1087,10 +1087,10 @@ function ContenidoEditorNotas({
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <View style={{ width: '100%', maxWidth: 420, padding: 18, gap: 12, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
           <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>¿Abrir este enlace?</Text>
-          <Text selectable style={{ color: T.muted, fontSize: 11 }}>{enlacePendiente}</Text>
+          <Text selectable style={{ color: T.muted, fontSize: 12 }}>{enlacePendiente}</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-            <Pressable onPress={() => setEnlacePendiente('')} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>Cancelar</Text></Pressable>
-            <Pressable onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (!href) return; if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 10, fontWeight: '800' }}>Abrir enlace</Text></Pressable>
+            <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setEnlacePendiente('')} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>Cancelar</Text></Pressable>
+            <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (!href) return; if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>Abrir enlace</Text></Pressable>
           </View>
         </View>
       </View>
@@ -1119,7 +1119,7 @@ function ContenidoEditorNotas({
         elevation: 12
       }}><Text selectable style={{
           color: T.text,
-          fontSize: 11
+          fontSize: 12
         }}>{avisoExportar}</Text></View></View> : null}
   </View>;
 }

@@ -126,11 +126,11 @@ export function VentanaConfiguracion() {
     <BarraTituloVentana T={T} titulo="Study On" />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 13, borderBottomWidth: 1, borderColor: T.line }}>
       <Settings2 size={20} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 18, fontWeight: '900' }}>Configuración</Text></View>
-      <Pressable onPress={restablecer} accessibilityRole="button" style={{ padding: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}><RotateCcw size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 10, fontWeight: '700' }}>Restaurar valores</Text></Pressable>
+      <Pressable onPress={restablecer} accessibilityRole="button" style={{ padding: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}><RotateCcw size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>Restaurar valores</Text></Pressable>
     </View>
-    {mensaje ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ color: T.orangeText || T.accentText, fontSize: 10, paddingHorizontal: 18, paddingTop: 8 }}>{mensaje}</Text> : null}
+    {mensaje ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ color: T.orangeText || T.accentText, fontSize: 12, paddingHorizontal: 18, paddingTop: 8 }}>{mensaje}</Text> : null}
     {cargando ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: T.muted }}>Cargando preferencias…</Text></View> : <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30, gap: 12 }}>
-      <Pressable dataSet={{ studySettingsBack: true }} onPress={() => window.electronAPI?.returnToMainFromSettings?.().catch(error => { console.error('No se pudo volver a la ventana principal.', error?.name || 'Error'); setMensaje('No se pudo volver a Study On. Vuelve a intentarlo.'); })} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 5 }}><ArrowLeft size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 10, fontWeight: '700' }}>Volver a Study On</Text></Pressable>
+      <Pressable dataSet={{ studySettingsBack: true }} onPress={() => window.electronAPI?.returnToMainFromSettings?.().catch(error => { console.error('No se pudo volver a la ventana principal.', error?.name || 'Error'); setMensaje('No se pudo volver a Study On. Vuelve a intentarlo.'); })} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 5 }}><ArrowLeft size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>Volver a Study On</Text></Pressable>
       <PanelConfiguracion {...props} />
     </ScrollView>}
   </SafeAreaView>;

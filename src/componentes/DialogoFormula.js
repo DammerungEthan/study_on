@@ -40,7 +40,7 @@ export function DialogoFormula({
         fontWeight: '800'
       }}>{editando ? 'Editar fórmula matemática' : 'Fórmula matemática'}</Text><Text style={{
         color: T.muted,
-        fontSize: 10
+        fontSize: 12
       }}>Escribe LaTeX; se renderiza igual en la vista previa y en la nota.</Text><TextInput value={formula} onChangeText={onChange} multiline placeholder="Ej.: \\int_{a}^{b} \\frac{\\sqrt{x}}{b}\\,dx" placeholderTextColor={T.muted} style={{
         minHeight: 68,
         color: T.text,
@@ -55,7 +55,7 @@ export function DialogoFormula({
         gap: 6
       }}><Text style={{
           color: T.muted,
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: '800',
           textTransform: 'uppercase',
           letterSpacing: 0.7
@@ -84,7 +84,7 @@ export function DialogoFormula({
         flexDirection: 'row',
         flexWrap: 'wrap',
         gap: 6
-      }}>{['\\frac{a}{b}', '\\sqrt{x}', 'x^{n}', 'x_{i}', '\\sum_{i=1}^{n}', '\\int_{a}^{b}', '\\lim_{x\\to 0}', '\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}', '\\alpha', '\\beta', '\\theta', '\\pi', '\\infty', '\\pm', '\\times', '\\div', '\\le', '\\ge', '\\ne', '\\approx', '\\partial', '\\nabla', '\\log', '\\sin', '\\cos', '\\forall', '\\exists', '\\cup', '\\cap'].map(plantilla => <Pressable key={plantilla} onPress={() => onChange(actual => actual ? `${actual} ${plantilla}` : plantilla)} style={{
+      }}>{['\\frac{a}{b}', '\\sqrt{x}', 'x^{n}', 'x_{i}', '\\sum_{i=1}^{n}', '\\int_{a}^{b}', '\\lim_{x\\to 0}', '\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}', '\\alpha', '\\beta', '\\theta', '\\pi', '\\infty', '\\pm', '\\times', '\\div', '\\le', '\\ge', '\\ne', '\\approx', '\\partial', '\\nabla', '\\log', '\\sin', '\\cos', '\\forall', '\\exists', '\\cup', '\\cap'].map(plantilla => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={plantilla} onPress={() => onChange(actual => actual ? `${actual} ${plantilla}` : plantilla)} style={{
           paddingHorizontal: 9,
           paddingVertical: 7,
           borderRadius: 7,
@@ -93,28 +93,28 @@ export function DialogoFormula({
           borderColor: T.line
         }}><Text style={{
             color: T.text,
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: 'serif'
           }}>{plantilla}</Text></Pressable>)}</ScrollView><View style={{
         flexDirection: 'row',
         justifyContent: 'flex-end',
         gap: 8
-      }}><Pressable onPress={alCerrar} style={{
+      }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alCerrar} style={{
           paddingHorizontal: 12,
           paddingVertical: 9,
           borderRadius: 8,
           backgroundColor: T.panel2
         }}><Text style={{
             color: T.muted,
-            fontSize: 10
-          }}>Cancelar</Text></Pressable><Pressable onPress={alInsertar} style={{
+            fontSize: 12
+          }}>Cancelar</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alInsertar} style={{
           paddingHorizontal: 13,
           paddingVertical: 9,
           borderRadius: 8,
           backgroundColor: T.accent
         }}><Text style={{
             color: T.onAccent,
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: '800'
           }}>Insertar fórmula</Text></Pressable></View></View></View>;
 }

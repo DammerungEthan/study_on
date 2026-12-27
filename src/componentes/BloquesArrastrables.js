@@ -117,11 +117,11 @@ export function EventoSemanalArrastrable({
       paddingTop: 5,
       flex: 1
     }}><Text numberOfLines={2} style={{
-        fontSize: 10,
+        fontSize: 12,
         color: T.text,
         fontWeight: '700'
       }}>{evento.titulo}</Text><Text style={{
-        fontSize: 10,
+        fontSize: 12,
         color: T.muted
       }}>{arrastre.activo ? `${new Intl.DateTimeFormat('es', {
           weekday: 'short',
@@ -287,11 +287,11 @@ export function BloqueTimelineArrastrable({
       cursor: enabled ? 'grab' : 'pointer',
       ...common
     }}><Text numberOfLines={1} style={{
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '800',
         color: col
       }}>{block.titulo || project.nombre}</Text>{(moving || diasVista !== null) && <Text numberOfLines={1} style={{
-        fontSize: 10,
+        fontSize: 12,
         color: T.text
       }}>{moving ? `${new Intl.DateTimeFormat('es', {
           day: 'numeric',

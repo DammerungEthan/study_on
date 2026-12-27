@@ -50,33 +50,33 @@ export function PanelSeguimientoSemanal({ registros, tareas, eventos, rango, tem
     <View style={{ width: `${porcentaje}%`, height: '100%', borderRadius: 3, backgroundColor: T.accent }} />
   </View>;
 
-  return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, padding: 14, gap: 10 }]}>
+  return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, borderRadius: 0, padding: 14, gap: 10 }]}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         <CalendarClock size={14} color={T.accent} />
         <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Planificado y estudiado</Text>
       </View>
-      <Text style={{ color: T.muted, fontSize: 10 }}>Semana del {etiquetaSemana}</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>Semana del {etiquetaSemana}</Text>
     </View>
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1, padding: 9, borderBottomWidth: 1, borderColor: T.line }}>
-        <Text style={{ color: T.muted, fontSize: 10 }}>Planificado</Text>
+        <Text style={{ color: T.muted, fontSize: 12 }}>Planificado</Text>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{formatearAcumulado(resumen.planificado * 60)}</Text>
       </View>
       <View style={{ flex: 1, padding: 9, borderBottomWidth: 1, borderColor: T.line }}>
-        <Text style={{ color: T.muted, fontSize: 10 }}>Estudiado</Text>
+        <Text style={{ color: T.muted, fontSize: 12 }}>Estudiado</Text>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{formatearAcumulado(resumen.estudiado)}</Text>
       </View>
     </View>
     {resumen.planificado > 0 && <View style={{ gap: 5 }}>
       {barra(porcentajePlan)}
-      <Text style={{ color: T.muted, fontSize: 10 }}>{Math.round(porcentajePlan)}% del tiempo estimado</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>{Math.round(porcentajePlan)}% del tiempo estimado</Text>
     </View>}
     {metaSegundos > 0 && <View style={{ gap: 5 }}>
       {barra(porcentajeMeta)}
-      <Text style={{ color: T.muted, fontSize: 10 }}>Meta semanal: {formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>Meta semanal: {formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
     </View>}
-    <Text style={{ color: T.muted, fontSize: 10, lineHeight: 12 }}>
+    <Text style={{ color: T.muted, fontSize: 12, lineHeight: 12 }}>
       Planeado = estimaciones de tareas (incluidas las completadas) + duración de eventos horarios; puede haber solapamientos. Todas las sesiones cuentan en el total, tengan o no proyecto o asignatura; las pausas no suman.
     </Text>
   </View>;

@@ -25,7 +25,8 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
 
     #root { zoom: ${escalaSegura}%; }
 
-    #root [dir="auto"] {
+    /* Los diálogos se montan fuera de #root: usan el mismo tipo de letra. */
+    body [dir="auto"] {
       font-family: ${tipografia.familia} !important;
       letter-spacing: .005em;
       ${realceTextoClaro}
@@ -54,8 +55,8 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
         box-shadow 150ms ease, color 150ms ease, transform 150ms ease;
     }
 
-    button:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]),
-    [role="button"]:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]) {
+    button:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]):not([data-study-plain-button]),
+    [role="button"]:not([data-study-project-tree-toggle]):not([data-study-project-tree-name]):not([data-study-project-tree-add]):not([data-study-main-menu]):not([data-study-music-track-title]):not([data-study-music-track-action]):not([data-study-window-control]):not([data-study-window-action]):not([data-study-deck-group-heading]):not([data-study-plain-button]) {
       border-radius: ${controles.radioControl}px !important;
       border-width: 0 !important;
       border-style: none !important;
