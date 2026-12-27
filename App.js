@@ -53,7 +53,8 @@ export default function App() {
     const describir = boton => {
       if (!(boton instanceof HTMLElement) || (boton.hasAttribute('title') && boton.dataset.studyTooltip !== 'true')) return;
       const accesible = boton.getAttribute('aria-label') || boton.getAttribute('data-tooltip');
-      const texto = (boton.innerText || boton.textContent || '').replace(/\s+/g, ' ').trim();
+      // textContent y no innerText: innerText obliga a recalcular la pantalla.
+      const texto = (boton.textContent || '').replace(/\s+/g, ' ').trim();
       const icono = boton.querySelector('svg')?.getAttribute('class')?.split(/\s+/).find(clase => clase.startsWith('lucide-'));
       const descripcion = accesible || (texto && texto.length <= 100 ? texto : '') || descripcionesIconos[icono] || 'Acción de Study On';
       boton.setAttribute('title', descripcion);

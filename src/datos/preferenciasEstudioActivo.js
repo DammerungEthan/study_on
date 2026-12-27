@@ -114,18 +114,32 @@ export const guardarSesionRepaso = (mazoId, sesion, almacenamiento) => {
   } catch { return false; }
 };
 
+// Índice por mazo y fecha: sin él, cada mazo recorre todo el historial.
+const indices = new WeakMap();
+const eventosDelDia = (historial, mazoId, fecha) => {
+  if (!Array.isArray(historial) || typeof mazoId !== 'string' || !mazoId || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) return [];
+  let indice = indices.get(historial);
+  if (!indice || indice.largo !== historial.length) {
+    indice = { largo: historial.length, porDia: new Map() };
+    for (const evento of historial) {
+      if (!evento) continue;
+      const clave = `${evento.fecha}|${evento.asignaturaId}`;
+      const lista = indice.porDia.get(clave);
+      if (lista) lista.push(evento); else indice.porDia.set(clave, [evento]);
+    }
+    indices.set(historial, indice);
+  }
+  return indice.porDia.get(`${fecha}|${mazoId}`) || [];
+};
+
 export const resumirCuotaRepasosDiaria = (historial, mazoId, fecha, meta = META_REPASOS_DIARIA_POR_MAZO) => {
   const limite = Math.max(1, Math.min(500, Math.round(Number(meta) || META_REPASOS_DIARIA_POR_MAZO)));
-  const realizados = typeof mazoId === 'string' && mazoId && /^\d{4}-\d{2}-\d{2}$/.test(fecha || '')
-    ? (Array.isArray(historial) ? historial : []).filter(evento => evento?.asignaturaId === mazoId && evento.fecha === fecha).length
-    : 0;
+  const realizados = eventosDelDia(historial, mazoId, fecha).length;
   return { realizados, limite, restantes: Math.max(0, limite - realizados), alcanzada: realizados >= limite };
 };
 
 export const resumirCuotaNuevasDiaria = (historial, mazoId, fecha, meta = META_REPASOS_DIARIA_POR_MAZO) => {
   const limite = Math.max(1, Math.min(500, Math.round(Number(meta) || META_REPASOS_DIARIA_POR_MAZO)));
-  const realizados = new Set(typeof mazoId === 'string' && mazoId && /^\d{4}-\d{2}-\d{2}$/.test(fecha || '')
-    ? (Array.isArray(historial) ? historial : []).filter(evento => evento?.asignaturaId === mazoId && evento.fecha === fecha && evento.nueva === true).map(evento => evento.preguntaId)
-    : []).size;
+  const realizados = new Set(eventosDelDia(historial, mazoId, fecha).filter(evento => evento.nueva === true).map(evento => evento.preguntaId)).size;
   return { realizados, limite, restantes: Math.max(0, limite - realizados), alcanzada: realizados >= limite };
 };

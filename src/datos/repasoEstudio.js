@@ -90,7 +90,12 @@ const normalizarOclusiones = lista => Array.isArray(lista) ? lista.slice(0, 100)
   texto: typeof item.texto === 'string' ? item.texto.slice(0, 300) : ''
 })) : [];
 
+// Validar una tarjeta es caro (fechas, imágenes) y las colas la piden muchas
+// veces. El estado nunca se modifica en su sitio, así que se recuerda por objeto.
+const tarjetasNormalizadas = new WeakMap();
 export const normalizarPreguntasEstudio = lista => (Array.isArray(lista) ? lista : []).slice(0, LIMITE_PREGUNTAS_ESTUDIO).map((valor, indice) => {
+  const previa = tarjetasNormalizadas.get(valor);
+  if (previa) return previa;
   const item = valor && typeof valor === 'object' && !Array.isArray(valor) ? valor : {};
   const pregunta = typeof item.pregunta === 'string' ? item.pregunta.trim().slice(0, LIMITE_TEXTO_PREGUNTA) : '';
   const respuesta = typeof item.respuesta === 'string' ? item.respuesta.trim().slice(0, LIMITE_TEXTO_RESPUESTA) : '';
@@ -99,7 +104,7 @@ export const normalizarPreguntasEstudio = lista => (Array.isArray(lista) ? lista
   const byteLength = texto => Math.floor((texto.slice(texto.indexOf(',') + 1).length * 3) / 4);
   const medios = [...imagenesPregunta, ...imagenesRespuesta].reduce((total, imagen) => total + byteLength(imagen), 0) <= 8 * 1024 * 1024
     ? { imagenesPregunta, imagenesRespuesta } : { imagenesPregunta: [], imagenesRespuesta: [] };
-  return {
+  const normalizada = {
     id: typeof item.id === 'string' && item.id ? item.id : `pregunta-${indice}-${id()}`,
     mazoId: idMazoDeTarjeta(item),
     asignaturaId: idMazoDeTarjeta(item),
@@ -126,6 +131,8 @@ export const normalizarPreguntasEstudio = lista => (Array.isArray(lista) ? lista
     ultimoResultado: ['otra_vez', 'dificil', 'bien', 'facil'].includes(item.ultimoResultado) ? item.ultimoResultado : null,
     aprendizajeHasta: Number.isFinite(item.aprendizajeHasta) && item.aprendizajeHasta > 0 ? item.aprendizajeHasta : null
   };
+  if (item === valor) tarjetasNormalizadas.set(valor, normalizada);
+  return normalizada;
 });
 
 export const obtenerPreguntasNuevas = preguntas => (Array.isArray(preguntas) ? preguntas : [])
