@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { sincronizarRespaldo } = require('../electron/sincronizar-respaldo.cjs');
 
 const contenido = JSON.stringify({ formato: 'study-on-respaldo', datos: { tareas: [] } });
-const base = { branch: 'main', lastSha: 'sha-1', lastPayloadHash: '', lastSyncedAt: null };
+const base = { destino: 'usuario/privado/backup.json', branch: 'main', lastSha: 'sha-1', lastPayloadHash: '', lastSyncedAt: null };
 const dependencias = cambios => ({
   contenido, config: base, repo: { owner: 'usuario', repo: 'privado' }, ruta: 'backup.json', ahora: new Date('2026-11-23T12:00:00Z'),
   obtenerArchivo: async () => ({ sha: 'sha-1' }), solicitar: async () => ({ content: { sha: 'sha-2' }, commit: { sha: 'commit-1' } }), guardarConfig: async config => { cambios.config = config; },
@@ -43,4 +43,15 @@ test('propaga fallo de red y conserva la configuración anterior', async () => {
   const opciones = dependencias({});
   opciones.solicitar = async () => { throw new Error('red fuera de línea'); };
   await assert.rejects(sincronizarRespaldo(opciones), /red fuera de línea/);
+});
+
+test('ignora el SHA guardado para otro repositorio o archivo', async () => {
+  for (const destino of ['usuario/anterior/backup.json', undefined]) {
+    const cambios = {};
+    const options = dependencias(cambios);
+    options.config = { ...base, destino };
+    options.obtenerArchivo = async () => null;
+    assert.equal((await sincronizarRespaldo(options)).ok, true);
+    assert.equal(cambios.config.destino, 'usuario/privado/backup.json');
+  }
 });

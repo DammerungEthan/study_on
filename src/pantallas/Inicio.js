@@ -189,6 +189,9 @@ export default function Inicio() {
   const ultimoRespaldoRef = useRef(0);
   const anchoAdaptable = Math.min(ancho || anchoVentana, anchoVentana);
   const compacto = anchoAdaptable < 900;
+  useEffect(() => {
+    if (compacto) setPanelLateralAbierto(false);
+  }, [compacto]);
   const anchoPanelLateral = ancho < 760 ? ancho * 0.58 : Math.min(270, Math.max(225, ancho * 0.21));
   useEffect(() => {
     Animated.timing(anchoPanelLateralAnimado, {
@@ -222,14 +225,14 @@ export default function Inicio() {
       backgroundColor: T.accent,
       borderRadius: controles.radioControl,
       borderWidth: 0,
-      borderColor: controles.bordeAcento ? T.accent : T.line,
+      borderColor: controles.bordeAcento ? T.accent : T.lineField,
       minHeight: controles.altoBoton,
       shadowOpacity: 0,
       elevation: 0
     }],
     input: [ESTILOS_BASE.entrada, {
       backgroundColor: T.input,
-      borderColor: controles.bordeAcento ? T.accent : T.line,
+      borderColor: controles.bordeAcento ? T.accent : T.lineField,
       color: T.text,
       borderRadius: controles.radioControl,
       borderWidth: Math.max(1, controles.anchoBorde)
@@ -1210,19 +1213,19 @@ export default function Inicio() {
     titulo: 'Proyecto actual',
     valor: proyectoActual?.nombre || 'Sin proyecto activo',
     detalle: proyectoActual && temporizador?.running ? 'En sesión' : bloqueActivo ? 'En curso' : 'Ahora',
-    color: T.accent,
+    color: T.accentText,
     Icono: BookOpen
   }, {
     titulo: 'Proyecto siguiente',
     valor: proyectoSiguiente?.nombre || 'Sin proyecto',
     detalle: proyectoSiguiente ? 'Próximo en timeline' : 'Agrega un bloque al timeline',
-    color: T.accent2,
+    color: T.accent2Text,
     Icono: BookOpen
   }, {
     titulo: 'Tarea siguiente',
     valor: tareaSiguiente?.texto || 'Sin tareas pendientes',
     detalle: tareaSiguiente ? `Para ${tareaSiguiente.fecha}` : 'Agrega una tarea',
-    color: T.orange,
+    color: T.orangeText,
     Icono: ListTodo
   }]} />;
   const resumenAsignaturas = <PanelResumenEstudio T={T} C={C} compacto={compacto} temporizador={temporizador} asignaturasOrdenadas={asignaturasOrdenadas} asignaturaEnCursoId={asignaturaEnCursoId} elementos={[{
@@ -1230,7 +1233,7 @@ export default function Inicio() {
     titulo: 'Más tiempo registrado',
     valor: asignaturaMasAtencion?.nombre || 'Sin datos',
     detalle: asignaturaMasAtencion?.segundos ? `${formatearAcumulado(asignaturaMasAtencion.segundos)} estudiados` : 'Sin tiempo registrado',
-    color: T.pink,
+    color: T.pinkText,
     Icono: Activity
   }, {
     tipo: 'menosTiempo',
@@ -1331,7 +1334,7 @@ export default function Inicio() {
         ['activos', 'En curso', proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado !== true).length],
         ['completados', 'Completados', proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado === true).length],
         ['archivados', 'Archivados', proyectos.filter(proyecto => proyecto.archivado === true).length]
-      ].map(([estado, titulo, cantidad]) => <Pressable key={estado} onPress={() => setEstadoProyectosTimeline(estado)} accessibilityRole="tab" accessibilityState={{ selected: estadoProyectosTimeline === estado }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: estadoProyectosTimeline === estado ? T.accent + '25' : T.panel2 }}><Text style={{ color: estadoProyectosTimeline === estado ? T.accent : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{cantidad}</Text></Pressable>)}
+      ].map(([estado, titulo, cantidad]) => <Pressable key={estado} onPress={() => setEstadoProyectosTimeline(estado)} accessibilityRole="tab" accessibilityState={{ selected: estadoProyectosTimeline === estado }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: estadoProyectosTimeline === estado ? T.accent + '25' : T.panel2 }}><Text style={{ color: estadoProyectosTimeline === estado ? T.accentText : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 10 }}>{cantidad}</Text></Pressable>)}
     </View>
  <ScrollView horizontal showsHorizontalScrollIndicator style={{
       marginBottom: 8
@@ -1397,7 +1400,7 @@ export default function Inicio() {
                   }).format(day)}</Text>}<Text style={{
                   fontSize: 10,
                   textAlign: 'center',
-                  color: actual ? T.accent : T.muted,
+                  color: actual ? T.accentText : T.muted,
                   fontWeight: actual ? '800' : '500'
                 }}>{day.getDate()}</Text></View>;
             })}</View>{proyectosTimeline.map((p, pi) => <View key={p.id} style={{
@@ -1556,7 +1559,7 @@ export default function Inicio() {
         paddingVertical: 5,
         borderTopWidth: 1,
         borderColor: T.line
-      }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Semana del {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length} sesiones</Text><Text style={{ color: T.accent, fontSize: 10, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
+      }}><Text style={{ color: T.text, fontSize: 10, fontWeight: '800' }}>Semana del {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length} sesiones</Text><Text style={{ color: T.accentText, fontSize: 10, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -1565,10 +1568,10 @@ export default function Inicio() {
         borderTopWidth: 1,
         borderColor: T.line,
         paddingVertical: 8
-      }}><View style={{ width: 190, flexShrink: 0 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orange, fontSize: 10 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 10, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 160, gap: 2 }}><Text style={{
+      }}><View style={{ width: 190, flexShrink: 0 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orangeText, fontSize: 10 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 10, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 160, gap: 2 }}><Text style={{
           color: T.text,
           fontSize: 10
-        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable dataSet={{ studySessionSubjectButton: true }} onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accent, fontSize: 10 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
+        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable dataSet={{ studySessionSubjectButton: true }} onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accentText, fontSize: 10 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 10 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 10 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
           segundos: Math.max(1, Number(e.nativeEvent.text) || 1) * 60
         })} onBlur={e => {
           const segundos = Math.max(1, Number(e.nativeEvent.text) || 1) * 60;
@@ -1593,7 +1596,7 @@ export default function Inicio() {
   const panelTareas = <View style={{ flex: 1, minHeight: 0, paddingVertical: 8 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingBottom: 9, borderBottomWidth: 1, borderColor: T.line }}>
       <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>Tareas · {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 10, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length} completadas</Text></View>
-      <Pressable onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 11, color: T.accent, fontWeight: '700' }}>Nueva</Text></Pressable>
+      <Pressable onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 11, color: T.accentText, fontWeight: '700' }}>Nueva</Text></Pressable>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled showsVerticalScrollIndicator>
       {tareasDia.map((tarea, indice) => <View key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderColor: T.line }}>
@@ -1731,7 +1734,7 @@ export default function Inicio() {
                 borderColor: fechaSemanaSeleccionada === key ? T.accent : T.line
               }}><Text style={{
                   fontSize: 10,
-                  color: fechaSemanaSeleccionada === key ? T.accent : T.muted,
+                  color: fechaSemanaSeleccionada === key ? T.accentText : T.muted,
                   fontWeight: '700'
                 }}>{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][i]}</Text><Text style={{
                   fontSize: 13,
@@ -1833,10 +1836,10 @@ export default function Inicio() {
       const festivo = festivosSemana.get(claveDia);
       return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 4, paddingVertical: 3, borderBottomWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: compacto ? 116 : 152 }}>
-          <Text numberOfLines={1} style={{ color: festivo ? T.danger : T.text, fontSize: 10, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
+          <Text numberOfLines={1} style={{ color: festivo ? T.dangerText : T.text, fontSize: 10, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
-          <Text numberOfLines={1} style={{ color: evento.color || T.accent, fontSize: 10, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{evento.titulo}</Text>
+          <Text numberOfLines={1} style={{ color: evento.color || T.accentText, fontSize: 10, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 10 }}>{evento.titulo}</Text>
         </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 10 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 10 }}>Sin eventos</Text>}</View>
         <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={`Agregar evento el ${claveDia}`} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center' }}><Plus size={14} color={T.accent} /></Pressable>
       </View>;
@@ -1844,7 +1847,7 @@ export default function Inicio() {
   </View>;
   const vistaSemanal = <View style={{ gap: 6 }}>
     <View style={{ flexDirection: 'row', gap: 5 }}>
-      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderBottomWidth: 2, borderColor: vistaSemanaCompacta === modo ? T.accent : 'transparent' }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accent : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderBottomWidth: 2, borderColor: vistaSemanaCompacta === modo ? T.accent : 'transparent' }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accentText : T.muted, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
     </View>
     <ContenidoDeslizable clave={vistaSemanaCompacta} style={{ width: '100%' }}>{vistaSemanaCompacta === 'agenda' ? vistaSemanalAgenda : vistaSemanalCuadricula}</ContenidoDeslizable>
   </View>;
@@ -2050,7 +2053,7 @@ export default function Inicio() {
       </View>
       {compacto && paginaActiva !== 'universidad' && resumenAsignaturas}
       <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: T.line }}>
-        <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
+        <Text style={{ color: T.accentText, fontSize: 10, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
       </Pressable>
       {revisionDetallada && panelSesiones}
       {mapaCalorInicio}
@@ -2232,7 +2235,7 @@ export default function Inicio() {
     padding: compacto ? 10 : 16,
     gap: 10,
     paddingBottom: 32
-    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orange, fontSize: 10, fontWeight: '800' }}>{fechasPorCorregir} elemento(s) tenían una fecha inválida</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
+    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orangeText, fontSize: 10, fontWeight: '800' }}>{fechasPorCorregir} elemento(s) tenían una fecha inválida</Text><Text style={{ color: T.muted, fontSize: 10, marginTop: 3 }}>Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
       padding: 14,
       borderColor: T.danger
     }]}><Text style={{
@@ -2671,7 +2674,7 @@ export default function Inicio() {
   const etiquetaPagina = paginaActiva === 'universidad' ? 'Universidad' : paginaActiva === 'proyectos' ? 'Proyectos' : paginaActiva === 'calendario' ? 'Calendario' : 'Inicio';
   if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 11, marginTop: 7 }}>Cargando tu espacio de estudio…</Text><View accessibilityRole="progressbar" accessibilityLabel="Cargando Study On" style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
-    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accent, fontSize: 10, fontWeight: '800' }}>Hoy</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 10 }}>{estadoGuardado}</Text>}</>}>
+    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accentText, fontSize: 10, fontWeight: '800' }}>Hoy</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 10 }}>{estadoGuardado}</Text>}</>}>
       <Pressable dataSet={{ studyMainMenu: true }} onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={17} color={T.text} /></Pressable>
       <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizadorConAudio} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onOpenSettings={() => setModal('temporizador')} sinBordes />
       {anchoAdaptable >= 900 && <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 10, fontWeight: '700' }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text>}
@@ -2689,7 +2692,7 @@ export default function Inicio() {
             ['calendario', 'Calendario', CalendarDays],
             ['universidad', 'Universidad', BookOpen],
             ['proyectos', 'Proyectos', CalendarDays]
-          ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} dataSet={{ studyListRow: true }} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 0 }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accent : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
+          ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} dataSet={{ studyListRow: true }} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 0 }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accentText : T.text, fontSize: 11, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
           <Pressable dataSet={{ studyListRow: true }} onPress={() => abrirEstudioActivo(null)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: T.panel }}><Layers3 size={15} color={T.muted} /><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>Mazos</Text></Pressable>
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>

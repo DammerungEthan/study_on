@@ -6,7 +6,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp, clasificarErrorEscritura, mostrarVentanaPantallaCompleta } = require('./utilidades.cjs');
-const { sincronizarRespaldo } = require('./sincronizar-respaldo.cjs');
+const { destinoRespaldo, sincronizarRespaldo } = require('./sincronizar-respaldo.cjs');
 const { exportarHtmlPdf } = require('./exportar-pdf.cjs');
 const { importarApkg, MAX_BYTES_APKG } = require('./importar-apkg.cjs');
 const { observarCambios } = require('./vigilancia.cjs');
@@ -23,8 +23,8 @@ const carpetaSmoke = process.env.STUDY_ON_SMOKE === '1'
   ? path.join(os.tmpdir(), `study-on-smoke-${process.pid}`)
   : null;
 if (carpetaSmoke) app.setPath('userData', path.join(carpetaSmoke, 'profile'));
-const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study_on' };
-const RUTA_RESPALDO_GITHUB = 'study-on-data/respaldo.json';
+const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study-on-data' };
+const RUTA_RESPALDO_GITHUB = 'respaldo.json';
 const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 let ventanaPrincipal = null;
 let ventanaEstudioActivo = null;
@@ -995,7 +995,7 @@ ipcMain.handle('github:descargar', async evento => {
   }
   if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error('El respaldo de GitHub supera el límite de 50 MB.');
   const hashContenido = crypto.createHash('sha256').update(contenido).digest('hex');
-  await guardarConfigGithub({ ...config, branch, lastSha: archivo.sha, lastPayloadHash: hashContenido, lastSyncedAt: new Date().toISOString() });
+  await guardarConfigGithub({ ...config, destino: destinoRespaldo(REPOSITORIO_GITHUB, RUTA_RESPALDO_GITHUB), branch, lastSha: archivo.sha, lastPayloadHash: hashContenido, lastSyncedAt: new Date().toISOString() });
   return { contenido };
 });
 
@@ -1313,14 +1313,14 @@ async function abrirVentana() {
               await new Promise(resolve => setTimeout(resolve, 250));
               const respuestaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
               if (respuestaVisible.includes('Respuesta de prueba')) await guardarCaptura('repaso-respuesta', primeraVentanaEstudio);
-              const calificar = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Bien'); boton?.click(); return Boolean(boton); })()`);
+              const calificar = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.startsWith('Bien')); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 500));
               const siguientePregunta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
               if (siguientePregunta.includes('Segunda pregunta de prueba')) await guardarCaptura('repaso-segunda', primeraVentanaEstudio);
-              const mostrarRespuestaSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Mostrar respuesta')); boton?.click(); return Boolean(boton); })()`);
+              const mostrarRespuestaSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); true`);
               await new Promise(resolve => setTimeout(resolve, 180));
               const respuestaSegundaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              const calificarSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Bien'); boton?.click(); return Boolean(boton); })()`);
+              const calificarSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: '3' })); true`);
               await new Promise(resolve => setTimeout(resolve, 700));
               const sesionCompletada = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
               const contextoCalificado = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);

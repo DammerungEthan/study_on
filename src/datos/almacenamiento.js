@@ -521,7 +521,7 @@ export const cargarDatos = async clave => {
   else if (!lecturaBase.ok) erroresLectura.push(`IndexedDB: ${lecturaBase.error.message || lecturaBase.error}`);
   try {
     const deAsync = await AsyncStorage.getItem(clave);
-    if (deAsync) candidatos.push({ bruto: deAsync, origen: 'AsyncStorage' });
+    if (deAsync) candidatos.push({ bruto: deAsync.startsWith(PREFIJO_ASYNC_FALLBACK) ? deAsync.slice(PREFIJO_ASYNC_FALLBACK.length) : deAsync, origen: 'AsyncStorage' });
   } catch (error) {
     erroresLectura.push(`AsyncStorage: ${error.message || error}`);
   }
@@ -576,7 +576,16 @@ export const guardarDatos = async (clave, datos, { inmediato = false } = {}) => 
     } catch {}
   }
   const guardado = await escribirEnBase(clave, bruto);
-  if (guardado.ok) return { ok: true, almacenamiento: 'IndexedDB' };
+  if (guardado === true) {
+    // Retira la copia de reserva de guardados anteriores. Si no se puede,
+    // la actualiza para que no quede una versión obsoleta.
+    try {
+      await AsyncStorage.removeItem(clave);
+    } catch {
+      try { await AsyncStorage.setItem(clave, bruto); } catch {}
+    }
+    return { ok: true, almacenamiento: 'IndexedDB' };
+  }
   try {
     await AsyncStorage.setItem(clave, bruto);
     return { ok: true, almacenamiento: 'AsyncStorage', aviso: 'fallback' };

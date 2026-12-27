@@ -121,7 +121,7 @@ export function PantallaApuntes(props) {
                   borderWidth: 1,
                   borderColor: ordenArbol === valor ? T.accent : T.line
                 }}><Text style={{
-                    color: ordenArbol === valor ? T.accent : T.muted,
+                    color: ordenArbol === valor ? T.accentText : T.muted,
                     fontSize: 10,
                     fontWeight: '700'
                   }}>{texto}</Text></Pressable>)}</View></ScrollView>

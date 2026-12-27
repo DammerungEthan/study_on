@@ -44,7 +44,7 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
           <Pressable onPress={agregarRama} disabled={mapa.ramas.length >= 12} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: T.accent, opacity: mapa.ramas.length >= 12 ? 0.5 : 1 }}><Plus size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 10, fontWeight: '700' }}>Rama</Text></Pressable>
         </View>
         <TextInput value={mapa.centro} onChangeText={centro => setMapa(actual => ({ ...actual, centro: centro.slice(0, 120) }))} placeholder="Tema central" placeholderTextColor={T.muted} accessibilityLabel="Tema central del mapa mental" style={{ color: T.text, backgroundColor: T.panel2, borderWidth: 1, borderColor: T.line, borderRadius: 8, padding: 9, fontSize: 11 }} />
-        {errorValidacion ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10 }}>{errorValidacion}</Text> : null}
+        {errorValidacion ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 10 }}>{errorValidacion}</Text> : null}
 
         <ScrollView style={{ maxHeight: compacto ? 220 : 300 }} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
           {mapa.ramas.map((rama, indice) => <View key={rama.id} style={{ padding: 9, borderWidth: 1, borderColor: T.line, borderRadius: 10, backgroundColor: T.panel2, gap: 7 }}>
@@ -57,7 +57,7 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
               {botonIcono(Trash2, 'Eliminar rama', () => setMapa(actual => ({ ...actual, ramas: actual.ramas.filter(item => item.id !== rama.id) })), T)}
             </View>
             {rama.hijos.map((hijo, hijoIndice) => <View key={hijo.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 28 }}>
-              <Text style={{ color: T.accent, fontSize: 12 }}>↳</Text>
+              <Text style={{ color: T.accentText, fontSize: 12 }}>↳</Text>
               <TextInput value={hijo.texto} onChangeText={texto => actualizarRama(rama.id, { hijos: rama.hijos.map(item => item.id === hijo.id ? { ...item, texto: texto.slice(0, 120) } : item) })} placeholder={`Subidea ${hijoIndice + 1}`} placeholderTextColor={T.muted} accessibilityLabel={`Subidea ${hijoIndice + 1} de la rama ${indice + 1}`} style={{ flex: 1, color: T.text, borderWidth: 1, borderColor: T.line, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 6, fontSize: 10 }} />
               {botonIcono(Trash2, 'Eliminar subidea', () => actualizarRama(rama.id, { hijos: rama.hijos.filter(item => item.id !== hijo.id) }), T)}
             </View>)}

@@ -250,7 +250,7 @@ export function BloqueTimelineArrastrable({
     },
     onPanResponderTerminate: () => setDiasVista(null)
   })).current;
-  const col = project.color === 'accent2' ? T.accent2 : project.color === 'orange' ? T.orange : project.color === 'pink' ? T.pink : T.accent;
+  const col = project.color === 'accent2' ? T.accent2Text : project.color === 'orange' ? T.orangeText : project.color === 'pink' ? T.pinkText : T.accentText;
   const previewDate = parseFecha(block.fecha);
   previewDate.setDate(previewDate.getDate() + Math.round(desplazamiento / 24));
   const moving = arrastrando && Math.abs(desplazamiento) > 4;

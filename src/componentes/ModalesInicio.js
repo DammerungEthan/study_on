@@ -83,7 +83,7 @@ export function ModalesInicio(props) {
           fontSize: 10,
           fontWeight: '800'
         }}>{vistaArrastre.nombre}</Text><Text style={{
-          color: T.accent,
+          color: T.accentText,
           fontSize: 10,
           fontWeight: '700',
           marginTop: 2

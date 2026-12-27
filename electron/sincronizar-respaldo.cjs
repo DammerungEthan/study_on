@@ -1,7 +1,12 @@
 const crypto = require('node:crypto');
 
+const destinoRespaldo = (repo, ruta) => `${repo.owner}/${repo.repo}/${ruta}`;
+
 async function sincronizarRespaldo({ contenido, forzar = false, config, obtenerArchivo, solicitar, guardarConfig, repo, ruta, ahora = new Date() }) {
   const branch = config.branch || 'main';
+  const destino = destinoRespaldo(repo, ruta);
+  // Un SHA guardado para otro repositorio o archivo no permite comparar.
+  if (config.destino !== destino) config = { ...config, lastSha: null, lastPayloadHash: null, lastSyncedAt: null };
   const existente = await obtenerArchivo(branch);
   const shaRemoto = existente?.sha || null;
   if (!forzar && shaRemoto !== (config.lastSha || null)) return { conflicto: true, branch, ruta };
@@ -22,8 +27,8 @@ async function sincronizarRespaldo({ contenido, forzar = false, config, obtenerA
     })
   });
   const sincronizadoEn = ahora.toISOString();
-  await guardarConfig({ ...config, branch, lastSha: respuesta.content?.sha || null, lastPayloadHash: hashContenido, lastSyncedAt: sincronizadoEn });
+  await guardarConfig({ ...config, destino, branch, lastSha: respuesta.content?.sha || null, lastPayloadHash: hashContenido, lastSyncedAt: sincronizadoEn });
   return { ok: true, ultimaSincronizacion: sincronizadoEn, commit: respuesta.commit?.sha || null };
 }
 
-module.exports = { sincronizarRespaldo };
+module.exports = { destinoRespaldo, sincronizarRespaldo };

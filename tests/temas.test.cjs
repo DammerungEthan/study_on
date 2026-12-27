@@ -98,3 +98,21 @@ test('los estilos de borde no fuerzan radios sobre cada elemento interno de las 
     assert.match(codigo, /crearEstilosGlobales\(/, `${ventana} debe usar las mismas reglas globales`);
   }
 });
+
+test('el color usado como texto y los bordes de campo cumplen WCAG en todas las superficies', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    for (const fondo of ['bg', 'panel', 'panel2', 'input']) {
+      for (const color of ['accentText', 'accent2Text', 'orangeText', 'pinkText', 'dangerText', 'muted']) {
+        assert.ok(contraste(tema[color], tema[fondo]) >= 4.5, `${nombre}: ${color}/${fondo}`);
+      }
+      assert.ok(contraste(tema.lineField, tema[fondo]) >= 3, `${nombre}: borde de campo/${fondo}`);
+    }
+  }
+});
+
+test('el mapa de calor cambia de luminosidad siempre en la misma dirección', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    const pasos = tema.heatmap.slice(1).map((color, i) => luminancia(color) - luminancia(tema.heatmap[i]));
+    assert.ok(pasos.every(paso => paso > 0) || pasos.every(paso => paso < 0), `${nombre}: niveles desordenados`);
+  }
+});

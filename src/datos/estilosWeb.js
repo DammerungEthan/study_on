@@ -137,7 +137,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       box-shadow: none !important;
     }
     #root select[data-study-line-field] {
-      min-height: 34px !important; border: 0 !important; border-bottom: 1px solid ${tema.line} !important;
+      min-height: 34px !important; border: 0 !important; border-bottom: 1px solid ${tema.lineField} !important;
       border-radius: 0 !important; box-shadow: none !important; background: transparent !important;
     }
     #root [data-study-main-menu] { background: transparent !important; min-height: 30px !important; }
@@ -145,7 +145,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     input, textarea {
       border-radius: ${controles.radioControl}px !important;
       border-width: ${Math.max(1, controles.anchoBorde)}px !important;
-      border-color: ${controles.bordeAcento ? tema.accent : tema.line} !important;
+      border-color: ${controles.bordeAcento ? tema.accent : tema.lineField} !important;
     }
 
     input[type="range"] {

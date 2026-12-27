@@ -292,6 +292,12 @@ test('lee el fallback nuevo en lugar del valor viejo si falla una escritura de I
   assert.equal(await storage.leerClave('fallback-coherente'), 'versión nueva');
 
   fallarPut = false;
+  // Con IndexedDB sano no se usa la reserva y se retira la copia anterior.
+  almacen.set('perfil-sano', 'copia de reserva obsoleta');
+  const sano = await storage.guardarDatos('perfil-sano', { tareas: [] });
+  assert.deepEqual(sano, { ok: true, almacenamiento: 'IndexedDB' });
+  assert.equal(almacen.has('perfil-sano'), false);
+  assert.equal(JSON.parse(registros.get('perfil-sano')).datos.tareas.length, 0);
   assert.equal(await storage.guardarImagenNota('lote', 'img-1', new Blob(['imagen']), 'n1'), true);
   fallarPut = true;
   assert.equal(await storage.guardarContenidosNotasEnLote('lote', { n1: '<p>uno</p><img src="study-on-media:img-1">', n2: '<p>dos</p>' }), true);

@@ -219,11 +219,13 @@ export const obtenerPreguntasVencidas = (preguntas, hoy = fechaKey(new Date())) 
   .filter(item => item.asignaturaId && item.pregunta && item.respuesta && item.intentos > 0 && !item.aprendizajeHasta && item.proximaRevision <= hoy)
   .sort((a, b) => a.proximaRevision.localeCompare(b.proximaRevision) || a.creadaEn - b.creadaEn);
 
-export const obtenerPreguntasAprender = (preguntas, ahora = Date.now()) => normalizarPreguntasEstudio(preguntas)
-  .filter(item => item.asignaturaId && item.pregunta && item.respuesta && item.aprendizajeHasta && fechaKey(new Date(item.aprendizajeHasta)) === fechaKey(new Date(ahora)))
+export const obtenerPreguntasAprender = preguntas => normalizarPreguntasEstudio(preguntas)
+  // Sin filtrar por día: una tarjeta en aprendizaje queda fuera de las demás
+  // colas, así que debe seguir aquí hasta que se vuelva a calificar.
+  .filter(item => item.asignaturaId && item.pregunta && item.respuesta && item.aprendizajeHasta)
   .sort((a, b) => a.aprendizajeHasta - b.aprendizajeHasta || a.creadaEn - b.creadaEn);
 
-export const obtenerPreguntasAprenderDisponibles = (preguntas, ahora = Date.now()) => obtenerPreguntasAprender(preguntas, ahora).filter(item => item.aprendizajeHasta <= ahora);
+export const obtenerPreguntasAprenderDisponibles = (preguntas, ahora = Date.now()) => obtenerPreguntasAprender(preguntas).filter(item => item.aprendizajeHasta <= ahora);
 
 export const resumirMazoEstudio = (preguntas, asignaturaId, hoy = fechaKey(new Date())) => {
   const tarjetas = normalizarPreguntasEstudio(preguntas).filter(item => idMazoDeTarjeta(item) === asignaturaId);
@@ -241,10 +243,12 @@ export const resumirMazoEstudio = (preguntas, asignaturaId, hoy = fechaKey(new D
 export const calificarPregunta = (pregunta, resultado, hoy = fechaKey(new Date())) => {
   if (!RESULTADOS_REPASO.includes(resultado)) throw new Error('La calificación no es válida.');
   const actual = normalizarPreguntasEstudio([pregunta])[0];
-  if (resultado === 'otra_vez') { const fechaAprendizaje = parseFecha(hoy); fechaAprendizaje.setDate(fechaAprendizaje.getDate() + 1); return { ...actual, aprendizajeHasta: Date.now() + 10 * 60 * 1000, proximaRevision: fechaKey(fechaAprendizaje), repeticiones: 0, intentos: actual.intentos + 1, errores: actual.errores + 1, ultimoResultado: resultado }; }
-  const siguienteRepeticion = resultado === 'otra_vez' ? 0 : actual.repeticiones + 1;
-  const anterior = actual.intervaloDias;
-  let intervalo = resultado === 'dificil' ? Math.max(1, Math.round(anterior * 1.2))
+  if (resultado === 'otra_vez') { const fechaAprendizaje = parseFecha(hoy); fechaAprendizaje.setDate(fechaAprendizaje.getDate() + 1); return { ...actual, aprendizajeHasta: Date.now() + 10 * 60 * 1000, proximaRevision: fechaKey(fechaAprendizaje), repeticiones: 0, intervaloDias: 0, intentos: actual.intentos + 1, errores: actual.errores + 1, ultimoResultado: resultado }; }
+  const siguienteRepeticion = actual.repeticiones + 1;
+  // Sin repeticiones (tarjeta nueva o recién fallada) no hay intervalo previo,
+  // aunque un perfil antiguo conserve el de antes del fallo.
+  const anterior = actual.repeticiones === 0 ? 0 : actual.intervaloDias;
+  let intervalo = resultado === 'dificil' ? (anterior === 0 ? 1 : Math.max(anterior + 1, Math.round(anterior * 1.2)))
       : resultado === 'bien' ? (siguienteRepeticion === 1 ? 1 : siguienteRepeticion === 2 ? 3 : Math.round(anterior * 2.2))
         : (siguienteRepeticion === 1 ? 3 : siguienteRepeticion === 2 ? 6 : Math.round(anterior * 2.8));
   intervalo = Math.min(365, intervalo);

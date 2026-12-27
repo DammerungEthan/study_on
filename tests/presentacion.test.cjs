@@ -118,7 +118,7 @@ test('la importación de tarjetas y sus vistas previas usan separadores en vez d
   assert.match(componente, /borderBottomWidth: indice === planImportacion\.muestra\.length - 1 \? 0 : 1/);
   assert.match(componente, /data-study-line-field="true" aria-label="Separador del archivo"/);
   assert.match(componente, /data-study-line-field="true" aria-label="Política de duplicados"/);
-  assert.match(css, /select\[data-study-line-field\][\s\S]*border-bottom: 1px solid #B7B1C7 !important/);
+  assert.match(css, new RegExp(`select\\[data-study-line-field\\][\\s\\S]*border-bottom: 1px solid ${PALETAS.Lavanda.lineField} !important`));
   assert.match(css, /select:focus-visible/);
   assert.doesNotMatch(componente, /Vista previa: \{previsualizacionApkg\.nombre\}[\s\S]{0,160}backgroundColor: T\.panel2/);
 });

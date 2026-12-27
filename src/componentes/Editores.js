@@ -24,7 +24,7 @@ function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
       backgroundColor: (valor || '') === a.id ? T.accent + '18' : T.panel2
     }}><Text style={{
         fontSize: 10,
-        color: (valor || '') === a.id ? T.accent : T.text,
+        color: (valor || '') === a.id ? T.accentText : T.text,
         fontWeight: '700'
       }}>{a.nombre}</Text></Pressable>)}</View></>;
 }
@@ -73,7 +73,7 @@ export function EditorProyecto({
         backgroundColor: T[k],
         borderWidth: v.color === k ? 3 : 0,
         borderColor: T.text
-      }} />)}</View>{error ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginTop: 10 }}>{error}</Text> : null}<Pressable onPress={guardar} style={[C.button, {
+      }} />)}</View>{error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 10, marginTop: 10 }}>{error}</Text> : null}<Pressable onPress={guardar} style={[C.button, {
       marginTop: 22
     }]}><Text style={{
         color: T.onAccent,
@@ -109,7 +109,7 @@ export function EditorEventoSemana({
     <Text style={estiloEtiqueta(T)}>Nombre del evento</Text>
     <TextInput value={v.titulo || ''} maxLength={120} onChangeText={titulo => cambiar('titulo', titulo)} placeholder="Ej. Estudiar cálculo" placeholderTextColor={T.muted} style={C.input} />
     <Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Fecha</Text>
-    {v.fechaOriginalInvalida && <Text style={{ color: T.orange, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}
+    {v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}
     <CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} />
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
       <View style={{ flex: 1 }}><Text style={estiloEtiqueta(T)}>Inicio</Text><TextInput value={v.horaInicio || ''} onChangeText={horaInicio => cambiar('horaInicio', horaInicio)} placeholder="09:00" placeholderTextColor={T.muted} style={C.input} /></View>
@@ -121,16 +121,16 @@ export function EditorEventoSemana({
       {COLORES_EVENTO.map(color => <Pressable key={color} onPress={() => cambiar('color', color)} accessibilityRole="radio" accessibilityLabel={`Color ${color}`} accessibilityState={{ selected: v.color === color }} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: color, borderWidth: v.color === color ? 3 : 0, borderColor: T.text }} />)}
     </View>
     {v.serieId && <View style={{ marginTop: 12 }}><Text style={estiloEtiqueta(T)}>Aplicar cambios</Text><View style={{ flexDirection: 'row', gap: 5, marginTop: 5 }}>
-      {[['serie', 'Toda la serie'], ['solo', 'Solo este evento']].map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('alcanceSerie', valor)} accessibilityRole="radio" accessibilityState={{ selected: alcanceSerie === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: alcanceSerie === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: alcanceSerie === valor ? T.accent : T.text, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+      {[['serie', 'Toda la serie'], ['solo', 'Solo este evento']].map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('alcanceSerie', valor)} accessibilityRole="radio" accessibilityState={{ selected: alcanceSerie === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: alcanceSerie === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: alcanceSerie === valor ? T.accentText : T.text, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
     </View></View>}
     {(!v.serieId || alcanceSerie === 'serie') && <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Repetir</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
-        {frecuencias.map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('frecuenciaRepeticion', valor)} accessibilityRole="radio" accessibilityState={{ selected: frecuencia === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: frecuencia === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: frecuencia === valor ? T.accent : T.text, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+        {frecuencias.map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('frecuenciaRepeticion', valor)} accessibilityRole="radio" accessibilityState={{ selected: frecuencia === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: frecuencia === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: frecuencia === valor ? T.accentText : T.text, fontSize: 10, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
       </View>
       {frecuencia !== 'nunca' && <View style={{ marginTop: 8 }}><Text style={{ color: T.muted, fontSize: 10, marginBottom: 4 }}>Número de eventos, incluido este (máximo {MAX_EVENTOS_REPETIDOS})</Text><TextInput value={String(v.cantidadRepeticiones ?? 2)} onChangeText={cantidadRepeticiones => cambiar('cantidadRepeticiones', cantidadRepeticiones)} keyboardType="number-pad" inputMode="numeric" maxLength={2} style={[C.input, { maxWidth: 100 }]} /></View>}
     </>}
     <Pressable onPress={() => onSave({ ...v, alcanceSerie })} accessibilityRole="button" style={[C.button, { marginTop: 20 }]}><Text style={{ color: T.onAccent, fontWeight: '700' }}>Guardar evento</Text></Pressable>
-    {v.id && !confirmarEliminacionSerie && !confirmarEliminacionEvento && <Pressable onPress={() => v.serieId && alcanceSerie === 'serie' ? setConfirmarEliminacionSerie(true) : setConfirmarEliminacionEvento(true)} accessibilityRole="button" style={[C.button, { marginTop: 8, backgroundColor: T.danger + '22' }]}><Trash2 size={14} color={T.danger} /><Text style={{ color: T.danger, fontWeight: '700' }}>{v.serieId && alcanceSerie === 'serie' ? 'Eliminar toda la serie' : 'Eliminar evento'}</Text></Pressable>}
+    {v.id && !confirmarEliminacionSerie && !confirmarEliminacionEvento && <Pressable onPress={() => v.serieId && alcanceSerie === 'serie' ? setConfirmarEliminacionSerie(true) : setConfirmarEliminacionEvento(true)} accessibilityRole="button" style={[C.button, { marginTop: 8, backgroundColor: T.danger + '22' }]}><Trash2 size={14} color={T.danger} /><Text style={{ color: T.dangerText, fontWeight: '700' }}>{v.serieId && alcanceSerie === 'serie' ? 'Eliminar toda la serie' : 'Eliminar evento'}</Text></Pressable>}
     {confirmarEliminacionEvento && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 11 }}>¿Eliminar solo este evento? Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionEvento(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('solo')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>Eliminar evento</Text></Pressable></View></View>}
     {confirmarEliminacionSerie && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 11 }}>Se eliminarán {v.cantidadRepeticiones} eventos de esta serie. Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionSerie(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('serie')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>Eliminar serie</Text></Pressable></View></View>}
     <Pressable onPress={onClose} accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable>
@@ -170,7 +170,7 @@ export function EditorBloque({
         borderWidth: 1,
         borderColor: v.proyectoId === p.id ? T.accent : T.line
       }}><Text style={{
-          color: v.proyectoId === p.id ? T.accent : T.text,
+          color: v.proyectoId === p.id ? T.accentText : T.text,
           fontSize: 11,
           fontWeight: '700'
         }}>{p.nombre}</Text></Pressable>)}</View><Text style={estiloEtiqueta(T)}>Título</Text><TextInput value={v.titulo || ''} onChangeText={titulo => setV({
@@ -178,7 +178,7 @@ export function EditorBloque({
       titulo
     })} placeholder="Ej. Repasar capítulo 2" placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
-    }]}>Día de inicio (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orange, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    }]}>Día de inicio (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
     }]}>Duración (días)</Text><TextInput value={String(v.dias || 1)} onChangeText={dias => setV({
       ...v,
@@ -202,11 +202,11 @@ export function EditorBloque({
     }]}><Text style={{
         color: T.onAccent,
         fontWeight: '700'
-      }}>Guardar bloque</Text></Pressable>{error ? <Text accessibilityRole="alert" style={{ color: T.danger, fontSize: 10, marginTop: 8 }}>{error}</Text> : null}{v.id && <Pressable onPress={onDelete} style={[C.button, {
+      }}>Guardar bloque</Text></Pressable>{error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 10, marginTop: 8 }}>{error}</Text> : null}{v.id && <Pressable onPress={onDelete} style={[C.button, {
       marginTop: 8,
       backgroundColor: T.danger + '22'
     }]}><Trash2 size={14} color={T.danger} /><Text style={{
-        color: T.danger,
+        color: T.dangerText,
         fontWeight: '700'
       }}>Eliminar bloque</Text></Pressable>}<Pressable onPress={onClose} style={{
       padding: 12,
@@ -234,7 +234,7 @@ export function EditorTarea({
     })} placeholder="¿Qué necesitas hacer?" placeholderTextColor={T.muted} style={[C.input, {
       height: 80,
       textAlignVertical: 'top'
-    }]} multiline /><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Fecha (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orange, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    }]} multiline /><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Fecha (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 10, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
     }]}>Tiempo estimado (minutos)</Text><View style={{
       flexDirection: 'row',
@@ -250,7 +250,7 @@ export function EditorTarea({
         backgroundColor: v.minutos === n ? T.accent + '25' : T.panel2,
         alignItems: 'center'
       }}><Text style={{
-          color: v.minutos === n ? T.accent : T.text,
+          color: v.minutos === n ? T.accentText : T.text,
           fontSize: 11,
           fontWeight: '700'
         }}>{n}m</Text></Pressable>)}</View><TextInput value={String(v.minutos || 25)} onChangeText={minutos => setV({
@@ -315,7 +315,7 @@ export function DetalleBloque({
         fontSize: 11,
         textDecorationLine: st.hecha ? 'line-through' : 'none'
       }}>{st.texto}</Text><Pressable onPress={() => onTimeSubtask(st)}><Text style={{
-          color: T.accent,
+          color: T.accentText,
           fontSize: 10,
           fontWeight: '700'
         }}>{st.minutos}m</Text></Pressable><Pressable onPress={() => onTimer(st)} style={{

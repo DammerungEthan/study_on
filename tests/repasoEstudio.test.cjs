@@ -236,3 +236,35 @@ test('No la recordé crea una fase intradía contada como Aprender y disponible 
   assert.equal(obtenerPreguntasVencidas([aprendizaje]).length, 0);
   assert.equal(resumirMazoEstudio([aprendizaje], 'a1').aprender.length, 1);
 });
+
+test('una tarjeta en aprendizaje no desaparece al cambiar de día', () => {
+  const inicial = crearPreguntaEstudio({ asignatura: { id: 'a1' }, pregunta: 'P', respuesta: 'R' });
+  const atrasada = { ...calificarPregunta(inicial, 'otra_vez'), aprendizajeHasta: Date.now() - 3 * 86400000 };
+  assert.equal(obtenerPreguntasAprender([atrasada]).length, 1);
+  assert.equal(obtenerPreguntasAprenderDisponibles([atrasada]).length, 1);
+  const antesDeMedianoche = new Date(2026, 11, 10, 23, 58).getTime();
+  const cruzaDeDia = { ...atrasada, aprendizajeHasta: new Date(2026, 11, 11, 0, 5).getTime() };
+  assert.equal(obtenerPreguntasAprender([cruzaDeDia]).length, 1);
+  assert.equal(obtenerPreguntasAprenderDisponibles([cruzaDeDia], antesDeMedianoche).length, 0);
+});
+
+test('tras un fallo no se recupera el intervalo anterior', () => {
+  const madura = { ...crearPreguntaEstudio({ asignatura: { id: 'a1' }, pregunta: 'P', respuesta: 'R' }), intentos: 5, repeticiones: 5, intervaloDias: 100 };
+  const fallada = calificarPregunta(madura, 'otra_vez', '2026-12-10');
+  assert.equal(fallada.intervaloDias, 0);
+  for (const [resultado, dias] of [['dificil', 1], ['bien', 1], ['facil', 3]]) {
+    assert.equal(calificarPregunta(fallada, resultado, '2026-12-10').intervaloDias, dias);
+    // Perfil guardado antes de la corrección: conserva el intervalo viejo.
+    assert.equal(calificarPregunta({ ...fallada, intervaloDias: 100 }, resultado, '2026-12-10').intervaloDias, dias);
+  }
+});
+
+test('«Difícil» repetido avanza al menos un día cada vez', () => {
+  let tarjeta = crearPreguntaEstudio({ asignatura: { id: 'a1' }, pregunta: 'P', respuesta: 'R' });
+  const intervalos = [];
+  for (let i = 0; i < 6; i += 1) {
+    tarjeta = calificarPregunta(tarjeta, 'dificil', '2026-12-10');
+    intervalos.push(tarjeta.intervaloDias);
+  }
+  assert.deepEqual(intervalos, [1, 2, 3, 4, 5, 6]);
+});

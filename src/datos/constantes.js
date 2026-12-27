@@ -5,7 +5,7 @@ export const PALETAS = {
   'Violeta nocturno': {
     bg: '#10121B', panel: '#171A26', panel2: '#202433', line: '#30364A',
     text: '#F4F5FA', muted: '#A9B0C0', accent: '#765CC0', accent2: '#42A68D',
-    heatmap: ['#25283A', '#514077', '#765CC0', '#A58BE8', '#42A68D'],
+    heatmap: ['#25283A', '#514077', '#765CC0', '#A58BE8', '#BEABEE'],
     orange: '#C7833A', pink: '#B96083', danger: '#D85B69', input: '#141722'
   },
   'Lavanda': {
@@ -53,7 +53,7 @@ export const PALETAS = {
   'Grafito': {
     bg: '#181A1D', panel: '#202328', panel2: '#292D33', line: '#3A4048',
     text: '#F2F3F4', muted: '#ADB2B9', accent: '#626E80', accent2: '#4E8878',
-    heatmap: ['#343941', '#4B5B6D', '#71839B', '#9AAFC8', '#62B9A0'],
+    heatmap: ['#343941', '#4B5B6D', '#71839B', '#9AAFC8', '#BCCADB'],
     orange: '#B17B3D', pink: '#A75D79', danger: '#D65B68', input: '#1C1F23'
   },
   'Citrus': {
@@ -71,25 +71,25 @@ export const PALETAS = {
   'Pizarra azul': {
     bg: '#171C24', panel: '#202833', panel2: '#2B3644', line: '#3B4858',
     text: '#F0F3F7', muted: '#B3BFCC', accent: '#83A9D5', accent2: '#75B79F',
-    heatmap: ['#344253', '#506B88', '#83A9D5', '#B4D0ED', '#75B79F'],
+    heatmap: ['#344253', '#506B88', '#83A9D5', '#B4D0ED', '#DFEBF7'],
     orange: '#D3A16C', pink: '#D08EAA', danger: '#EA8088', input: '#1B222C'
   },
   'Bosque apagado': {
     bg: '#171D1A', panel: '#222A25', panel2: '#2D3831', line: '#405047',
     text: '#EFF4EF', muted: '#B7C4BA', accent: '#94B99A', accent2: '#78BCAA',
-    heatmap: ['#37443B', '#587A61', '#94B99A', '#C0D9BC', '#78BCAA'],
+    heatmap: ['#37443B', '#587A61', '#94B99A', '#C0D9BC', '#E8F1E6'],
     orange: '#D0A16B', pink: '#D095A8', danger: '#E88382', input: '#1B241F'
   },
   'Ciruela nocturna': {
     bg: '#1D1921', panel: '#29232E', panel2: '#362E3B', line: '#4B4053',
     text: '#F5F0F6', muted: '#C2B6C8', accent: '#BD9BCD', accent2: '#83B8A7',
-    heatmap: ['#43394A', '#705A7B', '#BD9BCD', '#D8B8E4', '#83B8A7'],
+    heatmap: ['#43394A', '#705A7B', '#BD9BCD', '#D8B8E4', '#EBDAF1'],
     orange: '#D2A56E', pink: '#D49AB8', danger: '#EA858D', input: '#241E29'
   },
   'Arena nocturna': {
     bg: '#211D19', panel: '#2D2822', panel2: '#3B332A', line: '#51463A',
     text: '#F5F1E9', muted: '#C9BFAF', accent: '#D6B07A', accent2: '#8FBA9B',
-    heatmap: ['#493C2D', '#80613C', '#D6B07A', '#E9CF9F', '#8FBA9B'],
+    heatmap: ['#493C2D', '#80613C', '#D6B07A', '#E9CF9F', '#F7EEDC'],
     orange: '#D9A866', pink: '#D49BAA', danger: '#E8887C', input: '#28231D'
   },
   'Arcilla': {
@@ -124,7 +124,23 @@ const contrasteRelativo = (colorA, colorB) => {
   const [claro, oscuro] = [luminanciaRelativa(colorA), luminanciaRelativa(colorB)].sort((a, b) => b - a);
   return (claro + 0.05) / (oscuro + 0.05);
 };
+// Acerca un color a blanco o negro, lo mínimo necesario, hasta que alcance el
+// contraste WCAG pedido sobre todos los fondos.
+const ajustarContraste = (color, fondos, minimo) => {
+  const destino = luminanciaRelativa(fondos[0]) < 0.4 ? 255 : 0;
+  const canales = [1, 3, 5].map(indice => Number.parseInt(color.slice(indice, indice + 2), 16));
+  for (let paso = 0; paso <= 100; paso += 1) {
+    const candidato = `#${canales.map(canal => Math.round(canal + (destino - canal) * paso / 100).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+    if (fondos.every(fondo => contrasteRelativo(candidato, fondo) >= minimo)) return candidato;
+  }
+  return destino ? '#FFFFFF' : '#000000';
+};
 for (const tema of Object.values(PALETAS)) {
+  const superficies = [tema.bg, tema.panel, tema.panel2, tema.input];
+  // `accent`, `danger`, etc. son rellenos e iconos; estas variantes son texto.
+  for (const nombre of ['accent', 'accent2', 'orange', 'pink', 'danger']) tema[`${nombre}Text`] = ajustarContraste(tema[nombre], superficies, 4.5);
+  tema.muted = ajustarContraste(tema.muted, superficies, 4.5);
+  tema.lineField = ajustarContraste(tema.line, superficies, 3);
   tema.onAccent = contrasteRelativo(tema.accent, '#FFFFFF') >= contrasteRelativo(tema.accent, '#000000') ? '#FFFFFF' : '#000000';
   tema.onAccent2 = contrasteRelativo(tema.accent2, '#FFFFFF') >= contrasteRelativo(tema.accent2, '#000000') ? '#FFFFFF' : '#000000';
   tema.onDanger = contrasteRelativo(tema.danger, '#FFFFFF') >= contrasteRelativo(tema.danger, '#000000') ? '#FFFFFF' : '#000000';
