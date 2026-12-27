@@ -254,3 +254,9 @@ export const inicial = {
 };
 
 export const colorProyecto = (key, T) => T[key] || T.accent;
+
+// `textTransform: capitalize` producía «Diciembre De 2026».
+export const tituloMes = fecha => {
+  const texto = fecha.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};

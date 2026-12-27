@@ -6,7 +6,7 @@ import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverE
 import { obtenerEstiloControles } from '../datos/presentacion';
 import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
-import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha } from '../datos/constantes';
+import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha, tituloMes } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
 import { desvincularRegistrosProyecto } from '../datos/eliminacionProyecto';
 import { desvincularAsignaturas, resumirEliminacionAsignaturas } from '../datos/desvincularAsignaturas';
@@ -1642,12 +1642,8 @@ export default function Inicio() {
     }}><Text style={{
         fontSize: 14,
         fontWeight: '700',
-        color: T.text,
-        textTransform: 'capitalize'
-      }}>{new Intl.DateTimeFormat('es', {
-          month: 'long',
-          year: 'numeric'
-        }).format(mesCalendario)}</Text><View style={{
+        color: T.text
+      }}>{tituloMes(mesCalendario)}</Text><View style={{
         flexDirection: 'row',
         gap: 10
       }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Mes anterior" onPress={() => {
@@ -2470,6 +2466,7 @@ export default function Inicio() {
       id: id(),
       titulo,
       colorHoja: borradorNota.colorHoja || 'blanco',
+      formato: 'html',
       carpetaId: destinoCarpeta,
       creadoEn: Date.now()
     };

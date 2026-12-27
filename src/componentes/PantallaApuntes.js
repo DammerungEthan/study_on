@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { BookOpen, ChevronDown, ChevronLeft, Folder, FolderPlus, GripVertical, Plus, Trash2, X } from 'lucide-react-native';
 import { EditorNotas } from './EditorNotas';
+import { esNotaHtml } from '../datos/formatoNotas';
 export function PantallaApuntes(props) {
   const {
     C,
@@ -267,7 +268,7 @@ export function PantallaApuntes(props) {
               paddingVertical: 7
             }} /><Pressable onPress={eliminarNotaActiva} accessibilityLabel="Eliminar nota" style={{
               padding: 7
-            }}><Trash2 size={15} color={T.danger} /></Pressable></View><EditorNotas notaId={notaActiva.id} titulo={notaActiva.titulo} valor={notaActiva.contenido || ''} esHtml={notaActiva.formato === 'html'} onChange={actualizarContenidoNota} colorHoja={notaActiva.colorHoja || 'blanco'} onColorHojaChange={colorHoja => actualizarNotaActiva({
+            }}><Trash2 size={15} color={T.danger} /></Pressable></View><EditorNotas notaId={notaActiva.id} titulo={notaActiva.titulo} valor={notaActiva.contenido || ''} esHtml={esNotaHtml(notaActiva)} onChange={actualizarContenidoNota} colorHoja={notaActiva.colorHoja || 'blanco'} onColorHojaChange={colorHoja => actualizarNotaActiva({
             colorHoja
           })} colorTexto={notaActiva.colorTexto || '#202838'} onColorTextoChange={colorTexto => actualizarNotaActiva({
             colorTexto

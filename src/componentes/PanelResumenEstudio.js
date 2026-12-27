@@ -44,7 +44,7 @@ export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, ra
     mes: ['Tiempo acumulado mes', formatearAcumulado(acumulados.mes), iconos.mes, T.accent2],
     semana: ['Tiempo acumulado semana', formatearAcumulado(acumulados.semana), iconos.semana, T.orange],
     dia: ['Tiempo acumulado día', formatearAcumulado(acumulados.dia), iconos.dia, T.pink],
-    racha: ['Racha', `${racha} días`, iconos.racha, T.accent2]
+    racha: ['Racha', `${racha} ${racha === 1 ? 'día' : 'días'}`, iconos.racha, T.accent2]
   };
   const visibles = preferenciasMetricas?.visibles || Object.keys(definiciones);
   const orden = preferenciasMetricas?.orden || Object.keys(definiciones);

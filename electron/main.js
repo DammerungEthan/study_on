@@ -1317,10 +1317,10 @@ async function abrirVentana() {
               await new Promise(resolve => setTimeout(resolve, 500));
               const siguientePregunta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
               if (siguientePregunta.includes('Segunda pregunta de prueba')) await guardarCaptura('repaso-segunda', primeraVentanaEstudio);
-              const mostrarRespuestaSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); true`);
+              const mostrarRespuestaSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); true`);
               await new Promise(resolve => setTimeout(resolve, 180));
               const respuestaSegundaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              const calificarSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('keydown', { key: '3' })); true`);
+              const calificarSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true })); true`);
               await new Promise(resolve => setTimeout(resolve, 700));
               const sesionCompletada = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
               const contextoCalificado = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);

@@ -1,9 +1,14 @@
 const MAX_NOTAS = 500;
 
+export const leerNumero = valor => {
+  const texto = String(valor ?? '').trim().replace(',', '.');
+  return texto ? Number(texto) : NaN;
+};
+
 export const validarCalificacion = ({ evaluacion, evaluaciones = [], idEditando = null }) => {
   const nombre = String(evaluacion?.nombre || '').trim();
-  const nota = Number(evaluacion?.nota);
-  const porcentaje = Number(evaluacion?.porcentaje);
+  const nota = leerNumero(evaluacion?.nota);
+  const porcentaje = leerNumero(evaluacion?.porcentaje);
   if (!nombre) return 'Escribe el nombre de la evaluación.';
   if (nombre.length > 100) return 'El nombre no puede superar 100 caracteres.';
   if (!Number.isFinite(nota) || nota < 0 || nota > 5) return 'La nota debe estar entre 0 y 5.';

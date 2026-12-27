@@ -993,7 +993,7 @@ function ContenidoEditorNotas({
             if (formulaArrastradaRef.current) evento.preventDefault();
           }} onDrop={moverFormula} onDragEnd={() => {
             formulaArrastradaRef.current = null;
-          }} onInput={programarGuardadoEditor} onBlur={guardarContenidoEditor} style={{
+          }} onInput={programarGuardadoEditor} onBlur={() => guardarContenidoEditor()} style={{
             outline: 'none',
             minHeight: paginaAlto - margenPagina * 2,
             color: temaHoja.tinta,

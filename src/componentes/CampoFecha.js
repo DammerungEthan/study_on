@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { fechaKey, parseFecha } from '../datos/constantes';
+import { fechaKey, parseFecha, tituloMes } from '../datos/constantes';
 import { CuadriculaCalendario } from './Calendario';
 
 export function CampoFecha({ value, onChange, T, style, compact = false }) {
@@ -19,7 +19,7 @@ export function CampoFecha({ value, onChange, T, style, compact = false }) {
       <Pressable onPress={() => setAbierto(actual => !actual)} accessibilityRole="button" accessibilityLabel={abierto ? 'Cerrar calendario' : 'Elegir fecha en calendario'} style={{ padding: 9, borderRadius: 8, backgroundColor: T.panel2 }}><CalendarDays size={16} color={T.accent} /></Pressable>
     </View>
     {abierto && <View style={{ padding: 8, borderRadius: 9, backgroundColor: T.panel2, width: compact ? '100%' : 250 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}><Pressable onPress={() => moverMes(-1)} accessibilityLabel="Mes anterior"><ChevronLeft size={16} color={T.muted} /></Pressable><Text style={{ color: T.text, fontSize: 10, fontWeight: '700', textTransform: 'capitalize' }}>{mes.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })}</Text><Pressable onPress={() => moverMes(1)} accessibilityLabel="Mes siguiente"><ChevronRight size={16} color={T.muted} /></Pressable></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}><Pressable onPress={() => moverMes(-1)} accessibilityLabel="Mes anterior"><ChevronLeft size={16} color={T.muted} /></Pressable><Text style={{ color: T.text, fontSize: 10, fontWeight: '700' }}>{tituloMes(mes)}</Text><Pressable onPress={() => moverMes(1)} accessibilityLabel="Mes siguiente"><ChevronRight size={16} color={T.muted} /></Pressable></View>
       <View style={{ flexDirection: 'row' }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((dia, i) => <Text key={`${dia}-${i}`} style={{ width: '14.285%', textAlign: 'center', color: T.muted, fontSize: 10 }}>{dia}</Text>)}</View>
       <CuadriculaCalendario dia={mes} selectedDate={fecha} T={T} datos={{ proyectos: [] }} compacto onSelect={dia => { if (!dia) return; onChange(fechaKey(dia)); setAbierto(false); }} />
     </View>}

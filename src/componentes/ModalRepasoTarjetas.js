@@ -17,12 +17,13 @@ export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, to
     if (!visible || completado || !tarjeta || typeof window === 'undefined') return undefined;
     const alPulsar = evento => {
       if (evento.repeat || evento.ctrlKey || evento.metaKey || evento.altKey) return;
-      if (!mostrarRespuesta && evento.key === ' ') { evento.preventDefault(); setMostrarRespuesta(true); return; }
+      if (!mostrarRespuesta && evento.key === ' ') { evento.preventDefault(); evento.stopPropagation(); setMostrarRespuesta(true); return; }
       const clave = Object.keys(etiquetas)[Number(evento.key) - 1];
       if (mostrarRespuesta && clave && !calificando) { evento.preventDefault(); alCalificar(clave); }
     };
-    window.addEventListener('keydown', alPulsar);
-    return () => window.removeEventListener('keydown', alPulsar);
+    // En captura: el botón enfocado (p. ej. «Cerrar») no debe recibir la barra espaciadora.
+    window.addEventListener('keydown', alPulsar, true);
+    return () => window.removeEventListener('keydown', alPulsar, true);
   }, [visible, completado, tarjeta, mostrarRespuesta, calificando, alCalificar]);
   const proximo = clave => clave === 'otra_vez' ? '10 min' : `${calificarPregunta(tarjeta, clave).intervaloDias} d`;
 
