@@ -41,6 +41,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb
           # Electron exige que su aislamiento pertenezca a root para arrancar.
+          node node_modules/electron/install.js
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           npm run smoke:linux
