@@ -80,6 +80,16 @@ export const restaurarSesionRepaso = (sesion, preguntas) => {
   return { ...normalizada, cola, intentosPorId: Object.fromEntries(cola.filter(id => normalizada.intentosPorId[id] !== undefined).map(id => [id, normalizada.intentosPorId[id]])), completadas: Math.min(normalizada.total - cola.length, normalizada.completadas + omitidas) };
 };
 
+// Una tarjeta fallada vuelve al final de la cola hasta que se recuerde.
+// Devuelve null cuando ya no queda nada por repasar.
+export const avanzarSesionRepaso = (sesion, id, resultado, intentosPrevios = 0) => {
+  const restantes = sesion.cola.filter(actual => actual !== id);
+  if (resultado === 'otra_vez') {
+    return { ...sesion, cola: [...restantes, id], intentosPorId: { ...sesion.intentosPorId, [id]: (Number(intentosPrevios) || 0) + 1 } };
+  }
+  return restantes.length ? { ...sesion, cola: restantes, completadas: sesion.completadas + 1 } : null;
+};
+
 export const leerSesionRepaso = (mazoId, almacenamiento) => {
   if (typeof mazoId !== 'string' || !mazoId) return null;
   try {

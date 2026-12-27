@@ -23,7 +23,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       text-rendering: optimizeLegibility;
     }
 
-    #root { zoom: ${escalaSegura}%; }
+    #root, body > div:not(#root) { zoom: ${escalaSegura}%; }
 
     /* Los diálogos se montan fuera de #root: usan el mismo tipo de letra. */
     body [dir="auto"] {

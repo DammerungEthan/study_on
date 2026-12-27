@@ -3,7 +3,7 @@ import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'reac
 import { ImagePlus, ListChecks, Pencil, Plus, RotateCcw, Save, Trash2, X, Sigma } from 'lucide-react-native';
 import { obtenerPreguntasAprenderDisponibles, obtenerPreguntasNuevas, resumirMazoEstudio } from '../datos/repasoEstudio';
 import { fechaKey } from '../datos/constantes';
-import { guardarMetaDiariaMazo, guardarSesionRepaso, leerMetaDiariaMazo, leerSesionRepaso, MAX_META_REPASOS_DIARIA, MIN_META_REPASOS_DIARIA, restaurarSesionRepaso, resumirCuotaNuevasDiaria } from '../datos/preferenciasEstudioActivo';
+import { avanzarSesionRepaso, guardarMetaDiariaMazo, guardarSesionRepaso, leerMetaDiariaMazo, leerSesionRepaso, MAX_META_REPASOS_DIARIA, MIN_META_REPASOS_DIARIA, restaurarSesionRepaso, resumirCuotaNuevasDiaria } from '../datos/preferenciasEstudioActivo';
 import { detectarSeparadorImportacion, LIMITE_ARCHIVO_IMPORTACION_TARJETAS, parsearTextoTabular, previsualizarImportacionTarjetas } from '../datos/importacionTarjetas';
 import { DialogoFormula } from './DialogoFormula';
 import { renderizarContenidoTarjeta } from '../datos/formulasTarjetas';
@@ -32,6 +32,8 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const repasando = sesionRepaso.cola.length > 0;
   const colaRepasoIds = sesionRepaso.cola;
   const [calificando, setCalificando] = useState(false);
+  // Oculta la respuesta aunque vuelva a tocar la misma tarjeta.
+  const [vuelta, setVuelta] = useState(0);
   const [asignaturaId, setAsignaturaId] = useState(asignaturas[0]?.id || '');
   const [notaId, setNotaId] = useState('');
   const [tema, setTema] = useState('');
@@ -284,14 +286,14 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     setCalificando(true);
     try {
       await alCalificar(actual.id, resultado);
-      const restantes = colaRepasoIds.filter(idActual => idActual !== actual.id);
-      const completadas = sesionRepaso.completadas + 1;
-      if (restantes.length) actualizarSesionRepaso({ ...sesionRepaso, cola: restantes, completadas });
+      const siguiente = avanzarSesionRepaso(sesionRepaso, actual.id, resultado, actual.intentos);
+      if (siguiente) actualizarSesionRepaso(siguiente);
       else {
-        setTotalSesionCompletada(sesionRepaso.total || completadas);
+        setTotalSesionCompletada(sesionRepaso.total || sesionRepaso.completadas + 1);
         actualizarSesionRepaso(null);
         setSesionCompletada(true);
       }
+      setVuelta(valor => valor + 1);
     } catch { setError('No se guardó la calificación. Mantuvimos la tarjeta en la sesión para que puedas volver a intentarlo.'); }
     finally { calificacionEnCursoRef.current = false; setCalificando(false); }
   };
@@ -388,7 +390,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
         </View>
         {!vencidas.length && !nuevasHoy.length && !repasando && <Text style={{ width: '100%', color: T.muted, fontSize: 12 }}>{resumenMazo.total === 0 ? 'Este mazo todavía no tiene tarjetas. Crea o importa algunas para empezar.' : resumenMazo.nuevas > 0 ? 'Límite diario de nuevas alcanzado. Puedes practicar todo el mazo o continuar mañana.' : 'Todo al día. Las siguientes tarjetas aparecerán aquí cuando llegue su momento.'}</Text>}
       </View>
-      <ModalRepasoTarjetas visible={modalEstudioVisible} tarjeta={actual} mazoNombre={asignaturas[0]?.nombre} posicion={sesionCompletada ? totalSesionCompletada : Math.min(sesionRepaso.completadas + 1, sesionRepaso.total)} total={sesionCompletada ? totalSesionCompletada : sesionRepaso.total} completadas={sesionRepaso.completadas} calificando={calificando} error={error} T={T} alCalificar={calificar} alCerrar={cerrarModalRepaso} completado={sesionCompletada} />
+      <ModalRepasoTarjetas vuelta={vuelta} visible={modalEstudioVisible} tarjeta={actual} mazoNombre={asignaturas[0]?.nombre} posicion={sesionCompletada ? totalSesionCompletada : Math.min(sesionRepaso.completadas + 1, sesionRepaso.total)} total={sesionCompletada ? totalSesionCompletada : sesionRepaso.total} completadas={sesionRepaso.completadas} calificando={calificando} error={error} T={T} alCalificar={calificar} alCerrar={cerrarModalRepaso} completado={sesionCompletada} />
     </>}
     <Modal transparent animationType="fade" visible={modalTarjetaVisible} onRequestClose={cerrarFormularioTarjeta}>
       <Pressable onPress={cerrarFormularioTarjeta} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: '#0009' }}>

@@ -6,13 +6,13 @@ import { calificarPregunta } from '../datos/repasoEstudio';
 
 const etiquetas = { otra_vez: 'No la recordé', dificil: 'Difícil', bien: 'Bien', facil: 'Fácil' };
 
-export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, total, completadas, calificando, error, T, alCalificar, alCerrar, completado = false }) {
+export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, total, completadas, calificando, error, T, alCalificar, alCerrar, completado = false, vuelta = 0 }) {
   const [mostrarRespuesta, setMostrarRespuesta] = useState(false);
   const [mostrarPista, setMostrarPista] = useState(false);
   const progreso = total > 0 ? Math.max(0, Math.min(100, completadas / total * 100)) : 0;
   useEffect(() => {
     if (visible) { setMostrarRespuesta(false); setMostrarPista(false); }
-  }, [visible, tarjeta?.id]);
+  }, [visible, tarjeta?.id, vuelta]);
   useEffect(() => {
     if (!visible || completado || !tarjeta || typeof window === 'undefined') return undefined;
     const alPulsar = evento => {
@@ -25,7 +25,7 @@ export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, to
     window.addEventListener('keydown', alPulsar, true);
     return () => window.removeEventListener('keydown', alPulsar, true);
   }, [visible, completado, tarjeta, mostrarRespuesta, calificando, alCalificar]);
-  const proximo = clave => clave === 'otra_vez' ? '10 min' : `${calificarPregunta(tarjeta, clave).intervaloDias} d`;
+  const proximo = clave => clave === 'otra_vez' ? 'al final' : `${calificarPregunta(tarjeta, clave).intervaloDias} d`;
 
   return <Modal transparent animationType="fade" visible={visible} onRequestClose={alCerrar} statusBarTranslucent>
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: '#0009' }}>

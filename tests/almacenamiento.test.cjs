@@ -83,7 +83,7 @@ test('el respaldo portable conserva calificaciones por asignatura y es importabl
   const importado = storage.importarRespaldo(storage.exportarRespaldo(datos));
   const exportado = JSON.parse(storage.exportarRespaldo(datos));
   assert.equal(exportado.schemaVersion, 1);
-  assert.equal(exportado.appVersion, '1.2.0');
+  assert.equal(exportado.appVersion, '1.3.0');
   assert.deepEqual(importado.preferenciasMetricas, datos.preferenciasMetricas);
   assert.deepEqual(importado.preguntasEstudio, datos.preguntasEstudio);
   assert.deepEqual(importado.historialRepasosEstudio, datos.historialRepasosEstudio);

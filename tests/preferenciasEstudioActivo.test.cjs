@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { guardarGruposMazosAbiertos, guardarMetaDiariaMazo, guardarSesionRepaso, leerGruposMazosAbiertos, leerMetaDiariaMazo, leerSesionRepaso, MAX_META_REPASOS_DIARIA, MIN_META_REPASOS_DIARIA, normalizarGruposMazosAbiertos, restaurarSesionRepaso } = require('../src/datos/preferenciasEstudioActivo.js');
+const { guardarGruposMazosAbiertos, guardarMetaDiariaMazo, guardarSesionRepaso, leerGruposMazosAbiertos, leerMetaDiariaMazo, leerSesionRepaso, MAX_META_REPASOS_DIARIA, MIN_META_REPASOS_DIARIA, avanzarSesionRepaso, normalizarGruposMazosAbiertos, restaurarSesionRepaso } = require('../src/datos/preferenciasEstudioActivo.js');
 
 test('guarda y restaura los grupos expandidos entre cierres de Estudio activo', () => {
   const mapa = new Map();
@@ -63,4 +63,16 @@ test('valida límites enteros de la meta y recupera preferencias dañadas', () =
   mapa.set('study-on:estudio-activo:metas-diarias:v1', '{roto');
   assert.equal(leerMetaDiariaMazo('mazo', almacenamiento), 20);
   assert.equal(guardarMetaDiariaMazo('mazo', 10, { getItem: () => null, setItem: () => { throw new Error('sin espacio'); } }), false);
+});
+
+test('una tarjeta fallada vuelve al final de la sesión y sobrevive a reanudarla', () => {
+  const sesion = { cola: ['a', 'b'], total: 2, completadas: 0, intentosPorId: { a: 0, b: 0 }, modo: 'diario' };
+  const fallada = avanzarSesionRepaso(sesion, 'a', 'otra_vez', 0);
+  assert.deepEqual(fallada.cola, ['b', 'a']);
+  assert.equal(fallada.completadas, 0);
+  assert.deepEqual(restaurarSesionRepaso(fallada, [{ id: 'a', intentos: 1 }, { id: 'b', intentos: 0 }]).cola, ['b', 'a']);
+  const sola = avanzarSesionRepaso(fallada, 'b', 'bien', 0);
+  assert.deepEqual(sola.cola, ['a']);
+  assert.deepEqual(avanzarSesionRepaso(sola, 'a', 'otra_vez', 1).cola, ['a']);
+  assert.equal(avanzarSesionRepaso(sola, 'a', 'bien', 1), null);
 });

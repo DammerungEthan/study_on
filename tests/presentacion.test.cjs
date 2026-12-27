@@ -19,9 +19,9 @@ test('mantiene tamaños positivos cuando el panel es estrecho', () => {
 });
 
 test('aplica y limita la escala de interfaz global en las ventanas web', () => {
-  assert.match(crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'clasico', false, 115), /#root \{ zoom: 115%; \}/);
-  assert.match(crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'clasico', false, 200), /#root \{ zoom: 125%; \}/);
-  assert.match(crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'clasico', false, 50), /#root \{ zoom: 85%; \}/);
+  assert.match(crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'clasico', false, 115), /#root, body > div:not\(#root\) \{ zoom: 115%; \}/);
+  assert.match(crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'clasico', false, 200), /#root, body > div:not\(#root\) \{ zoom: 125%; \}/);
+  assert.match(crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'clasico', false, 50), /#root, body > div:not\(#root\) \{ zoom: 85%; \}/);
 });
 
 test('refuerza el trazo tipográfico solo en fondos claros', () => {

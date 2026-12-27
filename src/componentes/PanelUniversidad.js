@@ -223,8 +223,8 @@ export function PanelUniversidad({
             </View>
           </View>
           {avisoEstadoEvaluacion ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12, marginBottom: 6 }}>{avisoEstadoEvaluacion}</Text> : null}
-          <View style={{ flexDirection: compacto ? 'column-reverse' : 'row', gap: 12, alignItems: 'stretch' }}>
-            <ScrollView style={{ flex: 1, minWidth: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 5 }} nestedScrollEnabled>
+          <View style={{ flexDirection: compacto ? 'column-reverse' : 'row', flexWrap: compacto ? 'nowrap' : 'wrap', gap: 12, alignItems: 'stretch' }}>
+            <ScrollView style={{ flexGrow: 1, flexShrink: 1, flexBasis: compacto ? 'auto' : 220, minWidth: 0, maxHeight: 260 }} contentContainerStyle={{ gap: 5 }} nestedScrollEnabled>
               {mostrarEvaluacion && <View style={{ gap: 7, padding: 9, marginBottom: 6, borderRadius: 9, backgroundColor: T.panel2 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{idEvaluacionEditando ? 'Editar evaluación' : 'Nueva evaluación'}</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setMostrarEvaluacion(false); setIdEvaluacionEditando(null); setErrorEvaluacion(''); }} accessibilityLabel="Cancelar edición de evaluación"><X size={13} color={T.muted} /></Pressable></View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
