@@ -1482,8 +1482,11 @@ app.whenReady().then(async () => {
   registrarProtocoloLocal();
   await abrirVentana();
 }).catch(error => {
-  console.error('No se pudo iniciar Study On.', error?.name || 'Error');
-  app.quit();
+  const modoSmoke = process.env.STUDY_ON_SMOKE === '1';
+  // Fuera de la prueba de humo no se registran detalles, que pueden incluir rutas.
+  console.error('No se pudo iniciar Study On.', modoSmoke ? error : error?.name || 'Error');
+  // app.quit() saldría con 0 y la prueba parecería correcta.
+  if (modoSmoke) app.exit(1); else app.quit();
 });
 
 app.on('window-all-closed', () => app.quit());
