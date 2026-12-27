@@ -143,11 +143,11 @@ test('la ventana independiente de notas de proyecto usa separadores y fondo cont
 test('el editor de notas separa la barra con una línea y conserva la hoja como superficie de escritura', () => {
   const componente = fs.readFileSync('src/componentes/EditorNotas.js', 'utf8');
   const inicio = componente.indexOf('return <View ref={contenedorRef}');
-  const fin = componente.indexOf('<ScrollView showsVerticalScrollIndicator={false}', inicio);
+  const fin = componente.indexOf("{boton('Deshacer'", inicio);
   const marcoEditor = componente.slice(inicio, fin);
   assert.match(marcoEditor, /overflow: 'visible'/);
   assert.match(marcoEditor, /backgroundColor: 'transparent'/);
-  assert.match(marcoEditor, /borderRightWidth: 1/);
+  assert.match(marcoEditor, /borderBottomWidth: 1/);
   assert.doesNotMatch(marcoEditor, /borderRadius: 12[\s\S]*borderWidth: 1/);
   assert.match(componente, /backgroundColor: temaHoja\.fondo,[\s\S]{0,120}borderWidth: 1/);
 });

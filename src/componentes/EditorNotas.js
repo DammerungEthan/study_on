@@ -415,14 +415,14 @@ function ContenidoEditorNotas({
     hovered,
     pressed
   }) => ({
-    width: 34,
-    height: 32,
-    borderRadius: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent'
   })}><Icono size={15} color={T.text} /></Pressable>;
-  const botonTexto = (etiqueta, texto, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({ etiqueta, x: medida / 2 })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} dataSet={{ studyNoteToolbarButton: true }} style={({ hovered, pressed }) => ({ width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent' })}><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>{texto}</Text></Pressable>;
+  const botonTexto = (etiqueta, texto, accion) => <Pressable key={etiqueta} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onFocus={() => setTooltip({ etiqueta, x: medida / 2 })} onBlur={ocultarTooltip} onMouseDown={guardarSeleccion} onPress={accion} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} dataSet={{ studyNoteToolbarButton: true }} style={({ hovered, pressed }) => ({ width: 30, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed || hovered ? T.accent + '26' : 'transparent' })}><Text style={{ color: T.text, fontSize: 11, fontWeight: '800' }}>{texto}</Text></Pressable>;
   const abrirSelectorImagen = () => {
     guardarSeleccion();
     entradaImagenRef.current?.click();
@@ -812,29 +812,27 @@ function ContenidoEditorNotas({
   return <View ref={contenedorRef} onLayout={evento => setMedida(evento.nativeEvent.layout.width)} style={{
     flex: 1,
     minHeight: 0,
-    flexDirection: 'row',
+    flexDirection: 'column',
     overflow: 'visible',
     backgroundColor: 'transparent'
   }}>
-    <View style={{
-      width: 46,
+    <View accessibilityRole="toolbar" accessibilityLabel="Formato del apunte" style={{
       flexShrink: 0,
-      backgroundColor: 'transparent',
-      borderRightWidth: 1,
-      borderRightColor: T.line
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 1,
+      paddingVertical: 3,
+      zIndex: 30,
+      borderBottomWidth: 1,
+      borderBottomColor: T.line
     }}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{
-        alignItems: 'center',
-        gap: 3,
-        paddingVertical: 8,
-        paddingHorizontal: 5
-      }}>
         {boton('Deshacer', Undo2, () => ejecutar('undo'))}{boton('Rehacer', Redo2, () => ejecutar('redo'))}
         <View style={{
-          width: 24,
-          height: 1,
+          width: 1,
+          height: 20,
           backgroundColor: T.line,
-          marginVertical: 3
+          marginHorizontal: 1
         }} />
         {boton('Negrita', Bold, () => ejecutar('bold'))}{boton('Cursiva', Italic, () => ejecutar('italic'))}{boton('Subrayado', Underline, () => ejecutar('underline'))}
         {boton('Encabezado', Heading2, () => ejecutar('formatBlock', 'h2'))}
@@ -843,9 +841,9 @@ function ContenidoEditorNotas({
           setMenuTamano(v => !v);
         })}
         {menuTamano && <View style={{
-          width: 34,
+          flexDirection: 'row',
           alignItems: 'center',
-          gap: 3
+          gap: 6
         }}><input type="range" min="8" max="48" step="1" value={tamanoTexto} aria-label="Tamaño de texto en píxeles" title="Tamaño de texto" onChange={evento => aplicarTamano(evento.target.value)} onMouseDown={guardarSeleccion} style={{
             width: 76,
             height: 20,
@@ -863,17 +861,16 @@ function ContenidoEditorNotas({
         {boton('Alineación del párrafo', AlignLeft, () => setMenuAlineacion(true))}
         {botonTexto('Espaciado entre líneas', espaciadoParrafo, () => setMenuEspaciado(true))}
         <View style={{
-          width: 24,
-          height: 1,
+          width: 1,
+          height: 20,
           backgroundColor: T.line,
-          marginVertical: 3
+          marginHorizontal: 1
         }} />
         {boton('Insertar enlace', Link2, abrirEnlace)}{boton('Insertar fórmula matemática', Sigma, abrirDialogoFormula)}{boton('Insertar tabla', Table2, abrirDialogoTabla)}{boton('Insertar imagen', ImagePlus, abrirSelectorImagen)}
         <View style={{ position: 'relative' }}>{boton('Colores de texto', Palette, () => setMenuColoresTexto(actual => !actual))}{menuColoresTexto && <View style={{ position: 'absolute', zIndex: 30, top: 34, left: 0, flexDirection: 'row', flexWrap: 'wrap', width: 156, gap: 5, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, boxShadow: '0 5px 18px #0006' }}>{['#202838', '#B42318', '#C2410C', '#A16207', '#15803D', '#0E7490', '#1D4ED8', '#7E22CE', '#BE185D'].map(color => <Pressable key={color} onPress={() => { aplicarColorTexto(color); setMenuColoresTexto(false); }} accessibilityRole="button" accessibilityLabel={`Aplicar color ${color}`} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: color === '#202838' ? 2 : 1, borderColor: T.line }} />)}<Pressable onPress={() => { setMenuColoresTexto(false); abrirSelectorColor(); }} accessibilityRole="button" accessibilityLabel="Elegir color personalizado" style={{ paddingHorizontal: 7, justifyContent: 'center', borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>Personalizado…</Text></Pressable></View>}</View>
         <input ref={entradaColorRef} type="color" value={colorTexto} onChange={aplicarColorTexto} aria-label="Elegir color del texto" title="Color del texto" style={{ display: 'none' }} />
         {boton('Color de la hoja', PaintBucket, () => setMenuColorHoja(true))}
         {boton('Exportar nota', FileDown, () => setMenuExportar(v => !v))}
-      </ScrollView>
       <input ref={entradaImagenRef} type="file" accept="image/*" style={{
         display: 'none'
       }} onChange={evento => {
@@ -930,7 +927,7 @@ function ContenidoEditorNotas({
         }}><Trash2 size={14} color="#e34d67" /></Pressable></View>}
     {tooltip && <View pointerEvents="none" style={{
         position: 'absolute',
-        top: 47,
+        top: 6,
         left: Math.max(8, Math.min(medida - 174, tooltip.x - 87)),
         zIndex: 50,
         maxWidth: 190,
@@ -1011,15 +1008,6 @@ function ContenidoEditorNotas({
             color: '#98a1af',
             fontSize: 13
           }}>Empieza a escribir en tu página…</Text>}
-        <Text style={{
-            marginTop: 18,
-            paddingTop: 9,
-            borderTopWidth: 1,
-            borderTopColor: temaHoja.borde,
-            color: '#98a1af',
-            fontSize: 12,
-            textAlign: 'center'
-          }}>STUDY ON · TAMAÑO CARTA</Text>
       </View>
     </ScrollView>
     </View>

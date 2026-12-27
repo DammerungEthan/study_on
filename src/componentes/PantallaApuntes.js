@@ -1,9 +1,10 @@
 import { estiloPestana } from './ElementosBase';
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { BookOpen, ChevronDown, ChevronLeft, Folder, FolderPlus, GripVertical, Plus, Trash2, X } from 'lucide-react-native';
 import { EditorNotas } from './EditorNotas';
 import { esNotaHtml } from '../datos/formatoNotas';
+import { plegar } from '../datos/busquedaNotas';
 export function PantallaApuntes(props) {
   const {
     C,
@@ -34,6 +35,9 @@ export function PantallaApuntes(props) {
     setAsignaturaAbierta,
     setCarpetasAbiertas
   } = props;
+  const [filtro, setFiltro] = useState('');
+  const buscado = plegar(filtro.trim());
+  const notasEnArbol = buscado ? notasOrdenadas.filter(n => plegar(n.titulo).includes(buscado)) : notasOrdenadas;
   return <View style={{
     flex: 1,
     paddingHorizontal: compacto ? 7 : 12,
@@ -119,12 +123,13 @@ export function PantallaApuntes(props) {
                     fontSize: 12,
                     fontWeight: '700'
                   }}>{texto}</Text></Pressable>)}</View>
+        {notasAsignatura.length > 5 && <TextInput value={filtro} onChangeText={setFiltro} accessibilityLabel="Filtrar notas por título" placeholder="Filtrar por título" placeholderTextColor={T.muted} style={{ minHeight: 30, paddingHorizontal: 9, borderRadius: 8, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2, color: T.text, fontSize: 12 }} />}
         <ScrollView style={{
               flex: 1
             }} contentContainerStyle={{
               gap: 3
             }} showsVerticalScrollIndicator>
-          {notasOrdenadas.filter(n => !n.carpetaId || !carpetasAsignatura.some(c => c.id === n.carpetaId)).map(n => <Pressable key={n.id} dataSet={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, null)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({
+          {notasEnArbol.filter(n => !n.carpetaId || !carpetasAsignatura.some(c => c.id === n.carpetaId)).map(n => <Pressable key={n.id} dataSet={claseFilaArbol('nota', n)} {...propsDestinoArrastre('nota', n, null)} onPress={() => manejarClicDespuesDeArrastre(() => setAsignaturaAbierta(actual => ({
                 ...actual,
                 carpetaId: null,
                 notaId: n.id
@@ -148,8 +153,8 @@ export function PantallaApuntes(props) {
                   fontWeight: notaActiva?.id === n.id ? '800' : '600'
                 }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
           {carpetasOrdenadas.map(carpeta => {
-                const abierta = carpetasAbiertas[carpeta.id] !== false;
-                const notasCarpeta = notasOrdenadas.filter(n => n.carpetaId === carpeta.id);
+                const abierta = Boolean(buscado) || carpetasAbiertas[carpeta.id] !== false;
+                const notasCarpeta = notasEnArbol.filter(n => n.carpetaId === carpeta.id);
                 return <View key={carpeta.id} style={{
                   gap: 3
                 }}>
@@ -248,17 +253,14 @@ export function PantallaApuntes(props) {
             gap: 8
           }}><TextInput value={notaActiva.titulo} onChangeText={titulo => actualizarNotaActiva({
               titulo
-            })} placeholder="Título de la nota" placeholderTextColor={T.muted} style={{
+            })} accessibilityLabel="Título de la nota" placeholder="Título de la nota" placeholderTextColor={T.muted} style={{
               flex: 1,
               color: T.text,
-              fontSize: 13,
-              fontWeight: '700',
-              backgroundColor: T.panel2,
-              borderColor: T.line,
-              borderWidth: 1,
-              borderRadius: 8,
-              paddingHorizontal: 9,
-              paddingVertical: 7
+              fontSize: 18,
+              fontWeight: '800',
+              backgroundColor: 'transparent',
+              paddingHorizontal: 2,
+              paddingVertical: 6
             }} /><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={eliminarNotaActiva} accessibilityLabel="Eliminar nota" style={{
               padding: 7
             }}><Trash2 size={15} color={T.danger} /></Pressable></View><EditorNotas notaId={notaActiva.id} titulo={notaActiva.titulo} valor={notaActiva.contenido || ''} esHtml={esNotaHtml(notaActiva)} onChange={actualizarContenidoNota} colorHoja={notaActiva.colorHoja || 'blanco'} onColorHojaChange={colorHoja => actualizarNotaActiva({

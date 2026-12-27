@@ -95,7 +95,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       box-shadow: none !important;
     }
     #root [data-study-note-toolbar-button] {
-      width: 34px !important; height: 32px !important; min-height: 32px !important;
+      width: 30px !important; height: 30px !important; min-height: 30px !important;
       padding: 0 !important; border: 0 !important; border-width: 0 !important;
       border-radius: 8px !important; box-shadow: none !important;
     }

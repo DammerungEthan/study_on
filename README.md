@@ -21,7 +21,7 @@ npm run dev:linux
 
 Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Expo recompilará la app y la ventana se recargará automáticamente. La terminal muestra los errores de compilación.
 
-La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+Tab` para avanzar entre Inicio, Calendario, Universidad y Proyectos; `Ctrl+Mayús+Tab` retrocede y ambos recorren las pestañas circularmente. `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
+La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+Tab` para avanzar entre Inicio, Calendario, Universidad, Apuntes y Proyectos; `Ctrl+Mayús+Tab` retrocede y ambos recorren las pestañas circularmente. `Ctrl+K` busca en los apuntes, `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
 
 El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Los respaldos JSON y los PDF exportados pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación.
 
@@ -40,7 +40,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 ## Funciones
 
 - Una pantalla principal con estadísticas por año, mes, semana y día; proyectos y tareas siguientes; calendario, timeline y mapa de calor.
-- Cuatro áreas: Inicio, Calendario, Universidad y Proyectos, con navegación en el panel lateral.
+- Cinco áreas: Inicio, Calendario, Universidad, Apuntes (con búsqueda en todas las notas) y Proyectos, con navegación en el panel lateral.
 - Semestres con asignaturas editables, navegación tipo diapositiva y registro de tiempo por materia.
 - El timeline se abre en el día actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
 - Bloques de uno o varios días, con opción para habilitar su arrastre.

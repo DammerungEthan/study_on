@@ -5,7 +5,7 @@ import { calcularDesplazamientoTimeline } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
 import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Settings, Timer, Trash2, X } from 'lucide-react-native';
+import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Settings, Timer, Trash2, X, NotebookPen } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha, tituloMes } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
 import { desvincularRegistrosProyecto } from '../datos/eliminacionProyecto';
@@ -34,6 +34,7 @@ import { ModalesInicio } from '../componentes/ModalesInicio';
 import { BarraTituloVentana } from '../componentes/BarraTituloVentana';
 import { PanelEstadisticas, PanelResumenEstudio } from '../componentes/PanelResumenEstudio';
 import { PantallaApuntes } from '../componentes/PantallaApuntes';
+import { PanelApuntes } from '../componentes/PanelApuntes';
 import { PanelUniversidad } from '../componentes/PanelUniversidad';
 import { MapaCalorEstudio } from '../componentes/MapaCalorEstudio';
 import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniversitario';
@@ -1466,7 +1467,7 @@ export default function Inicio() {
       setAviso('Agrega una asignatura para crear apuntes.');
       return;
     }
-    setPaginaActiva('universidad');
+    setPaginaActiva(pagina => pagina === 'apuntes' ? pagina : 'universidad');
     setAsignaturaAbierta({ asignaturaId: idAsignatura, notaId: null, carpetaId: null });
     setNotaPendienteAsignatura(idAsignatura);
   };
@@ -2267,8 +2268,17 @@ export default function Inicio() {
       />;
     })()}
   </View>;
+  const abrirApunte = nota => {
+    if (nota.tipo === 'proyecto') {
+      const proyecto = proyectos.find(item => item.id === nota.proyectoId);
+      if (proyecto) abrirNotaProyecto(proyecto, nota.id);
+      return;
+    }
+    setAsignaturaAbierta({ asignaturaId: nota.asignaturaId, carpetaId: nota.carpetaId, notaId: nota.id });
+  };
   const contenidoPagina = paginaActiva === 'universidad'
     ? contenidoUniversidad
+    : paginaActiva === 'apuntes' ? <PanelApuntes T={T} semestres={semestres} proyectos={proyectos} contenidos={contenidosNotas} onAbrir={abrirApunte} onCrear={crearNotaEnAsignatura} />
     : paginaActiva === 'proyectos' ? contenidoProyectos
       : paginaActiva === 'calendario' ? contenidoCalendario : contenidoInicio;
 
@@ -2559,7 +2569,11 @@ export default function Inicio() {
         delete contenidosPendientesRef.current[notaId];
         const editadaEn = Date.now();
         setDatos(prev => {
-          if (!(prev.proyectos || []).some(proyecto => (proyecto.notas || []).some(nota => nota.id === notaId))) return prev;
+          if (!(prev.proyectos || []).some(proyecto => (proyecto.notas || []).some(nota => nota.id === notaId))) {
+            const tiene = asignatura => (asignatura.notas || []).some(nota => nota.id === notaId);
+            if (!(prev.semestres || []).some(semestre => (semestre.asignaturas || []).some(tiene))) return prev;
+            return { ...prev, semestres: prev.semestres.map(semestre => semestre.asignaturas?.some(tiene) ? { ...semestre, asignaturas: semestre.asignaturas.map(asignatura => tiene(asignatura) ? { ...asignatura, notas: asignatura.notas.map(nota => nota.id === notaId ? { ...nota, actualizadoEn: editadaEn } : nota) } : asignatura) } : semestre) };
+          }
           return { ...prev, proyectos: prev.proyectos.map(proyecto => proyecto.notas?.some(nota => nota.id === notaId) ? {
             ...proyecto,
             actualizadoEn: editadaEn,
@@ -2690,6 +2704,12 @@ export default function Inicio() {
       const escribiendo = ['input', 'textarea', 'select'].includes(nombreEtiqueta)
         || destino?.isContentEditable
         || destino?.closest?.('[contenteditable="true"]');
+      // Ctrl+K busca en los apuntes, también mientras se escribe.
+      if ((evento.ctrlKey || evento.metaKey) && !evento.altKey && evento.key.toLowerCase() === 'k' && !modal && !confirmacion) {
+        evento.preventDefault();
+        seleccionarPagina('apuntes');
+        return;
+      }
       if (escribiendo) return;
       if (evento.key === 'Escape') {
         if (modal) { evento.preventDefault(); setModal(''); }
@@ -2698,7 +2718,7 @@ export default function Inicio() {
         return;
       }
       if (!(evento.ctrlKey || evento.metaKey) || evento.altKey) return;
-      const paginas = ['inicio', 'calendario', 'universidad', 'proyectos'];
+      const paginas = ['inicio', 'calendario', 'universidad', 'apuntes', 'proyectos'];
       if (evento.key === 'Tab') {
         evento.preventDefault();
         const indiceActual = Math.max(0, paginas.indexOf(paginaActiva));
@@ -2733,6 +2753,7 @@ export default function Inicio() {
             ['inicio', 'Inicio', Activity],
             ['calendario', 'Calendario', CalendarDays],
             ['universidad', 'Universidad', BookOpen],
+            ['apuntes', 'Apuntes', NotebookPen],
             ['proyectos', 'Proyectos', CalendarDays]
           ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} dataSet={{ studyListRow: true }} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 0 }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accentText : T.text, fontSize: 12, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
           <Pressable dataSet={{ studyListRow: true }} onPress={() => abrirEstudioActivo(null)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: T.panel }}><Layers3 size={15} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Mazos</Text></Pressable>
