@@ -24,9 +24,8 @@ const NOMBRES_TEMA = {
   'Pizarra de luna': 'Pizarra de luna',
   'Tinta y papel': 'Tinta y papel'
 };
-const TEMAS_CLAROS = ['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla'];
-const TEMAS_OSCUROS = ['Violeta nocturno', 'Océano profundo', 'Bosque', 'Atardecer', 'Grafito', 'Medianoche azul', 'Pizarra azul', 'Bosque apagado', 'Ciruela nocturna', 'Arena nocturna'];
-const TEMAS_MIXTOS = ['Pizarra de luna', 'Tinta y papel'];
+const TEMAS_CLAROS = ['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'];
+const TEMAS_OSCUROS = ['Violeta nocturno', 'Océano profundo', 'Bosque', 'Atardecer', 'Grafito', 'Medianoche azul', 'Pizarra azul', 'Bosque apagado', 'Ciruela nocturna', 'Arena nocturna', 'Pizarra de luna'];
 const TEMAS_DESTACADOS = ['Lavanda', 'Azul hielo', 'Arcilla', 'Violeta nocturno', 'Grafito', 'Océano profundo'];
 
 function SelectorTemas({ T, paletas, tema, alCambiarTema }) {
@@ -48,7 +47,7 @@ function SelectorTemas({ T, paletas, tema, alCambiarTema }) {
             style={{ width: 118, padding: 9, borderRadius: 13, borderWidth: tema === nombre ? 2 : 1, borderColor: tema === nombre ? paleta.accent : T.line, backgroundColor: paleta.panel, gap: 7 }}
           >
             <View style={{ height: 32, borderRadius: 8, padding: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 4, backgroundColor: paleta.bg, borderWidth: 1, borderColor: paleta.line }}>
-              <View style={{ width: 38, height: 19, borderRadius: 5, backgroundColor: paleta.panel, borderWidth: 1, borderColor: paleta.line }} />
+              <View style={{ width: 26, height: 19, borderRadius: 5, backgroundColor: paleta.panel, borderWidth: 1, borderColor: paleta.line }} />
               <View style={{ width: 17, height: 14, borderRadius: 4, backgroundColor: paleta.panel2 }} />
               {[paleta.accent, paleta.accent2].map(color => <View key={color} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />)}
               {tema === nombre && <View style={{ marginLeft: 'auto', width: 16, height: 16, borderRadius: 8, backgroundColor: paleta.accent, alignItems: 'center', justifyContent: 'center' }}><Check size={10} color={paleta.onAccent} /></View>}
@@ -59,7 +58,7 @@ function SelectorTemas({ T, paletas, tema, alCambiarTema }) {
       </ScrollView>
     </View>;
   };
-  return <>{lista('Temas claros', TEMAS_CLAROS)}{lista('Temas oscuros', TEMAS_OSCUROS)}{lista('Temas mixtos', TEMAS_MIXTOS)}
+  return <>{lista('Temas claros', TEMAS_CLAROS)}{lista('Temas oscuros', TEMAS_OSCUROS)}
     <Pressable onPress={() => setVerTodos(valor => !valor)} accessibilityRole="button" accessibilityState={{ expanded: verTodos }} dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{verTodos ? 'Ver menos temas' : 'Ver todos los temas'}</Text></Pressable>
   </>;
 }

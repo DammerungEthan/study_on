@@ -116,3 +116,56 @@ test('el mapa de calor cambia de luminosidad siempre en la misma dirección', ()
     assert.ok(pasos.every(paso => paso > 0) || pasos.every(paso => paso < 0), `${nombre}: niveles desordenados`);
   }
 });
+
+const claridad = color => { const y = luminancia(color); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
+const lab = ([r, g, b]) => {
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+  const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+// Matrices de Machado et al. (2009) para deuteranopía, protanopía y tritanopía.
+const VISION = {
+  normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  deuteranopia: [[0.367, 0.861, -0.228], [0.280, 0.673, 0.047], [-0.012, 0.043, 0.969]],
+  protanopia: [[0.152, 1.053, -0.205], [0.115, 0.786, 0.099], [-0.004, -0.048, 1.052]],
+  tritanopia: [[1.256, -0.077, -0.179], [-0.078, 0.931, 0.148], [0.005, 0.691, 0.304]]
+};
+const simular = (color, matriz) => {
+  const lineal = [1, 3, 5].map(i => canalLineal(color.slice(i, i + 2)));
+  return lab(matriz.map(fila => Math.max(0, Math.min(1, fila[0] * lineal[0] + fila[1] * lineal[1] + fila[2] * lineal[2]))));
+};
+
+test('todos los temas del mismo modo comparten la misma claridad en cada función', () => {
+  const temas = Object.entries(PALETAS);
+  const oscuros = temas.filter(([, t]) => claridad(t.bg) < 50);
+  const claros = temas.filter(([, t]) => claridad(t.bg) >= 50);
+  assert.equal(oscuros.length + claros.length, 18);
+  for (const grupo of [oscuros, claros]) {
+    for (const campo of ['bg', 'panel', 'panel2', 'line', 'text', 'muted', 'accent', 'accent2', 'orange', 'pink', 'danger']) {
+      const valores = grupo.map(([, t]) => claridad(t[campo]));
+      assert.ok(Math.max(...valores) - Math.min(...valores) <= 1.5, `${campo} no es uniforme: ${Math.min(...valores)}–${Math.max(...valores)}`);
+    }
+  }
+});
+
+test('los acentos se distinguen de cualquier superficie como elemento gráfico', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    for (const color of ['accent', 'accent2', 'orange', 'pink', 'danger']) {
+      for (const fondo of ['bg', 'panel', 'panel2']) assert.ok(contraste(tema[color], tema[fondo]) >= 3, `${nombre}: ${color}/${fondo} ${contraste(tema[color], tema[fondo]).toFixed(2)}`);
+    }
+  }
+});
+
+test('los niveles del mapa de calor se distinguen también con daltonismo', () => {
+  for (const [nombre, tema] of Object.entries(PALETAS)) {
+    for (const [vision, matriz] of Object.entries(VISION)) {
+      for (let nivel = 1; nivel < 5; nivel += 1) {
+        const a = simular(tema.heatmap[nivel - 1], matriz), b = simular(tema.heatmap[nivel], matriz);
+        const distancia = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        assert.ok(distancia >= 12, `${nombre}/${vision}: niveles ${nivel - 1}-${nivel} ${distancia.toFixed(1)}`);
+      }
+    }
+  }
+});

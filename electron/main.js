@@ -197,7 +197,7 @@ function abrirVentanaConfiguracion(entrada) {
     center: true,
     parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
     show: false,
-    backgroundColor: '#10121B',
+    backgroundColor: '#12121D',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -371,7 +371,7 @@ function abrirVentanaNotasProyecto(entrada) {
     title: `Apuntes · ${contextoNotasProyecto.proyecto?.nombre || 'Proyecto'} · Study On`,
     frame: false,
     parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
-    show: false, backgroundColor: '#10121B', autoHideMenuBar: true,
+    show: false, backgroundColor: '#12121D', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false }
   });
   ventanaNotasProyecto = ventana;
