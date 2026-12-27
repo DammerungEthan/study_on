@@ -1052,7 +1052,7 @@ function ContenidoEditorNotas({
           maxWidth: '100%',
           padding: 18,
           gap: 12,
-          borderRadius: 16,
+          borderRadius: 14,
           backgroundColor: T.panel,
           borderWidth: 1,
           borderColor: T.line

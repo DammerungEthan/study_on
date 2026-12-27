@@ -99,14 +99,14 @@ test('las vistas compactas reordenan calendario, métricas y controles superiore
   assert.match(barra, /const compacto = width < 900/);
   assert.match(musica, /const compacto = anchoVentana < 900/);
   assert.match(universidad, /const columnasMetricas = compacto/);
-  assert.match(universidad, /flexWrap: compacto \? 'wrap' : 'nowrap'/);
+  assert.match(universidad, /flexWrap: columnasMetricas < 6 \? 'wrap' : 'nowrap'/);
   assert.doesNotMatch(universidad, /<ScrollView horizontal onLayout/);
   assert.match(inicio, /const anchoAdaptable = Math\.min\(ancho \|\| anchoVentana, anchoVentana\)/);
   assert.match(inicio, /const compacto = anchoAdaptable < 900/);
   assert.match(inicio, /flexDirection: anchoAdaptable < 900 \? 'column' : 'row'/);
   assert.match(inicio, /anchoAdaptable >= 900 && <Text numberOfLines=\{1\} style=\{\{ maxWidth: compacto \? 48 : 150/);
-  assert.match(inicio, /!compacto && paginaActiva !== 'universidad' && <View style=\{\{ flex: 1, minWidth: 0 \}\}>\{resumenAsignaturas\}/);
-  assert.match(inicio, /\{compacto && paginaActiva !== 'universidad' && resumenAsignaturas\}/);
+  assert.match(inicio, /!compacto && paginaActiva !== 'universidad' && <View style=\{\{ flex: 1, minWidth: 0 \}\}>\{asignaturasOrdenadas\.length > 0 && resumenAsignaturas\}/);
+  assert.match(inicio, /\{compacto && paginaActiva !== 'universidad' && asignaturasOrdenadas\.length > 0 && resumenAsignaturas\}/);
 });
 
 test('la importación de tarjetas y sus vistas previas usan separadores en vez de bloques rellenos', () => {
@@ -189,12 +189,11 @@ test('los filtros de proyectos universitarios y acciones de evaluación son legi
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{mostrarHistorialEvaluaciones ? 'Próximas' : 'Historial'}"));
 });
 
-test('el diálogo de creación de mazo conserva una superficie y campos con divisiones finas', () => {
+test('el diálogo de creación de mazo usa la misma caja en texto y selectores', () => {
   const ventana = fs.readFileSync('src/pantallas/VentanaEstudioActivo.js', 'utf8');
-  assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: 16, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
-  assert.ok(ventana.includes('placeholder="Nombre del mazo" placeholderTextColor={T.muted} accessibilityLabel="Nombre del mazo" style={{ minHeight: 40, paddingHorizontal: 2, borderRadius: 0, backgroundColor: \'transparent\', borderWidth: 0, borderBottomWidth: 1'));
-  assert.equal((ventana.match(/data-study-line-field="true" aria-label=/g) || []).length >= 2, true);
-  assert.ok(ventana.includes('background: \'transparent\', color: T.text, fontSize: 12 }}><option value="">Selecciona {tipoVinculoMazo'));
+  assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
+  assert.ok(ventana.includes('accessibilityLabel="Nombre del mazo" style={[C.input, { fontSize: 13 }]}'));
+  assert.equal(ventana.split("border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input").length - 1, 2);
 });
 
 test('nombres de proyecto y evaluación y su acción de guardado tienen jerarquía legible', () => {

@@ -5,7 +5,7 @@ import { calcularDesplazamientoTimeline } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
 import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
+import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Settings, Timer, Trash2, X } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha, tituloMes } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto, validarNotaProyecto } from '../datos/validacionesProyectos';
 import { desvincularRegistrosProyecto } from '../datos/eliminacionProyecto';
@@ -18,7 +18,7 @@ import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../dato
 import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { prepararAudioTemporizador, reproducirTonoTemporizador } from '../datos/sonidoTemporizador';
 import { ESTILOS_BASE } from '../datos/estilos';
-import { CasillaVerificacion, BotonNavegacion, ContenidoDeslizable } from '../componentes/ElementosBase';
+import { CasillaVerificacion, BotonNavegacion, ContenidoDeslizable, estiloPestana } from '../componentes/ElementosBase';
 import { CuadriculaCalendario } from '../componentes/Calendario';
 import { BloqueTimelineArrastrable, EventoSemanalArrastrable } from '../componentes/BloquesArrastrables';
 import { TemporizadorEncabezado } from '../componentes/Temporizador';
@@ -113,6 +113,7 @@ export default function Inicio() {
   const [elementoAnimado, setElementoAnimado] = useState(null);
   const referenciaTimeline = useRef(null);
   const [anchoTimeline, setAnchoTimeline] = useState(0);
+  const [verMadrugada, setVerMadrugada] = useState(false);
   const [revisionTimeline, setRevisionTimeline] = useState(0);
   const direccionAnioTimeline = useRef(1);
   const direccionAnioMapa = useRef(1);
@@ -547,7 +548,9 @@ export default function Inicio() {
     const nodo = referenciaTimeline.current?.getScrollableNode?.() || referenciaTimeline.current;
     if (!nodo) return undefined;
     const anchoVisible = nodo.clientWidth || ancho;
-    const posicion = calcularDesplazamientoTimeline(fecha, anioTimeline, nodo.scrollWidth || anchoTimeline, anchoVisible);
+    const centrada = calcularDesplazamientoTimeline(fecha, anioTimeline, nodo.scrollWidth || anchoTimeline, anchoVisible);
+    // El borde izquierdo cae al inicio de un día (44 px de etiqueta, 24 px por día).
+    const posicion = centrada > 0 ? 44 + Math.ceil((centrada - 44) / 24) * 24 : 0;
     referenciaTimeline.current?.scrollTo({ x: posicion, animated: true });
     if (nodo.scrollLeft !== undefined) nodo.scrollLeft = posicion;
     return undefined;
@@ -1287,7 +1290,10 @@ export default function Inicio() {
           }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'][i]}</Text></View>;
       })}</View></View>;
   const timelineAnual = <View style={[C.panel, {
-    padding: compacto ? 12 : 16
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    paddingVertical: 12,
+    paddingHorizontal: compacto ? 4 : 8
   }]}><View style={{
       flexDirection: 'row',
       alignItems: 'center',
@@ -1334,7 +1340,7 @@ export default function Inicio() {
         ['activos', 'En curso', proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado !== true).length],
         ['completados', 'Completados', proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado === true).length],
         ['archivados', 'Archivados', proyectos.filter(proyecto => proyecto.archivado === true).length]
-      ].map(([estado, titulo, cantidad]) => <Pressable key={estado} onPress={() => setEstadoProyectosTimeline(estado)} accessibilityRole="tab" accessibilityState={{ selected: estadoProyectosTimeline === estado }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: estadoProyectosTimeline === estado ? T.accent + '25' : T.panel2 }}><Text style={{ color: estadoProyectosTimeline === estado ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{cantidad}</Text></Pressable>)}
+      ].map(([estado, titulo, cantidad]) => <Pressable key={estado} onPress={() => setEstadoProyectosTimeline(estado)} accessibilityRole="tab" accessibilityState={{ selected: estadoProyectosTimeline === estado }} style={{ ...estiloPestana(T, estadoProyectosTimeline === estado) }}><Text style={{ color: estadoProyectosTimeline === estado ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{cantidad}</Text></Pressable>)}
     </View>
  <ScrollView horizontal showsHorizontalScrollIndicator style={{
       marginBottom: 8
@@ -1373,7 +1379,7 @@ export default function Inicio() {
             }}>{p.nombre}</Text></Pressable>{p.archivado ? <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={`Restaurar proyecto ${p.nombre}`} title="Restaurar proyecto" onPress={() => archivarProyectoUniversidad(p, false)}><ArchiveRestore size={12} color={T.accent} /></Pressable> : <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} onPress={() => agregarBloque(p)} accessibilityLabel={`Agregar bloque a ${p.nombre}`}><Plus size={12} color={T.muted} /></Pressable>}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} accessibilityLabel={`Eliminar proyecto ${p.nombre}`} onPress={() => eliminarProyecto(p)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
     }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View onLayout={evento => setAnchoTimeline(evento.nativeEvent.layout.width)} style={{
-          width: 44 + diasTimeline.length * 24
+          width: 68 + diasTimeline.length * 24
         }}><View style={{
             height: 37,
             flexDirection: 'row',
@@ -1676,11 +1682,14 @@ export default function Inicio() {
     d.setDate(d.getDate() + i);
     return d;
   });
+  // La madrugada queda plegada salvo que se pida o haya un evento en ella.
+  const primerHoraConEvento = Math.min(6, ...(datos.eventosSemana || []).filter(e => e.horaInicio && diasSemana.some(d => fechaKey(d) === e.fecha)).map(e => Number(String(e.horaInicio).split(':')[0]) || 0));
+  const horaInicial = verMadrugada ? 0 : primerHoraConEvento;
   const horasDia = Array.from({
-    length: 24
-  }, (_, i) => i);
+    length: 24 - horaInicial
+  }, (_, i) => i + horaInicial);
   const festivosSemana = new Map([...new Set(diasSemana.map(diaSemana => diaSemana.getFullYear()))].flatMap(anio => obtenerFestivosColombia(anio)).map(festivo => [festivo.fecha, festivo.nombre]));
-  const alturaHora = Math.max(16, Math.min(compacto ? 28 : 34, (Dimensions.get('window').height - 250) / 24));
+  const alturaHora = Math.max(16, Math.min(compacto ? 28 : 34, (Dimensions.get('window').height - 250) / horasDia.length));
   const anchoColumnaSemana = Math.max(1, (anchoVistaSemanal - (compacto ? 38 : 46)) / 7);
   const anchoGutterSemana = compacto ? 38 : 46;
   // Vista semanal independiente de los bloques del timeline anual.
@@ -1801,7 +1810,7 @@ export default function Inicio() {
                 }} />)}{eventos.map(e => {
                   const [sh, sm] = String(e.horaInicio || '09:00').split(':').map(Number);
                   const [eh, em] = String(e.horaFin || '10:00').split(':').map(Number);
-                  const top = (sh + sm / 60) * alturaHora;
+                  const top = (sh + sm / 60 - horaInicial) * alturaHora;
                   const height = Math.max(24, (eh + em / 60 - (sh + sm / 60)) * alturaHora);
                   if (top < 0 || top >= horasDia.length * alturaHora) return null;
                   return <EventoSemanalArrastrable key={e.id} evento={e} T={T} anchoDia={anchoColumnaSemana} pixelesPorHora={alturaHora} fechaInicioSemana={fechaKey(semanaInicio)} top={top} height={Math.min(height, horasDia.length * alturaHora - top)} onSelect={() => {
@@ -1815,7 +1824,8 @@ export default function Inicio() {
       fontSize: 12,
       color: T.muted,
       marginTop: 8
-    }}>Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.</Text></View>;
+    }}>Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.</Text>
+    {primerHoraConEvento > 0 && <Pressable onPress={() => setVerMadrugada(valor => !valor)} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{verMadrugada ? 'Ocultar la madrugada' : `Ver desde las 00:00`}</Text></Pressable>}</View>;
 
   const altoAgendaSemanal = Math.min(660, Math.max(450, Dimensions.get('window').height - 185));
   const vistaSemanalAgenda = <View style={[C.panel, { backgroundColor: 'transparent', borderRadius: 0, borderBottomWidth: 1, borderColor: T.line, padding: 12, gap: 6, height: altoAgendaSemanal }]}>
@@ -2064,21 +2074,25 @@ export default function Inicio() {
     Icono: CalendarDays,
     alPulsar: () => setPaginaActiva('universidad')
   }]} />;
+  // Sin actividad registrada, las estadísticas solo serían ceros.
+  const hayActividad = registros.length > 0 || (datos.historialRepasosEstudio || []).length > 0 || Boolean(temporizador?.running);
   const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
     <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
       {panelHoy}
-      {resumenAhora}
+      {proyectos.length > 0 && resumenAhora}
+      {!hayActividad ? <Text style={{ color: T.muted, fontSize: 12, paddingVertical: 8 }}>Tus estadísticas aparecerán aquí cuando registres una sesión o repases una tarjeta.</Text> : <>
       {stats}
       <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
-        {!compacto && paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{resumenAsignaturas}</View>}
+        {!compacto && paginaActiva !== 'universidad' && <View style={{ flex: 1, minWidth: 0 }}>{asignaturasOrdenadas.length > 0 && resumenAsignaturas}</View>}
       </View>
-      {compacto && paginaActiva !== 'universidad' && resumenAsignaturas}
+      {compacto && paginaActiva !== 'universidad' && asignaturasOrdenadas.length > 0 && resumenAsignaturas}
       <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: T.line }}>
         <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
       </Pressable>
       {revisionDetallada && panelSesiones}
       {mapaCalorInicio}
+      </>}
     </View>
     <View style={{ width: compacto ? '100%' : Math.min(330, Math.max(270, ancho * 0.27)), height: compacto ? Math.min(520, Math.max(300, Dimensions.get('window').height * 0.58)) : Math.max(440, Dimensions.get('window').height - 112) }}>
       {panelTareas}
@@ -2694,13 +2708,12 @@ export default function Inicio() {
     window.addEventListener('keydown', alPresionarTecla);
     return () => window.removeEventListener('keydown', alPresionarTecla);
   }, [modal, confirmacion, panelLateralAbierto, paginaActiva]);
-  const etiquetaPagina = paginaActiva === 'universidad' ? 'Universidad' : paginaActiva === 'proyectos' ? 'Proyectos' : paginaActiva === 'calendario' ? 'Calendario' : 'Inicio';
   if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12, marginTop: 7 }}>Cargando tu espacio de estudio…</Text><View accessibilityRole="progressbar" accessibilityLabel="Cargando Study On" style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
     <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Hoy</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 12 }}>{estadoGuardado}</Text>}</>}>
       <Pressable dataSet={{ studyMainMenu: true }} onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={17} color={T.text} /></Pressable>
       <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizadorConAudio} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onOpenSettings={() => setModal('temporizador')} sinBordes />
-      {anchoAdaptable >= 900 && <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 12, fontWeight: '700' }}>{asignaturaEnVista?.nombre || etiquetaPagina}</Text>}
+      {asignaturaEnVista && anchoAdaptable >= 900 && <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 12, fontWeight: '700' }}>{asignaturaEnVista.nombre}</Text>}
       <ReproductorMusica T={T} C={C} playlistInicial={datos.playlistMusicaInicial} volumenInicial={datos.volumenMusicaInicial} repetirInicial={datos.repetirMusica} aleatorioInicial={datos.aleatorioMusica} pausarAlTerminar={datos.pausarMusicaAlTerminarTemporizador} alCambiarVolumen={valor => actualizarDato('volumenMusicaInicial', valor)} alCambiarRepetir={valor => actualizarDato('repetirMusica', valor)} alCambiarAleatorio={valor => actualizarDato('aleatorioMusica', valor)} sinBordes />
     </BarraTituloVentana>
     <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', overflow: 'hidden' }}>
@@ -2731,7 +2744,7 @@ export default function Inicio() {
           </View>)}
           {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 7 }}>Aún no hay proyectos activos.</Text>}
         </ScrollView>
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={abrirVentanaConfiguracion} accessibilityRole="button" accessibilityLabel="Configuración" title="Configuración" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Menu size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>Configuración</Text></Pressable></View>
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={abrirVentanaConfiguracion} accessibilityRole="button" accessibilityLabel="Configuración" title="Configuración" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Settings size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>Configuración</Text></Pressable></View>
       </View>
       </Animated.View>
       <View dataSet={{ studyActivePage: paginaActiva }} style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>

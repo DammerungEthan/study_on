@@ -76,8 +76,8 @@ export function PanelSeguimientoSemanal({ registros, tareas, eventos, rango, tem
       {barra(porcentajeMeta)}
       <Text style={{ color: T.muted, fontSize: 12 }}>Meta semanal: {formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
     </View>}
-    <Text style={{ color: T.muted, fontSize: 12, lineHeight: 12 }}>
-      Planeado = estimaciones de tareas (incluidas las completadas) + duración de eventos horarios; puede haber solapamientos. Todas las sesiones cuentan en el total, tengan o no proyecto o asignatura; las pausas no suman.
+    <Text title="Planificado suma las estimaciones de tareas (incluidas las completadas) y la duración de los eventos con hora, que pueden solaparse. Estudiado suma todas las sesiones, con o sin proyecto; las pausas no cuentan." style={{ color: T.muted, fontSize: 12, lineHeight: 17 }}>
+      Planificado: tareas y eventos con hora. Estudiado: todas las sesiones.
     </Text>
   </View>;
 }

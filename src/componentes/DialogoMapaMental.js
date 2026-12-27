@@ -38,7 +38,7 @@ export function DialogoMapaMental({ visible, T, compacto, alCerrar, alGuardar, m
 
   return <Modal transparent animationType="fade" visible={visible} onRequestClose={alCerrar}>
     <Pressable onPress={alCerrar} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: '#0009' }}>
-      <Pressable onPress={evento => evento.stopPropagation()} style={{ width: compacto ? '100%' : 620, maxWidth: 720, maxHeight: '92%', padding: 18, borderRadius: 16, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, gap: 12 }}>
+      <Pressable onPress={evento => evento.stopPropagation()} style={{ width: compacto ? '100%' : 620, maxWidth: 720, maxHeight: '92%', padding: 18, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>{editando ? 'Editar mapa mental' : 'Crear mapa mental'}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>Hasta 12 ideas principales y 6 subideas por rama. Haz doble clic en el mapa para editarlo.</Text></View>
           <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={agregarRama} disabled={mapa.ramas.length >= 12} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 9, backgroundColor: T.accent, opacity: mapa.ramas.length >= 12 ? 0.5 : 1 }}><Plus size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '700' }}>Rama</Text></Pressable>

@@ -12,7 +12,7 @@ export default function App() {
     const descripcionesIconos = {
       'lucide-plus': 'Agregar', 'lucide-trash': 'Eliminar', 'lucide-trash-2': 'Eliminar',
       'lucide-x': 'Cerrar', 'lucide-pencil': 'Editar', 'lucide-edit': 'Editar',
-      'lucide-search': 'Buscar', 'lucide-menu': 'Abrir o cerrar el menú',
+      'lucide-search': 'Buscar', 'lucide-settings': 'Abrir configuración', 'lucide-menu': 'Abrir o cerrar el menú',
       'lucide-chevron-left': 'Anterior', 'lucide-chevron-right': 'Siguiente',
       'lucide-arrow-left': 'Volver', 'lucide-check': 'Confirmar',
       'lucide-play': 'Iniciar o reproducir', 'lucide-pause': 'Pausar',

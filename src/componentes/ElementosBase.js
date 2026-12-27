@@ -148,3 +148,15 @@ export function CasillaVerificacion({
     justifyContent: 'center'
   }}>{checked && <Check size={13} color="white" />}</View>;
 }
+
+// Pestañas subrayadas: el mismo aspecto en todas las ventanas.
+export const estiloPestana = (T, activa) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 6,
+  minHeight: 36,
+  paddingHorizontal: 8,
+  borderBottomWidth: 2,
+  borderBottomColor: activa ? T.accent : 'transparent'
+});

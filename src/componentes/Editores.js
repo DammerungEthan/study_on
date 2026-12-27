@@ -285,7 +285,7 @@ export function DetalleBloque({
   const [texto, setTexto] = useState('');
   return <ScrollView keyboardShouldPersistTaps="handled"><View style={{
       padding: 16,
-      borderRadius: 16,
+      borderRadius: 14,
       backgroundColor: T.accent + '20'
     }}><Etiqueta c={T.accent}>{bloque.proyecto.nombre}</Etiqueta><Text style={{
         color: T.text,

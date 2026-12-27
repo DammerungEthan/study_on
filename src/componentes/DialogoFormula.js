@@ -28,7 +28,7 @@ export function DialogoFormula({
       maxWidth: '100%',
       maxHeight: '90%',
       padding: 18,
-      borderRadius: 16,
+      borderRadius: 14,
       backgroundColor: T.panel,
       borderWidth: 1,
       borderColor: T.line,

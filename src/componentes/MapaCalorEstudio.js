@@ -15,7 +15,7 @@ export function MapaCalorEstudio({ T, C, dias = [], anio, onCambiarAnio, soloRep
   const huecos = dias.length ? (new Date(anio, 0, 1).getDay() + 6) % 7 : 0;
   const anchoColumna = tamanoCelda + espacioCeldas;
   const meses = dias.flatMap((cell, indice) => cell.key.endsWith('-01') ? [{ clave: cell.key, izquierda: Math.floor((huecos + indice) / 7) * anchoColumna, nombre: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][Number(cell.key.slice(5, 7)) - 1] }] : []);
-  return <View style={[C.panel, { padding: compacto ? 12 : 16 }]}>
+  return <View style={[C.panel, { backgroundColor: 'transparent', borderRadius: 0, paddingVertical: 12, paddingHorizontal: compacto ? 4 : 8 }]}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
       <View style={{ flex: 1 }}><Text style={{ fontSize: 15, fontWeight: '700', color: T.text }}>Mapa de calor {soloRepasos ? 'de tarjetas' : 'general'} · {anio}</Text><Text style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>{soloRepasos ? 'Cada celda cuenta repasos calificados; no representa tiempo de estudio.' : 'Color = tiempo de estudio; marca secundaria = repasos de tarjetas, contados aparte.'}</Text></View>
       <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>

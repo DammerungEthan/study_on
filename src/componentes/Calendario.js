@@ -49,11 +49,11 @@ export function CuadriculaCalendario({
           borderRadius: compacto ? 8 : 11,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: selected ? T.accent : tieneEvaluacion ? T.orange + '28' : festivo ? T.danger + '22' : 'transparent',
-          borderWidth: (festivo || tieneEvaluacion) && !selected ? 1 : 0,
-          borderColor: tieneEvaluacion ? T.orange : festivo ? T.danger : 'transparent'
+          backgroundColor: selected ? T.accent : tieneEvaluacion ? T.orange + '28' : 'transparent',
+          borderWidth: tieneEvaluacion && !selected ? 1 : 0,
+          borderColor: tieneEvaluacion ? T.orange : 'transparent'
         }}><Text style={{
-            color: selected ? 'white' : T.text,
+            color: selected ? T.onAccent : festivo ? T.dangerText : T.text,
             fontSize: compacto ? 10 : 12,
             fontWeight: selected || festivo ? '800' : '500'
           }}>{n}</Text>{occupied.has(key) && !selected && <View style={{
