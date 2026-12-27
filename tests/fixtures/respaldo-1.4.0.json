@@ -1,0 +1,234 @@
+{
+  "formato": "study-on-respaldo",
+  "version": 1,
+  "schemaVersion": 1,
+  "appVersion": "1.4.0",
+  "exportadoEn": "2026-12-27T21:23:58.417Z",
+  "datos": {
+    "proyectos": [
+      {
+        "id": "pro1",
+        "nombre": "Informe",
+        "color": "#765CC0",
+        "asignaturaId": "mat1",
+        "bloques": [
+          {
+            "id": "blo1",
+            "titulo": "Borrador",
+            "fecha": "2026-12-01",
+            "dias": 3,
+            "subtareas": [
+              {
+                "id": "sub1",
+                "texto": "Índice",
+                "hecha": true
+              }
+            ]
+          }
+        ],
+        "enlaces": [
+          {
+            "id": "enl1",
+            "titulo": "Guía",
+            "url": "https://example.org/guia"
+          }
+        ],
+        "notas": [
+          {
+            "id": "nota2",
+            "titulo": "Ideas",
+            "colorHoja": "blanco",
+            "bloqueId": null,
+            "carpetaId": null,
+            "referencias": [],
+            "contenido": "<p>Primera idea</p>"
+          }
+        ],
+        "notasEliminadas": [
+          {
+            "id": "nota3",
+            "titulo": "Vieja",
+            "eliminadaEn": 1796000000000,
+            "colorHoja": "blanco",
+            "bloqueId": null,
+            "carpetaId": null,
+            "referencias": [],
+            "contenido": "<p>Descartada</p>"
+          }
+        ],
+        "archivado": false,
+        "completado": false,
+        "completadoEn": null,
+        "carpetasNotas": []
+      }
+    ],
+    "tareas": [
+      {
+        "id": "tar1",
+        "texto": "Ejercicios",
+        "fecha": "2026-12-02",
+        "minutos": 45,
+        "hecha": false,
+        "asignaturaId": "mat1"
+      }
+    ],
+    "registros": [
+      {
+        "id": "reg1",
+        "fecha": "2026-12-04",
+        "segundos": 1500,
+        "asignaturaId": "mat1"
+      }
+    ],
+    "semestres": [
+      {
+        "id": "sem1",
+        "nombre": "Semestre 1",
+        "asignaturas": [
+          {
+            "id": "mat1",
+            "nombre": "Cálculo",
+            "calificaciones": [
+              {
+                "id": "cal1",
+                "nombre": "Parcial 1",
+                "nota": 4.5,
+                "porcentaje": 30
+              }
+            ],
+            "carpetas": [],
+            "notas": [
+              {
+                "id": "nota1",
+                "titulo": "Derivadas",
+                "formato": "html",
+                "carpetaId": null,
+                "actualizadoEn": 1798329600000,
+                "contenido": "<p><b>Regla de la cadena</b></p><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\" alt=\"esquema\">"
+              }
+            ],
+            "completada": false
+          }
+        ]
+      }
+    ],
+    "semestreActivoId": "sem1",
+    "metaMateriasTotal": 40,
+    "evaluaciones": [
+      {
+        "id": "eva1",
+        "titulo": "Final",
+        "fecha": "2026-12-15",
+        "asignaturaId": "mat1",
+        "tipo": "Otro",
+        "estudiar": "Integrales",
+        "hecha": false
+      }
+    ],
+    "mazosEstudio": [
+      {
+        "id": "mazo1",
+        "nombre": "Fórmulas",
+        "vinculoTipo": "asignatura",
+        "vinculoId": "mat1",
+        "creadoEn": 1796000000000
+      }
+    ],
+    "preguntasEstudio": [
+      {
+        "id": "pre1",
+        "mazoId": "mazo1",
+        "asignaturaId": "mazo1",
+        "asignaturaNombre": "",
+        "proyectoId": null,
+        "bloqueId": null,
+        "contextoMazoId": null,
+        "notaId": null,
+        "notaTitulo": "",
+        "tema": "Derivadas",
+        "pista": "Potencia",
+        "tipoEjercicio": "resolver",
+        "pregunta": "Derivada de $x^2$",
+        "respuesta": "$2x$",
+        "imagenesPregunta": [
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        ],
+        "imagenesRespuesta": [],
+        "oclusionesPregunta": [],
+        "creadaEn": 1798396440233,
+        "proximaRevision": "2026-12-10",
+        "intervaloDias": 3,
+        "repeticiones": 2,
+        "intentos": 2,
+        "correctas": 0,
+        "errores": 0,
+        "ultimoResultado": null,
+        "aprendizajeHasta": null
+      }
+    ],
+    "historialRepasosEstudio": [
+      {
+        "id": "his1",
+        "preguntaId": "pre1",
+        "mazoId": "mazo1",
+        "asignaturaId": "mazo1",
+        "proyectoId": null,
+        "bloqueId": null,
+        "contextoMazoId": null,
+        "contextoNombre": "",
+        "fecha": "2026-12-07",
+        "resultado": "bien",
+        "nueva": false
+      }
+    ],
+    "eventosSemana": [
+      {
+        "id": "eve1",
+        "titulo": "Clase",
+        "fecha": "2026-12-03",
+        "horaInicio": "08:00",
+        "horaFin": "09:30",
+        "color": "#765CC0",
+        "frecuenciaRepeticion": "nunca",
+        "cantidadRepeticiones": 1
+      }
+    ],
+    "tema": "Lavanda",
+    "tipografia": "lato",
+    "escalaTexto": 110,
+    "estiloControles": "clasico",
+    "paginaInicial": "universidad",
+    "tonoTemporizador": "suave",
+    "volumenTemporizador": 45,
+    "playlistMusicaInicial": "general",
+    "volumenMusicaInicial": 45,
+    "repetirMusica": false,
+    "aleatorioMusica": false,
+    "pausarMusicaAlTerminarTemporizador": false,
+    "mostrarAppAlVencerTemporizador": false,
+    "reducirMovimiento": false,
+    "espacioTrabajo": "ahora",
+    "distribucion": "clasica",
+    "pantalla": "Inicio",
+    "arrastrarHabilitado": false,
+    "sincronizacionGithub": true,
+    "metaSemanalMinutos": 600,
+    "preferenciasMetricas": {
+      "orden": [
+        "anio",
+        "mes",
+        "semana",
+        "dia",
+        "racha"
+      ],
+      "visibles": [
+        "anio",
+        "mes",
+        "semana",
+        "dia",
+        "racha"
+      ]
+    },
+    "notasReanudacion": {}
+  }
+}
