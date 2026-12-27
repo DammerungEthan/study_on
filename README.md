@@ -33,9 +33,9 @@ Para crear un ejecutable portátil `AppImage`:
 npm run build:linux
 ```
 
-El archivo se genera en `release/` con el nombre `study-on-<versión>-x64.AppImage` para equipos x86 de 64 bits. Se puede abrir desde el administrador de archivos o ejecutar, por ejemplo, con `./study-on-1.0.0-x64.AppImage`. Electron Builder puede necesitar descargar componentes durante el primer empaquetado, así que la build requiere conexión a internet.
+El archivo se genera en `release/` con el nombre `study-on-<versión>-x86_64.AppImage` para equipos x86 de 64 bits. Se puede abrir desde el administrador de archivos o ejecutar, por ejemplo, con `./study-on-<versión>-x86_64.AppImage`. Electron Builder puede necesitar descargar componentes durante el primer empaquetado, así que la build requiere conexión a internet.
 
-El paquete incluye el icono de Study On y metadatos de categoría educativa. La compatibilidad del AppImage depende de la distribución y del soporte de FUSE del sistema; si no abre desde el administrador de archivos, prueba `chmod +x study-on-<versión>-x64.AppImage` y ejecútalo desde una terminal para ver el error concreto.
+El paquete incluye el icono de Study On y metadatos de categoría educativa. La compatibilidad del AppImage depende de la distribución y del soporte de FUSE del sistema; si no abre desde el administrador de archivos, prueba `chmod +x study-on-<versión>-x86_64.AppImage` y ejecútalo desde una terminal para ver el error concreto.
 
 ## Funciones
 
@@ -52,20 +52,16 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Nota breve de reanudación por actividad, conservada al pausar o cerrar una sesión.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
 - Métricas superiores configurables, comparación semanal entre lo planificado y lo estudiado, y meta semanal opcional.
-- Dieciocho paletas de color, incluidas dos combinaciones mixtas de tonos claros y oscuros, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
+- Dieciocho temas claros y oscuros generados con la misma escala de claridad y contraste, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
 - Estudio activo admite tarjetas con fórmulas KaTeX (`$…$`, `\(…\)`, `$$…$$` y `\[…\]`) e imágenes PNG/JPEG/GIF/WebP (hasta 4 por cara, 2 MB por imagen y 8 MB por tarjeta). Importa CSV/TXT y mazos `.apkg` con vista previa; la importación Anki conserva pregunta/respuesta compatibles, etiquetas como tema y hasta 4 imágenes por cara. El parser está aislado, no ejecuta contenido y limita el archivo a 75 MB y el mazo a 5.000 tarjetas. Historial, programación y notas incrustadas del formato Anki no se importan. Los datos siguen sujetos al límite de 50 MB del respaldo JSON.
 - La pestaña inicial y las preferencias de apariencia se aplican en la ventana principal y en las ventanas independientes de Configuración y Estudio activo. Los bordes nativos exteriores dependen del gestor de ventanas de Linux.
 - Exportación/importación de un JSON portátil con notas e imágenes; el límite es 50 MB y se estima antes de convertir medios a Data URL. El archivo no está cifrado.
-- Respaldo automático opcional de proyectos, calendario, tareas, sesiones y apuntes en el repositorio privado separado `DammerungEthan/study-on-data`.
+- «Qué estudiar hoy»: según las evaluaciones próximas, propone repasos y tarjetas nuevas por materia.
 - Migración de los datos locales de la versión anterior.
 
-## Sincronización con GitHub
+## Sincronización con GitHub (experimental)
 
-Desde **Configuración y temas** en el panel lateral, o con `Ctrl+,`, abre la ventana independiente de Configuración y selecciona **Sincronización**. La app escribe un único respaldo JSON en el repositorio privado separado `DammerungEthan/study-on-data`, en su rama predeterminada. La sincronización automática está activada por defecto y puede pausarse desde esa tarjeta. También se puede subir manualmente o restaurar el respaldo remoto, que reemplaza los datos locales tras confirmación.
-
-Para conectar la cuenta, crea un token personal **fine-grained** limitado al repositorio `study-on-data` y concede únicamente el permiso de repositorio **Contents: Read and write**. Pégalo en la tarjeta de configuración. Study On valida que el repositorio sea privado y almacena el token mediante Electron `safeStorage`; en Linux se requiere GNOME Keyring, KWallet o Secret Service disponible. El token no se guarda en los datos de la app ni se sube al repositorio.
-
-Cada actualización aceptada crea un commit en el historial Git del repositorio. Si GitHub contiene una versión distinta de la última sincronizada por este equipo, Study On pausa la subida automática y ofrece restaurar esa copia o confirmar el reemplazo remoto. El repositorio privado restringe el acceso en GitHub, pero el archivo de respaldo no está cifrado y las versiones anteriores siguen en el historial del repositorio.
+Está oculta porque solo admite el repositorio de datos del autor (fijo en `electron/main.js`) y nunca se ha probado contra GitHub real. Para verla mientras se desarrolla, inicia la app con `STUDY_ON_GITHUB_SYNC=1 npm run dev:linux`. El archivo que sube no va cifrado. El respaldo recomendado es exportar el JSON desde **Configuración → Datos y respaldos**.
 
 ## Estructura del código
 
@@ -87,4 +83,8 @@ Cada actualización aceptada crea un commit en el historial Git del repositorio.
 
 ## Calidad del código
 
-`npm run lint` analiza todos los archivos JS/JSX con Babel y bloquea `debugger` y llamadas directas a `eval`; todavía no reemplaza un ESLint completo. `npm test` cubre fechas civiles, normalización, tiempo real del cronómetro, exportación Markdown, centrado del timeline y ancho adaptable de las métricas universitarias. `npm run check` ejecuta lint y una exportación web de Expo. El workflow de GitHub Actions ejecuta check y tests en cada push y pull request. Las pruebas de interacción Electron y los flujos de restauración/sincronización siguen pendientes.
+`npm run lint` analiza todos los archivos JS/JSX con Babel y bloquea `debugger` y llamadas directas a `eval`; todavía no reemplaza un ESLint completo. `npm test` ejecuta las pruebas de datos, persistencia, respaldos, temas e IPC. `npm run check` revisa la sintaxis y exporta la versión web. `npm run smoke:linux` recorre la app en Electron bajo `xvfb-run`.
+
+## Licencia
+
+MIT. Consulta `LICENSE`.
