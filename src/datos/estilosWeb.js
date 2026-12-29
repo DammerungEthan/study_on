@@ -158,11 +158,15 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     }
 
     [role="button"]:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
-    textarea:focus-visible, [contenteditable="true"]:focus-visible {
+    textarea:focus-visible, [contenteditable="true"]:focus-visible,
+    [role="switch"]:focus-visible, [role="radio"]:focus-visible, [role="tab"]:focus-visible {
       outline: 2px solid ${tema.accent};
       outline-offset: 2px;
     }
     
+
+    /* El fondo de los diálogos recibe el foco al abrirse, pero no es un control. */
+    [tabindex]:not([role]):not([contenteditable="true"]):not(input):not(textarea):focus { outline: none; }
 
     [role="button"]:active, button:active { transform: translateY(1px); }
 

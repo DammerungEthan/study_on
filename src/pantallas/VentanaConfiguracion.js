@@ -1,8 +1,7 @@
 import { descifrarRespaldo, esRespaldoCifrado } from '../datos/cifradoRespaldo';
 import { tr } from '../i18n';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
-import { ArrowLeft, RotateCcw, Settings2 } from 'lucide-react-native';
+import { SafeAreaView, Text, View } from 'react-native';
 import { ESTILOS_BASE } from '../datos/estilos';
 import { PALETAS, inicial } from '../datos/constantes';
 import { PanelConfiguracion } from '../componentes/PanelConfiguracion';
@@ -149,16 +148,14 @@ export function VentanaConfiguracion() {
     if (resultado?.enviada) setContexto(actual => ({ ...actual, datos: { ...actual.datos, ...preferenciasIniciales } }));
   };
 
-  return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}>
+  const volver = () => window.electronAPI?.returnToMainFromSettings?.().catch(error => { console.error('No se pudo volver a la ventana principal.', error?.name || 'Error'); setMensaje(tr('No se pudo volver a Study On. Vuelve a intentarlo.')); });
+
+  return <SafeAreaView style={{ flex: 1, height: '100vh', backgroundColor: T.bg }}>
     <BarraTituloVentana T={T} titulo="Study On" />
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 13, borderBottomWidth: 1, borderColor: T.line }}>
-      <Settings2 size={20} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 18, fontWeight: '900' }}>{tr('Configuración')}</Text></View>
-      <Pressable onPress={restablecer} accessibilityRole="button" style={{ padding: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}><RotateCcw size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Restaurar valores')}</Text></Pressable>
-    </View>
-    {mensaje ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ color: [tr('Respaldo exportado.'), tr('Respaldo restaurado.')].includes(mensaje) ? T.accent2Text : T.orangeText || T.accentText, fontSize: 12, paddingHorizontal: 18, paddingTop: 8 }}>{mensaje}</Text> : null}
-    {cargando ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: T.muted }}>{tr('Cargando preferencias…')}</Text></View> : <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30, gap: 12 }}>
-      <Pressable dataSet={{ studySettingsBack: true }} onPress={() => window.electronAPI?.returnToMainFromSettings?.().catch(error => { console.error('No se pudo volver a la ventana principal.', error?.name || 'Error'); setMensaje(tr('No se pudo volver a Study On. Vuelve a intentarlo.')); })} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 5 }}><ArrowLeft size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Volver a Study On')}</Text></Pressable>
-      <PanelConfiguracion {...props} />
-    </ScrollView>}
+    {cargando ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: T.muted }}>{tr('Cargando preferencias…')}</Text></View> : <PanelConfiguracion {...props}
+      alVolver={volver}
+      alRestablecer={restablecer}
+      aviso={mensaje ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ color: [tr('Respaldo exportado.'), tr('Respaldo restaurado.')].includes(mensaje) ? T.accent2Text : T.orangeText || T.accentText, fontSize: 12, fontWeight: '700', paddingHorizontal: 34, paddingVertical: 10, borderBottomWidth: 1, borderColor: T.line, backgroundColor: T.panel }}>{mensaje}</Text> : null}
+    />}
   </SafeAreaView>;
 }

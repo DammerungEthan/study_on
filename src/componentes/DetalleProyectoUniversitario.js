@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ArrowLeft, FileText, Folder, Layers3, Link2, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { formatearAcumulado } from '../datos/normalizacion';
-import { fechaKey, parseFecha } from '../datos/constantes';
+import { fechaCorta, fechaKey, parseFecha } from '../datos/constantes';
 
 const fechaFinBloque = bloque => {
   const fin = parseFecha(bloque.fecha);
@@ -48,7 +48,7 @@ export function DetalleProyectoUniversitario({
 
     <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 12 }}>
       <View style={{ flex: 1.2, minWidth: compacto ? '100%' : 340, paddingVertical: 5, paddingRight: compacto ? 0 : 12, gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Plan de trabajo')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{bloques.length}{' ' + tr('bloques ·') + ' '}{sesiones.length}{' ' + tr('sesiones')}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Plan de trabajo')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{bloques.length === 1 ? tr('1 bloque') : tr('{0} bloques', bloques.length)} · {sesiones.length === 1 ? tr('1 sesión') : tr('{0} sesiones', sesiones.length)}</Text></View>
         <ScrollView style={{ maxHeight: compacto ? 340 : 520 }} contentContainerStyle={{ gap: 7 }} nestedScrollEnabled>
           {bloques.map(bloque => {
             const tareas = bloque.subtareas || [];
@@ -57,7 +57,7 @@ export function DetalleProyectoUniversitario({
             const activa = bloque.id === contextoBloqueId;
             return <View key={bloque.id} dataSet={{ studyListRow: true, studyDivider: true, studySelected: activa ? 'true' : 'false' }} style={{ paddingVertical: 8, paddingHorizontal: 4, gap: 6, borderBottomWidth: 1, borderColor: T.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{bloque.titulo || tr('Bloque de estudio')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{bloque.fecha}{bloque.dias > 1 ? ` – ${fechaFinBloque(bloque)}` : ''} · {hechas}/{tareas.length}{' ' + tr('subtareas ·') + ' '}{(notasBloque.length) === 1 ? tr('1 nota') : tr('{0} notas', notasBloque.length)}</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{bloque.titulo || tr('Bloque de estudio')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{fechaCorta(bloque.fecha)}{bloque.dias > 1 ? ` – ${fechaCorta(fechaFinBloque(bloque))}` : ''} · {hechas}/{tareas.length}{' ' + tr('subtareas ·') + ' '}{(notasBloque.length) === 1 ? tr('1 nota') : tr('{0} notas', notasBloque.length)}</Text></View>
                 <Pressable onPress={() => onEditarBloque?.(bloque)} accessibilityRole="button" accessibilityLabel={tr('Editar bloque {0}', bloque.titulo || '')} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}><Pencil size={13} color={T.muted} /></Pressable>
               </View>
               {tareas.length ? tareas.map(tarea => <Pressable key={tarea.id} onPress={() => onCambiarSubtarea?.(bloque.id, tarea.id, !tarea.hecha)} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(tarea.hecha) }} aria-checked={Boolean(tarea.hecha)} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 3, paddingHorizontal: 4 }}><View style={{ width: 15, height: 15, borderRadius: 4, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha ? <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View><Text style={{ flex: 1, color: tarea.hecha ? T.muted : T.text, fontSize: 12, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text></Pressable>) : <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin subtareas todavía.')}</Text>}

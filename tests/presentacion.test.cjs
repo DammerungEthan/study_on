@@ -113,8 +113,7 @@ test('las vistas compactas reordenan calendario, métricas y controles superiore
   assert.match(inicio, /const compacto = anchoAdaptable < 900/);
   assert.match(inicio, /flexDirection: anchoAdaptable < 900 \? 'column' : 'row'/);
   assert.match(inicio, /anchoAdaptable >= 900 && <Text numberOfLines=\{1\} style=\{\{ maxWidth: compacto \? 48 : 150/);
-  assert.match(inicio, /!compacto && paginaActiva !== 'universidad' && <View style=\{\{ flex: 1, minWidth: 0 \}\}>\{asignaturasOrdenadas\.length > 0 && resumenAsignaturas\}/);
-  assert.match(inicio, /\{compacto && paginaActiva !== 'universidad' && asignaturasOrdenadas\.length > 0 && resumenAsignaturas\}/);
+  assert.match(inicio, /flexDirection: compacto \? 'column' : 'row', alignItems: 'stretch', gap: 12 \}\}>[\s\S]{0,300}\{graficaSemanal\}[\s\S]{0,300}resumenes\.map/);
 });
 
 test('la importación de tarjetas y sus vistas previas usan separadores en vez de bloques rellenos', () => {
@@ -131,12 +130,12 @@ test('la importación de tarjetas y sus vistas previas usan separadores en vez d
   assert.doesNotMatch(componente, /Vista previa: \{previsualizacionApkg\.nombre\}[\s\S]{0,160}backgroundColor: T\.panel2/);
 });
 
-test('Configuración usa navegación subrayada y contenido sobre fondo continuo', () => {
+test('Configuración agrupa las categorías en una barra lateral y el contenido va en secciones sin cajas', () => {
   const componente = leerFuente('src/componentes/PanelConfiguracion.js');
-  assert.match(componente, /contentContainerStyle=\{\{ gap: 17, paddingBottom: 0, borderBottomWidth: 1, borderColor: T\.line \}\}/);
-  assert.match(componente, /borderBottomWidth: 2, borderBottomColor: categoria === id \? T\.accent : 'transparent'/);
-  assert.match(componente, /<View style=\{\{ paddingVertical: 8, gap: 8 \}\}>/);
-  assert.doesNotMatch(componente, /<View style=\{\[C\.panel, \{ padding: 16, gap: 8 \}\]\}>/);
+  assert.match(componente, /const GRUPOS = \[[\s\S]*'Preferencias'[\s\S]*'Estudio'[\s\S]*'Datos'/);
+  assert.match(componente, /accessibilityRole="tablist"/);
+  assert.match(componente, /<Seccion T=\{T\}/);
+  assert.doesNotMatch(componente, /C\.panel/);
 });
 
 test('el editor de notas separa la barra con una línea y conserva la hoja como superficie de escritura', () => {
@@ -240,4 +239,11 @@ test('Inicio muestra un solo temporizador principal y deja su configuración acc
   assert.doesNotMatch(inicio, /<PanelTemporizador\b|abrirVentanaTemporizador|openTimerWindow/);
   assert.match(inicio, /onOpenSettings=\{\(\) => setModal\('temporizador'\)\}/);
   assert.match(temporizador, /accessibilityLabel="Configurar temporizador" title="Configurar temporizador"/);
+});
+
+test('más y menos tiempo registrado salen de los extremos correctos de la lista', () => {
+  const resumen = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/ganchos/useResumenEstudio.js'), 'utf8');
+  assert.match(resumen, /sort\(\(a, b\) => b\.segundos - a\.segundos\)/);
+  assert.match(resumen, /asignaturaMasAtencion: asignaturasOrdenadas\[0\]/);
+  assert.match(resumen, /asignaturaMenosAtencion: asignaturasOrdenadas\.at\(-1\)/);
 });

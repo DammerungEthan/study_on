@@ -1,12 +1,14 @@
 import { tr } from '../i18n';
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { BotonNavegacion, ContenidoDeslizable } from './ElementosBase';
 
 export function MapaCalorEstudio({ T, C, dias = [], anio, onCambiarAnio, soloRepasos = false, compacto = false }) {
-  const tamanoCelda = compacto ? 8 : 12;
+  const [anchoMapa, setAnchoMapa] = useState(0);
   const espacioCeldas = compacto ? 2 : 3;
+  // Un año ocupa hasta 54 semanas: las celdas se ajustan para que quepa entero.
+  const tamanoCelda = !compacto ? 12 : anchoMapa ? Math.max(6, Math.min(12, Math.floor(anchoMapa / 54) - espacioCeldas)) : 8;
   const diasEsperados = anio % 4 === 0 && (anio % 100 !== 0 || anio % 400 === 0) ? 366 : 365;
   const leyenda = soloRepasos
     ? [{ etiqueta: '0', nivel: 0 }, { etiqueta: '1', nivel: 1 }, { etiqueta: '2–3', nivel: 2 }, { etiqueta: '4–6', nivel: 3 }, { etiqueta: '7+', nivel: 4 }]
@@ -16,7 +18,7 @@ export function MapaCalorEstudio({ T, C, dias = [], anio, onCambiarAnio, soloRep
   const huecos = dias.length ? (new Date(anio, 0, 1).getDay() + 6) % 7 : 0;
   const anchoColumna = tamanoCelda + espacioCeldas;
   const meses = dias.flatMap((cell, indice) => cell.key.endsWith('-01') ? [{ clave: cell.key, izquierda: Math.floor((huecos + indice) / 7) * anchoColumna, nombre: [tr('ene'), tr('feb'), tr('mar'), tr('abr'), tr('may'), tr('jun'), tr('jul'), tr('ago'), tr('sep'), tr('oct'), tr('nov'), tr('dic')][Number(cell.key.slice(5, 7)) - 1] }] : []);
-  return <View style={[C.panel, { backgroundColor: 'transparent', borderRadius: 0, paddingVertical: 12, paddingHorizontal: compacto ? 4 : 8 }]}>
+  return <View style={[C.panel, { backgroundColor: 'transparent', borderRadius: 0 }]}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
       <View style={{ flex: 1 }}><Text style={{ fontSize: 15, fontWeight: '700', color: T.text }}>{tr('Mapa de calor') + ' '}{soloRepasos ? tr('de tarjetas') : tr('general')} · {anio}</Text><Text style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>{soloRepasos ? tr('Cada celda cuenta repasos calificados; no representa tiempo de estudio.') : tr('Color = tiempo de estudio; marca secundaria = repasos de tarjetas, contados aparte.')}</Text></View>
       <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
@@ -25,7 +27,7 @@ export function MapaCalorEstudio({ T, C, dias = [], anio, onCambiarAnio, soloRep
         <BotonNavegacion sentido={1} T={T} accessibilityLabel={tr('Año siguiente')} onPress={() => onCambiarAnio(anio + 1)}><ChevronRight size={16} color={T.text} /></BotonNavegacion>
       </View>
     </View>
-    <ScrollView horizontal={!compacto} showsHorizontalScrollIndicator={!compacto} accessibilityLabel={tr('Mapa anual {0} {1}', soloRepasos ? tr('de tarjetas') : tr('de actividad'), anio)} style={{ width: '100%', marginTop: 13 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={!compacto} onLayout={evento => setAnchoMapa(evento.nativeEvent.layout.width)} accessibilityLabel={tr('Mapa anual {0} {1}', soloRepasos ? tr('de tarjetas') : tr('de actividad'), anio)} style={{ width: '100%', marginTop: 13 }}>
       <ContenidoDeslizable clave={anio} sentido={1}><View style={{ height: 14 }}>{meses.map(mes => <Text key={mes.clave} style={{ position: 'absolute', left: mes.izquierda, color: T.muted, fontSize: 12 }}>{mes.nombre}</Text>)}</View><View style={{ height: 7 * tamanoCelda + 6 * espacioCeldas, flexDirection: 'column', flexWrap: 'wrap', alignContent: 'flex-start', gap: espacioCeldas }}>{Array.from({ length: huecos }, (_, i) => <View key={`hueco-${i}`} style={{ width: tamanoCelda, height: tamanoCelda }} />)}{dias.map(cell => {
         const mins = (cell.seconds || 0) / 60;
         const actividad = soloRepasos ? cell.reviews || 0 : mins;

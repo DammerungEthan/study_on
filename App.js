@@ -21,7 +21,7 @@ export default function App() {
       'lucide-palette': tr('Cambiar color'), 'lucide-notebook-pen': tr('Ver apuntes'), 'lucide-paint-bucket': tr('Cambiar el color de la hoja'), 'lucide-settings': tr('Abrir configuración'),
       'lucide-calendar': tr('Abrir calendario'), 'lucide-clock': tr('Temporizador'),
       'lucide-arrow-down': tr('Mover hacia abajo'), 'lucide-arrow-up': tr('Mover hacia arriba'),
-      'lucide-volume-2': tr('Controlar música'), 'lucide-music-2': tr('Abrir música'),
+      'lucide-volume-2': tr('Controlar música'), 'lucide-accessibility': tr('Accesibilidad'), 'lucide-house': tr('Inicio'), 'lucide-cloud': tr('Sincronización'), 'lucide-database': tr('Datos y respaldos'), 'lucide-music': tr('Música'), 'lucide-sliders-horizontal': tr('General'), 'lucide-target': tr('Metas y paneles'), 'lucide-music-2': tr('Abrir música'),
       'lucide-grip-vertical': tr('Mover o reordenar'), 'lucide-layers-3': tr('Abrir mazo'),
       'lucide-book-open': tr('Abrir apuntes'), 'lucide-book-open-check': tr('Revisar aprendizaje'),
       'lucide-calendar-days': tr('Abrir calendario'), 'lucide-calendar-clock': tr('Ver horario'),

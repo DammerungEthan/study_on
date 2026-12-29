@@ -6,28 +6,14 @@ import { GripVertical, Plus, Timer, Trash2, X } from 'lucide-react-native';
 import { COLORES_PROYECTO, fechaValida } from '../datos/constantes';
 import { CasillaVerificacion, estiloEtiqueta, Etiqueta } from './ElementosBase';
 import { CampoFecha } from './CampoFecha';
+import { ListaMaterias } from './ListaMaterias';
 import { validarBloqueProyecto, validarProyecto } from '../datos/validacionesProyectos';
 import { COLORES_EVENTO, FRECUENCIAS_EVENTO, MAX_EVENTOS_REPETIDOS } from '../datos/eventosCalendario';
 
 function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
   if (!asignaturas.length) return null;
-  const opciones = [{ id: '', nombre: tr('Sin asignatura') }, ...asignaturas];
-  return <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Asignatura')}</Text><View style={{
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6
-  }}>{opciones.map(a => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={a.id || 'ninguna'} onPress={() => onChange(a.id || null)} style={{
-      paddingHorizontal: 9,
-      paddingVertical: 7,
-      borderRadius: 9,
-      borderWidth: 1,
-      borderColor: (valor || '') === a.id ? T.accent : T.line,
-      backgroundColor: (valor || '') === a.id ? T.accent + '18' : T.panel2
-    }}><Text style={{
-        fontSize: 12,
-        color: (valor || '') === a.id ? T.accentText : T.text,
-        fontWeight: '700'
-      }}>{a.nombre}</Text></Pressable>)}</View></>;
+  return <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Asignatura')}</Text>
+    <ListaMaterias T={T} materias={asignaturas} valor={valor || ''} etiqueta={tr('Asignatura')} vacia={tr('Sin asignatura')} onChange={id => onChange(id || null)} /></>;
 }
 
 export function EditorProyecto({
@@ -257,7 +243,7 @@ export function EditorTarea({
         }}>{n}m</Text></Pressable>)}</View><TextInput value={String(v.minutos || 25)} onChangeText={minutos => setV({
       ...v,
       minutos
-    })} keyboardType="numeric" style={C.input} /><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => onSave(v)} style={[C.button, {
+    })} accessibilityLabel={tr('Tiempo estimado (minutos)')} keyboardType="numeric" style={C.input} /><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => setV({ ...v, asignaturaId })} /><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => onSave(v)} style={[C.button, {
       marginTop: 20
     }]}><Text style={{
         color: T.onAccent,

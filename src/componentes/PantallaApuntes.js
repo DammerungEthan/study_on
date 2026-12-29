@@ -130,7 +130,7 @@ export function PantallaApuntes({
   const clic = accion => () => { if (!suprimirClicRef.current) accion(); };
 
   const fila = (item, grupoId) => <Pressable key={item.id} accessibilityRole="button" aria-current={item.id === nota?.id ? 'true' : undefined}
-    dataSet={{ studyTreeRow: 'true', studyTreeTarget: esDestino('nota', item.id) ? 'true' : undefined, studyTreeMoving: arrastre?.id === item.id ? 'true' : undefined }}
+    dataSet={{ studyTreeRow: 'true', studySelected: item.id === nota?.id ? 'true' : 'false', studyTreeTarget: esDestino('nota', item.id) ? 'true' : undefined, studyTreeMoving: arrastre?.id === item.id ? 'true' : undefined }}
     {...apuntar({ tipo: 'nota', id: item.id, grupoId })} onPress={clic(() => { setVerPapelera(false); onSeleccionar(item.id); })}
     style={{ marginLeft: grupoId ? 18 : 0, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingVertical: 7, borderRadius: 8, borderWidth: 1, borderColor: esDestino('nota', item.id) ? T.accent : 'transparent', backgroundColor: item.id === nota?.id ? T.accent + '25' : 'transparent' }}>
     <View onMouseDown={agarrar('nota', item.id)} style={{ paddingVertical: 4, cursor: 'grab' }}><GripVertical size={12} color={T.muted} /></View>
@@ -215,12 +215,12 @@ export function PantallaApuntes({
 
   return <View style={{ flex: 1, padding: compacto ? 7 : 12, paddingTop: 6, flexDirection: compacto ? 'column' : 'row', gap: 8 }}>
     <View style={{ width: compacto ? '100%' : 240, height: compacto ? 360 : undefined, borderRightWidth: compacto ? 0 : 1, borderBottomWidth: compacto ? 1 : 0, borderColor: T.line, paddingRight: compacto ? 0 : 8, gap: 6 }}>
-      <Pressable onPress={onVolver} accessibilityRole="button" dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}><ChevronLeft size={14} color={T.accent} /><Text style={{ color: T.accentText, fontWeight: '700', fontSize: 12 }}>{tr('Atrás')}</Text></Pressable>
+      {onVolver ? <Pressable onPress={onVolver} accessibilityRole="button" dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}><ChevronLeft size={14} color={T.accent} /><Text style={{ color: T.accentText, fontWeight: '700', fontSize: 12 }}>{tr('Atrás')}</Text></Pressable> : null}
       <View><Text numberOfLines={2} style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{subtitulo}</Text></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: 1, borderColor: T.line, paddingTop: 8 }}>
         <Text style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Apuntes')}</Text>
         {carpetas && <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={crearCarpeta} accessibilityLabel={tr('Crear carpeta')} style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}><FolderPlus size={14} color={T.accent} /></Pressable>}
-        <Pressable onPress={() => abrirNueva()} accessibilityRole="button" accessibilityLabel={tr('Crear nota')} style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent }}><Plus size={14} color={T.onAccent} /></Pressable>
+        <Pressable dataSet={{ studyPlainButton: true }} onPress={() => abrirNueva()} accessibilityRole="button" accessibilityLabel={tr('Crear nota')} style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: T.accent }}><Plus size={14} color={T.onAccent} /></Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{[['manual', tr('Manual')], ['recientes', tr('Recientes')], ['antiguas', tr('Antiguas')], ['az', 'A–Z']].map(([valor, texto]) => <Pressable accessibilityRole="tab" aria-selected={orden === valor} dataSet={{ studyPlainButton: true }} key={valor} onPress={() => onOrden(valor)} style={[estiloPestana(T, orden === valor), { paddingHorizontal: 2 }]}><Text style={{ color: orden === valor ? T.text : T.muted, fontSize: 12, fontWeight: '700' }}>{texto}</Text></Pressable>)}</View>
       {notas.length > 5 && <TextInput value={filtro} onChangeText={setFiltro} accessibilityLabel={tr('Filtrar notas por título')} placeholder={tr('Filtrar por título')} placeholderTextColor={T.muted} style={[estiloCampo, { minHeight: 30, paddingVertical: 4, fontSize: 12, backgroundColor: T.panel2 }]} />}

@@ -96,6 +96,15 @@ export const parseFecha = s => {
   return new Date(y, m - 1, d);
 };
 
+// «29 de dic»; añade el año solo si no es el actual.
+export const fechaCorta = clave => {
+  if (!clave) return '';
+  const fecha = parseFecha(clave);
+  if (Number.isNaN(fecha.getTime())) return '';
+  const conAnio = fecha.getFullYear() !== new Date().getFullYear();
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(conAnio && { year: 'numeric' }) }).format(fecha);
+};
+
 export const diasEntre = (a, b) => {
   const inicio = fechaCivilUtc(a);
   const fin = fechaCivilUtc(b);

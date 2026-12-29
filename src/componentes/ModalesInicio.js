@@ -63,12 +63,8 @@ export function ModalesInicio(props) {
                 color: T.text,
                 fontWeight: '800',
                 fontSize: 17
-              }}>{modal === 'detalle' ? tr('Detalle del bloque') : modal === 'proyecto' ? edicion?.id ? tr('Editar proyecto') : tr('Nuevo proyecto') : modal === 'tarea' ? tr('Nueva tarea') : modal === 'editarTarea' ? tr('Editar tarea') : modal === 'temporizador' ? tr('Temporizador') : modal === 'eventoSemana' ? edicion?.id ? tr('Editar evento semanal') : tr('Nuevo evento semanal') : tr('Bloque del timeline')}</Text><Text style={{
-                color: T.muted,
-                fontSize: 12,
-                marginTop: 4
-              }}>{tr('Se sincroniza con tus estadísticas')}</Text></View><BotonIcono onPress={() => setModal('')} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
- {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={(datos?.semestres || []).flatMap(semestre => semestre.asignaturas || [])} proyectos={datos?.proyectos || proyectos} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
+              }}>{modal === 'detalle' ? tr('Detalle del bloque') : modal === 'proyecto' ? edicion?.id ? tr('Editar proyecto') : tr('Nuevo proyecto') : modal === 'tarea' ? tr('Nueva tarea') : modal === 'editarTarea' ? tr('Editar tarea') : modal === 'temporizador' ? tr('Temporizador') : modal === 'eventoSemana' ? edicion?.id ? tr('Editar evento semanal') : tr('Nuevo evento semanal') : tr('Bloque del timeline')}</Text></View><BotonIcono onPress={() => setModal('')} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
+ {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={[...(datos?.semestres || [])].reverse().flatMap(semestre => (semestre.asignaturas || []).map(asignatura => ({ ...asignatura, semestre: semestre.nombre })))} proyectos={datos?.proyectos || proyectos} T={T} C={C} onSave={guardarProyecto} onClose={() => setModal('')} />}
  {modal === 'bloque' && <EditorBloque value={edicion || {}} proyectos={proyectos} T={T} C={C} onSave={guardarBloque} onDelete={eliminarBloque} onClose={() => setModal('')} />}
  {modal === 'eventoSemana' && <EditorEventoSemana value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarEventoSemanal} onDelete={eliminarEventoSemanal} onClose={() => setModal('')} />}
  {(modal === 'tarea' || modal === 'editarTarea') && <EditorTarea value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={modal === 'editarTarea' ? v => {

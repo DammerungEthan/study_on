@@ -23,3 +23,12 @@ test('cuenta días civiles al cruzar cambios de horario de verano', () => {
 test('fecha inválida no produce una posición de timeline negativa', () => {
   assert.equal(diaDelAnio('2026-02-31', 2026), 0);
 });
+
+test('la fecha corta añade el año solo cuando no es el actual', () => {
+  const { fechaCorta } = cargarModulo('src/datos/constantes.js');
+  const anio = new Date().getFullYear();
+  assert.doesNotMatch(fechaCorta(`${anio}-03-05`), new RegExp(anio));
+  assert.match(fechaCorta(`${anio + 1}-03-05`), new RegExp(anio + 1));
+  assert.equal(fechaCorta(''), '');
+  assert.equal(fechaCorta('sin-fecha'), '');
+});

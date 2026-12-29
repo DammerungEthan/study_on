@@ -5,15 +5,15 @@ import { formatearAcumulado } from '../datos/normalizacion';
 import { milisegundosTranscurridos } from '../datos/estadisticas';
 
 const TarjetaEstadistica = memo(function TarjetaEstadistica({ titulo, valor, Icono, color, T, C, compacto }) {
-  return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, borderWidth: 0, borderBottomColor: T.line }, {
+  return <View style={[C.panel, { backgroundColor: 'transparent' }, {
     flex: 1,
-    minWidth: compacto ? 96 : 110,
+    minWidth: 88,
     padding: compacto ? 8 : 10,
     borderRadius: 0
   }]}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Icono size={12} color={color} />
-      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 12, lineHeight: 10, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
-    </View><Text numberOfLines={1} style={{ fontSize: compacto ? 14 : 15, fontWeight: '800', color: T.text, marginTop: 5 }}>{valor}</Text>
+      <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 12, lineHeight: 15, color: T.muted, fontWeight: '600' }}>{titulo}</Text>
+    </View><Text numberOfLines={1} style={{ fontSize: compacto ? 15 : 17, fontWeight: '800', color: T.text, marginTop: 5 }}>{valor}</Text>
   </View>;
 });
 
@@ -51,7 +51,7 @@ export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, ra
   const orden = preferenciasMetricas?.orden || Object.keys(definiciones);
   const estadisticas = orden.filter(clave => visibles.includes(clave) && definiciones[clave]).map(clave => [clave, ...definiciones[clave]]);
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-    {estadisticas.map(([clave, titulo, valor, Icono, color]) => <View key={clave} title={DEFINICION_METRICA[clave]} accessibilityLabel={`${titulo}: ${valor}`} accessibilityHint={DEFINICION_METRICA[clave]} style={{ flex: 1, minWidth: compacto ? 96 : 110 }}>
+    {estadisticas.map(([clave, titulo, valor, Icono, color]) => <View key={clave} title={DEFINICION_METRICA[clave]} accessibilityLabel={`${titulo}: ${valor}`} accessibilityHint={DEFINICION_METRICA[clave]} style={{ flex: 1, minWidth: 88 }}>
       <TarjetaEstadistica titulo={titulo} valor={valor} Icono={Icono} color={color} T={T} C={C} compacto={compacto} />
     </View>)}
   </View>;
@@ -67,10 +67,10 @@ function TarjetaResumen({
   C,
   compacto
 }) {
-  return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, borderWidth: 0, borderBottomColor: T.line }, {
+  return <View style={[C.panel, { backgroundColor: 'transparent' }, {
     flex: 1,
-    minWidth: compacto ? 132 : 170,
-    padding: 10,
+    minWidth: 118,
+    paddingVertical: 8,
     borderRadius: 0,
     backgroundColor: 'transparent',
     borderColor: T.line,
@@ -93,9 +93,9 @@ function TarjetaResumen({
       </View>
       <Text numberOfLines={1} style={{
       color: T.text,
-      fontSize: 12,
+      fontSize: 14,
       fontWeight: '800',
-      marginTop: 6
+      marginTop: 5
     }}>
         {valor}
       </Text>

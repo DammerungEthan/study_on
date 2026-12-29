@@ -14,7 +14,7 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Respaldos: todo JSON de una versión publicada debe importarse en la siguiente. Cada versión añade su archivo a `tests/fixtures/`; los anteriores no se editan. Solo datos inventados.
 - Respaldo con contraseña (`src/datos/cifradoRespaldo.js`): los archivos ya exportados deben seguir abriéndose. Si cambian los parámetros, sube `version` y conserva la lectura de la anterior. No guardar ni registrar contraseñas.
 - Colores: se generan en `src/datos/temas.js`. No escribir hex sueltos en los componentes. No afirmar que un color mejora la concentración o la memoria.
-- Estilo: fondo continuo, divisiones finas, pestañas subrayadas (`estiloPestana`), diálogos con radio 14.
+- Estilo: fondo continuo, divisiones finas, pestañas subrayadas (`estiloPestana`), diálogos con radio 14. Configuración usa barra lateral agrupada y filas título/control (`ControlesAjustes.js`). Inicio agrupa en tarjetas sin borde; Apuntes usa columnas (`ColumnaCuadernos.js`) y la navegación está en `BarraLateral.js`.
 - Idiomas: todo texto visible va en `tr('frase en español')`, con su traducción en los seis archivos de `src/i18n/` (en, pt, fr, de, zh, ja), o de `electron/idiomas/` para el proceso de escritorio. `tests/idiomas.test.cjs` falla si falta. No envolver valores que se guardan en los datos o se comparan: traducirlos solo al mostrarlos.
 - Estado inmutable: no modificar tarjetas ni eventos en su sitio; la validación y los índices se recuerdan por objeto.
 - No usar `innerText` en observadores del DOM.

@@ -95,6 +95,8 @@ export function EventoSemanalArrastrable({
   const endPreview = duracionVista !== null ? Math.min(1440, startPreview + duracionVista) : Math.min(1440, startPreview + Math.max(30, eh * 60 + em - originalMin));
   const visibleHeight = duracionVista !== null ? Math.max(24, duracionVista / 60 * pixelesPorHora) : height;
   const colorEvento = evento.color || T.accent;
+  const bajo = visibleHeight < 40;
+  const horario = `${horaTexto(startPreview)}–${horaTexto(endPreview)}`;
   return <View {...mover.panHandlers} style={{
     position: 'absolute',
     top,
@@ -115,24 +117,28 @@ export function EventoSemanalArrastrable({
     elevation: arrastre.activo || duracionVista !== null ? 8 : 0
   }}><View pointerEvents="none" style={{
       paddingHorizontal: 5,
-      paddingTop: 5,
+      paddingTop: bajo ? 2 : 4,
       flex: 1
-    }}><Text numberOfLines={2} style={{
+    }}><Text numberOfLines={visibleHeight < 60 ? 1 : 2} style={{
         fontSize: 12,
         color: T.text,
         fontWeight: '700'
-      }}>{evento.titulo}</Text><Text style={{
+      }}>{bajo ? `${horaTexto(startPreview)} ${evento.titulo}` : evento.titulo}</Text>{(!bajo || arrastre.activo || duracionVista !== null) && <Text numberOfLines={1} style={{
         fontSize: 12,
         color: T.muted
       }}>{arrastre.activo ? `${new Intl.DateTimeFormat(locale, {
           weekday: 'short',
           day: 'numeric',
           month: 'short'
-        }).format(dPreview)} · ` : ''}{horaTexto(startPreview)}–{horaTexto(endPreview)}</Text></View><View {...redimensionar.panHandlers} style={{
-      height: 13,
+        }).format(dPreview)} · ` : ''}{horario}</Text>}</View><View {...redimensionar.panHandlers} style={{
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 8,
       alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colorEvento + '35',
+      justifyContent: 'flex-end',
+      paddingBottom: 2,
       cursor: 'ns-resize'
     }}><View style={{
         width: 18,

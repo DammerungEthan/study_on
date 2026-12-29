@@ -107,7 +107,7 @@ export function useResumenEstudio(datos, fechaSeleccionada, temporizador) {
     proyectoSiguiente,
     tareaSiguiente,
     asignaturasOrdenadas,
-    asignaturaMasAtencion: asignaturasOrdenadas.at(-1) || null,
-    asignaturaMenosAtencion: asignaturasOrdenadas[0] || null
+    asignaturaMasAtencion: asignaturasOrdenadas[0] || null,
+    asignaturaMenosAtencion: asignaturasOrdenadas.at(-1) || null
   };
 }
