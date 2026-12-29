@@ -23,7 +23,7 @@ Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Exp
 
 La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+Tab` para avanzar entre Inicio, Calendario, Universidad, Apuntes y Proyectos; `Ctrl+Mayús+Tab` retrocede y ambos recorren las pestañas circularmente. `Ctrl+K` busca en los apuntes, `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
 
-El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Los respaldos JSON y los PDF exportados pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación.
+El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Al exportar un respaldo puedes protegerlo con una contraseña (AES-256-GCM); si la olvidas, ese respaldo no se puede recuperar. Los PDF y los respaldos sin contraseña pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación; si la app se cierra a mitad, se elimina en el siguiente arranque.
 
 Para abrir la versión web exportada dentro de Electron, ejecuta `npm run desktop:linux`.
 
@@ -39,6 +39,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 
 ## Funciones
 
+- Interfaz en español, inglés, portugués (Brasil), francés, alemán, chino simplificado o japonés. Se elige en **Configuración → Apariencia y legibilidad** y se aplica al reiniciar. Tus apuntes, tarjetas y nombres no se traducen.
 - Una pantalla principal con estadísticas por año, mes, semana y día; proyectos y tareas siguientes; calendario, timeline y mapa de calor.
 - Cinco áreas: Inicio, Calendario, Universidad, Apuntes (con búsqueda en todas las notas) y Proyectos, con navegación en el panel lateral.
 - Semestres con asignaturas editables, navegación tipo diapositiva y registro de tiempo por materia.

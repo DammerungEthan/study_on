@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 // Piezas visuales pequeñas y reutilizables.
 import React, { useLayoutEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';

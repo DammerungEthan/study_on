@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 const PLAYLISTS = ['general', 'concentracion'];
 
 function normalizarBibliotecaMusica(contenido, extensiones, limiteBytes) {
@@ -20,7 +21,7 @@ function normalizarBibliotecaMusica(contenido, extensiones, limiteBytes) {
 }
 
 function alternarPistaEnPlaylist(playlists, id, playlist) {
-  if (!PLAYLISTS.includes(playlist) || typeof id !== 'string') throw new Error('La playlist solicitada no es válida.');
+  if (!PLAYLISTS.includes(playlist) || typeof id !== 'string') throw new Error(tr('La playlist solicitada no es válida.'));
   const actual = Array.isArray(playlists?.[playlist]) ? playlists[playlist] : [];
   return {
     ...playlists,

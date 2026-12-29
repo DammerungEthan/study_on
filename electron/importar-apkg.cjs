@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -29,21 +30,21 @@ const crc32 = datos => {
 };
 
 function leerEntradasZip(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 22 || buffer.length > MAX_BYTES_APKG) throw new Error('El archivo .apkg está vacío o supera el límite de 75 MB.');
+  if (!Buffer.isBuffer(buffer) || buffer.length < 22 || buffer.length > MAX_BYTES_APKG) throw new Error(tr('El archivo .apkg está vacío o supera el límite de 75 MB.'));
   let eocd = -1;
   for (let indice = buffer.length - 22; indice >= Math.max(0, buffer.length - 65557); indice -= 1) {
     if (buffer.readUInt32LE(indice) === 0x06054b50) { eocd = indice; break; }
   }
-  if (eocd < 0) throw new Error('El archivo .apkg no contiene un ZIP válido.');
+  if (eocd < 0) throw new Error(tr('El archivo .apkg no contiene un ZIP válido.'));
   const entradas = buffer.readUInt16LE(eocd + 10);
   const bytesDirectorio = buffer.readUInt32LE(eocd + 12);
   const inicioDirectorio = buffer.readUInt32LE(eocd + 16);
-  if (entradas > MAX_ENTRADAS_APKG || inicioDirectorio + bytesDirectorio > eocd) throw new Error('El mazo supera los límites de archivos o tiene un índice dañado.');
+  if (entradas > MAX_ENTRADAS_APKG || inicioDirectorio + bytesDirectorio > eocd) throw new Error(tr('El mazo supera los límites de archivos o tiene un índice dañado.'));
   const salida = new Map();
   let cursor = inicioDirectorio;
   let bytesExpand = 0;
   for (let indice = 0; indice < entradas; indice += 1) {
-    if (cursor + 46 > buffer.length || buffer.readUInt32LE(cursor) !== 0x02014b50) throw new Error('El índice del mazo está dañado.');
+    if (cursor + 46 > buffer.length || buffer.readUInt32LE(cursor) !== 0x02014b50) throw new Error(tr('El índice del mazo está dañado.'));
     const metodo = buffer.readUInt16LE(cursor + 10);
     const crcEsperado = buffer.readUInt32LE(cursor + 16);
     const bytesComprimidos = buffer.readUInt32LE(cursor + 20);
@@ -53,23 +54,23 @@ function leerEntradasZip(buffer) {
     const largoComentario = buffer.readUInt16LE(cursor + 32);
     const inicioLocal = buffer.readUInt32LE(cursor + 42);
     const finRegistro = cursor + 46 + largoNombre + largoExtra + largoComentario;
-    if (finRegistro > buffer.length) throw new Error('El índice del mazo está incompleto.');
+    if (finRegistro > buffer.length) throw new Error(tr('El índice del mazo está incompleto.'));
     const nombre = buffer.subarray(cursor + 46, cursor + 46 + largoNombre).toString('utf8');
     cursor = finRegistro;
-    if (!nombre || nombre.includes('\\') || nombre.startsWith('/') || nombre.split('/').includes('..')) throw new Error('El mazo contiene una ruta de archivo no permitida.');
-    if (bytesOriginales > MAX_BYTES_EXPANDIDOS || bytesComprimidos > buffer.length || bytesExpand + bytesOriginales > MAX_BYTES_EXPANDIDOS) throw new Error('El contenido expandido del mazo supera 100 MB.');
+    if (!nombre || nombre.includes('\\') || nombre.startsWith('/') || nombre.split('/').includes('..')) throw new Error(tr('El mazo contiene una ruta de archivo no permitida.'));
+    if (bytesOriginales > MAX_BYTES_EXPANDIDOS || bytesComprimidos > buffer.length || bytesExpand + bytesOriginales > MAX_BYTES_EXPANDIDOS) throw new Error(tr('El contenido expandido del mazo supera 100 MB.'));
     bytesExpand += bytesOriginales;
     if (nombre.endsWith('/')) continue;
-    if (metodo !== 0 && metodo !== 8) throw new Error('El mazo usa un método de compresión no compatible.');
-    if (inicioLocal + 30 > buffer.length || buffer.readUInt32LE(inicioLocal) !== 0x04034b50) throw new Error('Un archivo interno del mazo está dañado.');
+    if (metodo !== 0 && metodo !== 8) throw new Error(tr('El mazo usa un método de compresión no compatible.'));
+    if (inicioLocal + 30 > buffer.length || buffer.readUInt32LE(inicioLocal) !== 0x04034b50) throw new Error(tr('Un archivo interno del mazo está dañado.'));
     const nombreLocal = buffer.readUInt16LE(inicioLocal + 26);
     const extraLocal = buffer.readUInt16LE(inicioLocal + 28);
     const inicioDatos = inicioLocal + 30 + nombreLocal + extraLocal;
     const finDatos = inicioDatos + bytesComprimidos;
-    if (finDatos > buffer.length) throw new Error('Un archivo interno del mazo está incompleto.');
+    if (finDatos > buffer.length) throw new Error(tr('Un archivo interno del mazo está incompleto.'));
     const comprimido = buffer.subarray(inicioDatos, finDatos);
     const datos = metodo === 0 ? Buffer.from(comprimido) : inflateRawSync(comprimido, { maxOutputLength: bytesOriginales });
-    if (datos.length !== bytesOriginales || crc32(datos) !== crcEsperado) throw new Error('Un archivo interno del mazo no superó la comprobación de integridad.');
+    if (datos.length !== bytesOriginales || crc32(datos) !== crcEsperado) throw new Error(tr('Un archivo interno del mazo no superó la comprobación de integridad.'));
     salida.set(nombre, datos);
   }
   return salida;
@@ -154,12 +155,12 @@ function extraerImagenes(html, media, consumo) {
 function importarApkg(buffer, { directorioTemporal = os.tmpdir(), crearBase = archivo => new DatabaseSync(archivo, { readOnly: true }) } = {}) {
   const entradas = leerEntradasZip(buffer);
   const archivoColeccion = entradas.get('collection.anki21') || entradas.get('collection.anki2');
-  if (!archivoColeccion || archivoColeccion.length > MAX_BYTES_COLECCION) throw new Error('El .apkg no incluye una colección Anki compatible o supera 50 MB.');
+  if (!archivoColeccion || archivoColeccion.length > MAX_BYTES_COLECCION) throw new Error(tr('El .apkg no incluye una colección Anki compatible o supera 50 MB.'));
   const entradaMedia = entradas.get('media');
-  if (!entradaMedia || entradaMedia.length > 5 * 1024 * 1024) throw new Error('El .apkg no tiene un índice de medios válido.');
+  if (!entradaMedia || entradaMedia.length > 5 * 1024 * 1024) throw new Error(tr('El .apkg no tiene un índice de medios válido.'));
   let mapaMedia;
-  try { mapaMedia = JSON.parse(entradaMedia.toString('utf8')); } catch { throw new Error('El índice de medios del .apkg está dañado.'); }
-  if (!mapaMedia || typeof mapaMedia !== 'object' || Array.isArray(mapaMedia) || Object.keys(mapaMedia).length > 5000) throw new Error('El índice de medios supera el límite permitido.');
+  try { mapaMedia = JSON.parse(entradaMedia.toString('utf8')); } catch { throw new Error(tr('El índice de medios del .apkg está dañado.')); }
+  if (!mapaMedia || typeof mapaMedia !== 'object' || Array.isArray(mapaMedia) || Object.keys(mapaMedia).length > 5000) throw new Error(tr('El índice de medios supera el límite permitido.'));
   const media = new Map();
   for (const [id, nombre] of Object.entries(mapaMedia)) {
     if (!/^\d{1,10}$/.test(id) || typeof nombre !== 'string' || nombre.length > 300 || nombre.includes('..') || nombre.includes('\\')) continue;
@@ -179,7 +180,7 @@ function importarApkg(buffer, { directorioTemporal = os.tmpdir(), crearBase = ar
     const filaCol = db.prepare('SELECT models FROM col LIMIT 1').get();
     const modelos = JSON.parse(filaCol?.models || '{}');
     const notas = db.prepare('SELECT id, mid, flds, tags FROM notes ORDER BY id DESC LIMIT ?').all(MAX_TARJETAS + 1);
-    if (notas.length > MAX_TARJETAS) throw new Error('El mazo supera el límite de 5.000 notas; divídelo antes de importarlo.');
+    if (notas.length > MAX_TARJETAS) throw new Error(tr('El mazo supera el límite de 5.000 notas; divídelo antes de importarlo.'));
     const consultaTarjetas = db.prepare('SELECT DISTINCT ord FROM cards WHERE nid=? ORDER BY ord');
     const consumo = { bytes: 0 };
     const tarjetas = [];
@@ -201,7 +202,7 @@ function importarApkg(buffer, { directorioTemporal = os.tmpdir(), crearBase = ar
       try { ordenes = consultaTarjetas.all(nota.id).map(fila => Number(fila.ord)).filter(Number.isInteger); } catch {}
       if (!ordenes.length) ordenes = [0];
       for (const orden of ordenes) {
-        if (tarjetas.length >= MAX_TARJETAS) throw new Error('El mazo genera más de 5.000 tarjetas; divídelo antes de importarlo.');
+        if (tarjetas.length >= MAX_TARJETAS) throw new Error(tr('El mazo genera más de 5.000 tarjetas; divídelo antes de importarlo.'));
         const oclusionesPregunta = oclusionNativa ? extraerOclusiones(valores[idxP], orden) : [];
         let preguntaHtml = oclusionNativa ? (indiceImagen >= 0 ? valores[indiceImagen] : valores[idxR] || '') : valores[idxP];
         let respuestaHtml = oclusionNativa ? `${valores[idxR] || ''}${indiceImagen >= 0 ? valores[indiceImagen] : ''}` : valores[idxR];
@@ -238,7 +239,7 @@ function importarApkg(buffer, { directorioTemporal = os.tmpdir(), crearBase = ar
         });
       }
     }
-    if (!tarjetas.length) throw new Error('No se encontraron tarjetas compatibles con pregunta y respuesta en el .apkg.');
+    if (!tarjetas.length) throw new Error(tr('No se encontraron tarjetas compatibles con pregunta y respuesta en el .apkg.'));
     return { tarjetas, notasOmitidas, mediosOmitidos: [...mediosOmitidos], nombreMazo: 'Mazo Anki' };
   } finally {
     try { db?.close(); } catch {}

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MAX_BYTES_RESPALDO, validarDatosRespaldo, validarTamanoRespaldo } from './validacionRespaldo';
 
@@ -47,8 +48,8 @@ const abrirBase = () => {
           if (!base.objectStoreNames.contains(ALMACEN)) base.createObjectStore(ALMACEN);
         };
         solicitud.onsuccess = () => resolve(solicitud.result);
-        solicitud.onerror = () => reject(solicitud.error || new Error('No se pudo abrir IndexedDB.'));
-        solicitud.onblocked = () => reject(new Error('IndexedDB está bloqueado por otra conexión.'));
+        solicitud.onerror = () => reject(solicitud.error || new Error(tr('No se pudo abrir IndexedDB.')));
+        solicitud.onblocked = () => reject(new Error(tr('IndexedDB está bloqueado por otra conexión.')));
       } catch (error) {
         reject(error);
       }
@@ -69,8 +70,8 @@ const ejecutar = async (modo, operacion) => {
       const almacen = transaccion.objectStore(ALMACEN);
       const solicitud = operacion(almacen);
       transaccion.oncomplete = () => resolve(solicitud ? solicitud.result : undefined);
-      transaccion.onerror = () => reject(transaccion.error || new Error('Error de IndexedDB'));
-      transaccion.onabort = () => reject(transaccion.error || new Error('Transacción cancelada'));
+      transaccion.onerror = () => reject(transaccion.error || new Error(tr('Error de IndexedDB')));
+      transaccion.onabort = () => reject(transaccion.error || new Error(tr('Transacción cancelada')));
     } catch (error) {
       reject(error);
     }
@@ -111,8 +112,8 @@ const leerEntradasRelevantes = async clave => {
           reject(error);
         }
       };
-      transaccion.onerror = () => reject(transaccion.error || new Error('No se pudo revisar IndexedDB.'));
-      transaccion.onabort = () => reject(transaccion.error || new Error('Lectura de IndexedDB cancelada.'));
+      transaccion.onerror = () => reject(transaccion.error || new Error(tr('No se pudo revisar IndexedDB.')));
+      transaccion.onabort = () => reject(transaccion.error || new Error(tr('Lectura de IndexedDB cancelada.')));
     } catch (error) {
       reject(error);
     }
@@ -131,7 +132,7 @@ const leerDeBase = async clave => {
 const escribirEnBase = async (clave, valor) => {
   try {
     const resultado = await ejecutar('readwrite', almacen => almacen.put(valor, clave));
-    if (resultado === undefined) return { ok: false, error: new Error('IndexedDB no está disponible.') };
+    if (resultado === undefined) return { ok: false, error: new Error(tr('IndexedDB no está disponible.')) };
     return true;
   } catch (error) {
     return { ok: false, error };
@@ -149,8 +150,8 @@ const escribirLoteEnBase = async entradas => {
         const almacen = transaccion.objectStore(ALMACEN);
         entradas.forEach(([clave, valor]) => almacen.put(valor, clave));
         transaccion.oncomplete = resolve;
-        transaccion.onerror = () => reject(transaccion.error || new Error('Falló la transacción de notas.'));
-        transaccion.onabort = () => reject(transaccion.error || new Error('Se canceló la transacción de notas.'));
+        transaccion.onerror = () => reject(transaccion.error || new Error(tr('Falló la transacción de notas.')));
+        transaccion.onabort = () => reject(transaccion.error || new Error(tr('Se canceló la transacción de notas.')));
       } catch (error) {
         reject(error);
       }
@@ -176,8 +177,8 @@ export const leerClave = async clave => {
   if (lecturaBase.ok && lecturaBase.valor !== null) return lecturaBase.valor;
   if (deAsync !== null) return deAsync;
   if (errorAsync) {
-    if (!lecturaBase.ok) throw new Error(`No se pudo leer «${clave}» de IndexedDB ni de AsyncStorage: ${errorAsync.message || errorAsync}`);
-    throw new Error(`No se pudo leer «${clave}» de AsyncStorage: ${errorAsync.message || errorAsync}`);
+    if (!lecturaBase.ok) throw new Error(tr('No se pudo leer «{0}» de IndexedDB ni de AsyncStorage: {1}', clave, errorAsync.message || errorAsync));
+    throw new Error(tr('No se pudo leer «{0}» de AsyncStorage: {1}', clave, errorAsync.message || errorAsync));
   }
   if (!lecturaBase.ok) throw lecturaBase.error;
   return null;
@@ -316,7 +317,7 @@ export const guardarContenidosNotasEnLote = async (clave, contenidos) => {
 export const borrarContenidoNota = async (clave, notaId) => {
   const llave = claveContenidoNota(clave, notaId);
   return encolarOperacionNota(llave, async () => {
-    if (!await borrarClave(llave)) throw new Error('No se pudo borrar el contenido de la nota del almacenamiento local.');
+    if (!await borrarClave(llave)) throw new Error(tr('No se pudo borrar el contenido de la nota del almacenamiento local.'));
     await recolectarImagenesHuerfanas(clave);
     return true;
   });
@@ -334,7 +335,7 @@ const blobDesdeDataUrl = dataUrl => {
 const dataUrlDesdeBlob = blob => new Promise((resolve, reject) => {
   const lector = new FileReader();
   lector.onload = () => resolve(String(lector.result || ''));
-  lector.onerror = () => reject(lector.error || new Error('No se pudo leer una imagen.'));
+  lector.onerror = () => reject(lector.error || new Error(tr('No se pudo leer una imagen.')));
   lector.readAsDataURL(blob);
 });
 
@@ -370,7 +371,7 @@ export const incluirImagenesEnHtml = async (html, clave) => {
     const imagenId = imagen.getAttribute('data-study-media') || imagen.getAttribute('src')?.match(/^study-on-media:([\w.-]+)/)?.[1];
     if (!imagenId) continue;
     const blob = await leerImagenNota(clave, imagenId);
-    if (!(blob instanceof Blob)) throw new Error(`No se encontró la imagen guardada (${imagen.alt || 'imagen'}).`);
+    if (!(blob instanceof Blob)) throw new Error(tr('No se encontró la imagen guardada ({0}).', imagen.alt || 'imagen'));
     imagen.setAttribute('src', await dataUrlDesdeBlob(blob));
     imagen.removeAttribute('data-study-media');
   }
@@ -422,7 +423,7 @@ const estimarTamanoRespaldoPortable = async (datos, clave) => {
         let medio = tamanoBlobPorId.get(imagenId);
         if (medio === undefined) {
           const blob = await leerImagenNota(clave, imagenId);
-          if (!(blob instanceof Blob)) throw new Error(`No se encontró la imagen guardada (${valor.titulo || 'imagen'}).`);
+          if (!(blob instanceof Blob)) throw new Error(tr('No se encontró la imagen guardada ({0}).', valor.titulo || 'imagen'));
           medio = { tamano: blob.size, tipo: blob.type || 'application/octet-stream' };
           tamanoBlobPorId.set(imagenId, medio);
         }
@@ -438,7 +439,7 @@ const estimarTamanoRespaldoPortable = async (datos, clave) => {
   };
   await revisar(datos);
   if (estimacion > MAX_BYTES_RESPALDO) {
-    throw new Error('El respaldo superaría el límite de 50 MB. Reduce o exporta aparte las imágenes grandes antes de generarlo.');
+    throw new Error(tr('El respaldo superaría el límite de 50 MB. Reduce o exporta aparte las imágenes grandes antes de generarlo.'));
   }
   return estimacion;
 };
@@ -533,7 +534,7 @@ export const cargarDatos = async clave => {
   for (const candidato of candidatos) {
     try {
       const desarrollado = desenvolverDatos(candidato.bruto);
-      if (!desarrollado.datos || typeof desarrollado.datos !== 'object') throw new Error('Datos vacíos');
+      if (!desarrollado.datos || typeof desarrollado.datos !== 'object') throw new Error(tr('Datos vacíos'));
       if (!mejor || desarrollado.guardadoEn > mejor.guardadoEn) {
         mejor = { ...candidato, ...desarrollado };
       }
@@ -547,11 +548,11 @@ export const cargarDatos = async clave => {
     try {
       const archivado = await escribirClave(`study-on-corrupto:${Date.now()}`, corruptos[0].bruto);
       if (!archivado) {
-        erroresLectura.push('No se pudo apartar la copia dañada para recuperación.');
+        erroresLectura.push(tr('No se pudo apartar la copia dañada para recuperación.'));
         copiaDañadaNoArchivada = true;
       }
     } catch {
-      erroresLectura.push('No se pudo apartar la copia dañada para recuperación.');
+      erroresLectura.push(tr('No se pudo apartar la copia dañada para recuperación.'));
       copiaDañadaNoArchivada = true;
     }
   }
@@ -656,18 +657,18 @@ export const importarRespaldo = bruto => {
   validarTamanoRespaldo(bruto);
   const paquete = JSON.parse(bruto);
   if (paquete?.formato !== undefined && paquete.formato !== 'study-on-respaldo') {
-    throw new Error('El formato de respaldo no es compatible.');
+    throw new Error(tr('El formato de respaldo no es compatible.'));
   }
   if (paquete?.formato === 'study-on-respaldo') {
     if (paquete.schemaVersion !== undefined
       && (!Number.isInteger(paquete.schemaVersion) || paquete.schemaVersion < 1)) {
-      throw new Error('El respaldo declara un número de esquema inválido.');
+      throw new Error(tr('El respaldo declara un número de esquema inválido.'));
     }
     if (paquete.schemaVersion > SCHEMA_VERSION_RESPALDO) {
-      throw new Error('Este respaldo fue creado con una versión de Study On más nueva. Actualiza la aplicación para importarlo.');
+      throw new Error(tr('Este respaldo fue creado con una versión de Study On más nueva. Actualiza la aplicación para importarlo.'));
     }
     if (paquete.appVersion !== undefined && (typeof paquete.appVersion !== 'string' || paquete.appVersion.length > 40)) {
-      throw new Error('El respaldo declara una versión de aplicación inválida.');
+      throw new Error(tr('El respaldo declara una versión de aplicación inválida.'));
     }
   }
   const datos = paquete?.formato === 'study-on-respaldo' ? paquete.datos : paquete?.datos || paquete;
@@ -714,9 +715,9 @@ export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, s
     }))
   })));
   if (pendientesRestauracion.length && !diferirGuardado) {
-    if (typeof guardarContenidos !== 'function') throw new Error('No se configuró el guardado por lote para restaurar los apuntes.');
+    if (typeof guardarContenidos !== 'function') throw new Error(tr('No se configuró el guardado por lote para restaurar los apuntes.'));
     const guardados = await guardarContenidos(clave, Object.fromEntries(pendientesRestauracion));
-    if (!guardados) throw new Error('No se pudieron guardar todos los apuntes del respaldo. No se aplicó el resto de los datos.');
+    if (!guardados) throw new Error(tr('No se pudieron guardar todos los apuntes del respaldo. No se aplicó el resto de los datos.'));
   }
   return { datos: { ...paquete, proyectos, semestres }, contenidos };
 };
@@ -732,7 +733,7 @@ export const listarVersiones = async () => {
   }
 };
 
-export const guardarVersion = async (datos, etiqueta = 'Automática', clave = 'study-on-local-v2') => {
+export const guardarVersion = async (datos, etiqueta = tr('Automática'), clave = 'study-on-local-v2') => {
   const lista = await listarVersiones();
   const id = `v-${Date.now()}`;
   let bruto;

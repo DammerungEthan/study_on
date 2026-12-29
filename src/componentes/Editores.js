@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 // Formularios para proyectos, eventos, tareas y bloques.
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -10,8 +11,8 @@ import { COLORES_EVENTO, FRECUENCIAS_EVENTO, MAX_EVENTOS_REPETIDOS } from '../da
 
 function SelectorAsignatura({ asignaturas = [], valor, T, onChange }) {
   if (!asignaturas.length) return null;
-  const opciones = [{ id: '', nombre: 'Sin asignatura' }, ...asignaturas];
-  return <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Asignatura</Text><View style={{
+  const opciones = [{ id: '', nombre: tr('Sin asignatura') }, ...asignaturas];
+  return <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Asignatura')}</Text><View style={{
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6
@@ -47,20 +48,20 @@ export function EditorProyecto({
     setError(mensaje);
     if (!mensaje) onSave({ ...v, nombre: v.nombre.trim(), descripcion: (v.descripcion || '').trim() });
   };
-  return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>Nombre</Text><TextInput value={v.nombre || ''} maxLength={80} onChangeText={nombre => { setV({
+  return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>{tr('Nombre')}</Text><TextInput value={v.nombre || ''} maxLength={80} onChangeText={nombre => { setV({
       ...v,
       nombre
-    }); setError(''); }} placeholder="Ej. Biología" placeholderTextColor={T.muted} style={C.input} /><Text style={{ color: T.muted, fontSize: 12, textAlign: 'right', marginTop: 3 }}>{(v.nombre || '').length}/80</Text><Text style={[estiloEtiqueta(T), {
+    }); setError(''); }} placeholder={tr('Ej. Biología')} placeholderTextColor={T.muted} style={C.input} /><Text style={{ color: T.muted, fontSize: 12, textAlign: 'right', marginTop: 3 }}>{(v.nombre || '').length}/80</Text><Text style={[estiloEtiqueta(T), {
       marginTop: 15
-    }]}>Descripción</Text><TextInput value={v.descripcion || ''} maxLength={2000} onChangeText={descripcion => setV({
+    }]}>{tr('Descripción')}</Text><TextInput value={v.descripcion || ''} maxLength={2000} onChangeText={descripcion => setV({
       ...v,
       descripcion
-    })} placeholder="¿Qué quieres conseguir?" placeholderTextColor={T.muted} style={[C.input, {
+    })} placeholder={tr('¿Qué quieres conseguir?')} placeholderTextColor={T.muted} style={[C.input, {
       height: 85,
       textAlignVertical: 'top'
     }]} multiline /><Text style={{ color: T.muted, fontSize: 12, textAlign: 'right', marginTop: 3 }}>{(v.descripcion || '').length}/2000</Text><SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => { setV({ ...v, asignaturaId }); setError(''); }} /><Text style={[estiloEtiqueta(T), {
       marginTop: 15
-    }]}>Color</Text><View style={{
+    }]}>{tr('Color')}</Text><View style={{
       flexDirection: 'row',
       gap: 10
     }}>{COLORES_PROYECTO.map(k => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={k} onPress={() => setV({
@@ -78,12 +79,12 @@ export function EditorProyecto({
     }]}><Text style={{
         color: T.onAccent,
         fontWeight: '700'
-      }}>Guardar proyecto</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
+      }}>{tr('Guardar proyecto')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
       padding: 12,
       alignItems: 'center'
     }}><Text style={{
         color: T.muted
-      }}>Cancelar</Text></Pressable></ScrollView>;
+      }}>{tr('Cancelar')}</Text></Pressable></ScrollView>;
 }
 
 export function EditorEventoSemana({
@@ -104,36 +105,36 @@ export function EditorEventoSemana({
   const cambiarFecha = fecha => setV(actual => ({ ...actual, fecha, ...(fechaValida(fecha) ? { fechaOriginalInvalida: undefined } : {}) }));
   const frecuencia = FRECUENCIAS_EVENTO.includes(v.frecuenciaRepeticion) ? v.frecuenciaRepeticion : 'nunca';
   const alcanceSerie = v.alcanceSerie || 'serie';
-  const frecuencias = [['nunca', 'No repetir'], ['diaria', 'Diaria'], ['semanal', 'Semanal'], ['mensual', 'Mensual']];
+  const frecuencias = [['nunca', tr('No repetir')], ['diaria', tr('Diaria')], ['semanal', tr('Semanal')], ['mensual', tr('Mensual')]];
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
-    <Text style={estiloEtiqueta(T)}>Nombre del evento</Text>
-    <TextInput value={v.titulo || ''} maxLength={120} onChangeText={titulo => cambiar('titulo', titulo)} placeholder="Ej. Estudiar cálculo" placeholderTextColor={T.muted} style={C.input} />
-    <Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Fecha</Text>
-    {v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 12, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}
+    <Text style={estiloEtiqueta(T)}>{tr('Nombre del evento')}</Text>
+    <TextInput value={v.titulo || ''} maxLength={120} onChangeText={titulo => cambiar('titulo', titulo)} placeholder={tr('Ej. Estudiar cálculo')} placeholderTextColor={T.muted} style={C.input} />
+    <Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Fecha')}</Text>
+    {v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 12, marginBottom: 5 }}>{tr('La fecha original “')}{v.fechaOriginalInvalida}{tr('” era inválida. Corrígela para quitar el aviso.')}</Text>}
     <CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} />
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-      <View style={{ flex: 1 }}><Text style={estiloEtiqueta(T)}>Inicio</Text><TextInput value={v.horaInicio || ''} onChangeText={horaInicio => cambiar('horaInicio', horaInicio)} placeholder="09:00" placeholderTextColor={T.muted} style={C.input} /></View>
-      <View style={{ flex: 1 }}><Text style={estiloEtiqueta(T)}>Fin</Text><TextInput value={v.horaFin || ''} onChangeText={horaFin => cambiar('horaFin', horaFin)} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View>
+      <View style={{ flex: 1 }}><Text style={estiloEtiqueta(T)}>{tr('Desde')}</Text><TextInput value={v.horaInicio || ''} onChangeText={horaInicio => cambiar('horaInicio', horaInicio)} placeholder="09:00" placeholderTextColor={T.muted} style={C.input} /></View>
+      <View style={{ flex: 1 }}><Text style={estiloEtiqueta(T)}>{tr('Fin')}</Text><TextInput value={v.horaFin || ''} onChangeText={horaFin => cambiar('horaFin', horaFin)} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View>
     </View>
     <SelectorAsignatura asignaturas={asignaturas} valor={v.asignaturaId} T={T} onChange={asignaturaId => cambiar('asignaturaId', asignaturaId)} />
-    <Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Color del evento</Text>
+    <Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Color del evento')}</Text>
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-      {COLORES_EVENTO.map(color => <Pressable key={color} onPress={() => cambiar('color', color)} accessibilityRole="radio" accessibilityLabel={`Color ${color}`} accessibilityState={{ selected: v.color === color }} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: color, borderWidth: v.color === color ? 3 : 0, borderColor: T.text }} />)}
+      {COLORES_EVENTO.map(color => <Pressable key={color} onPress={() => cambiar('color', color)} accessibilityRole="radio" accessibilityLabel={tr('Color {0}', color)} accessibilityState={{ selected: v.color === color }} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: color, borderWidth: v.color === color ? 3 : 0, borderColor: T.text }} />)}
     </View>
-    {v.serieId && <View style={{ marginTop: 12 }}><Text style={estiloEtiqueta(T)}>Aplicar cambios</Text><View style={{ flexDirection: 'row', gap: 5, marginTop: 5 }}>
-      {[['serie', 'Toda la serie'], ['solo', 'Solo este evento']].map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('alcanceSerie', valor)} accessibilityRole="radio" accessibilityState={{ selected: alcanceSerie === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: alcanceSerie === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: alcanceSerie === valor ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+    {v.serieId && <View style={{ marginTop: 12 }}><Text style={estiloEtiqueta(T)}>{tr('Aplicar cambios')}</Text><View style={{ flexDirection: 'row', gap: 5, marginTop: 5 }}>
+      {[['serie', tr('Toda la serie')], ['solo', tr('Solo este evento')]].map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('alcanceSerie', valor)} accessibilityRole="radio" accessibilityState={{ selected: alcanceSerie === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: alcanceSerie === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: alcanceSerie === valor ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
     </View></View>}
-    {(!v.serieId || alcanceSerie === 'serie') && <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Repetir</Text>
+    {(!v.serieId || alcanceSerie === 'serie') && <><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Repetir')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
         {frecuencias.map(([valor, titulo]) => <Pressable key={valor} onPress={() => cambiar('frecuenciaRepeticion', valor)} accessibilityRole="radio" accessibilityState={{ selected: frecuencia === valor }} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: frecuencia === valor ? T.accent + '25' : T.panel2 }}><Text style={{ color: frecuencia === valor ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
       </View>
-      {frecuencia !== 'nunca' && <View style={{ marginTop: 8 }}><Text style={{ color: T.muted, fontSize: 12, marginBottom: 4 }}>Número de eventos, incluido este (máximo {MAX_EVENTOS_REPETIDOS})</Text><TextInput value={String(v.cantidadRepeticiones ?? 2)} onChangeText={cantidadRepeticiones => cambiar('cantidadRepeticiones', cantidadRepeticiones)} keyboardType="number-pad" inputMode="numeric" maxLength={2} style={[C.input, { maxWidth: 100 }]} /></View>}
+      {frecuencia !== 'nunca' && <View style={{ marginTop: 8 }}><Text style={{ color: T.muted, fontSize: 12, marginBottom: 4 }}>{tr('Número de eventos, incluido este (máximo') + ' '}{MAX_EVENTOS_REPETIDOS})</Text><TextInput value={String(v.cantidadRepeticiones ?? 2)} onChangeText={cantidadRepeticiones => cambiar('cantidadRepeticiones', cantidadRepeticiones)} keyboardType="number-pad" inputMode="numeric" maxLength={2} style={[C.input, { maxWidth: 100 }]} /></View>}
     </>}
-    <Pressable onPress={() => onSave({ ...v, alcanceSerie })} accessibilityRole="button" style={[C.button, { marginTop: 20 }]}><Text style={{ color: T.onAccent, fontWeight: '700' }}>Guardar evento</Text></Pressable>
-    {v.id && !confirmarEliminacionSerie && !confirmarEliminacionEvento && <Pressable onPress={() => v.serieId && alcanceSerie === 'serie' ? setConfirmarEliminacionSerie(true) : setConfirmarEliminacionEvento(true)} accessibilityRole="button" style={[C.button, { marginTop: 8, backgroundColor: T.danger + '22' }]}><Trash2 size={14} color={T.danger} /><Text style={{ color: T.dangerText, fontWeight: '700' }}>{v.serieId && alcanceSerie === 'serie' ? 'Eliminar toda la serie' : 'Eliminar evento'}</Text></Pressable>}
-    {confirmarEliminacionEvento && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 12 }}>¿Eliminar solo este evento? Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionEvento(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('solo')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>Eliminar evento</Text></Pressable></View></View>}
-    {confirmarEliminacionSerie && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 12 }}>Se eliminarán {v.cantidadRepeticiones} eventos de esta serie. Esta acción no se puede deshacer.</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionSerie(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable><Pressable onPress={() => onDelete('serie')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>Eliminar serie</Text></Pressable></View></View>}
-    <Pressable onPress={onClose} accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: T.muted }}>Cancelar</Text></Pressable>
+    <Pressable onPress={() => onSave({ ...v, alcanceSerie })} accessibilityRole="button" style={[C.button, { marginTop: 20 }]}><Text style={{ color: T.onAccent, fontWeight: '700' }}>{tr('Guardar evento')}</Text></Pressable>
+    {v.id && !confirmarEliminacionSerie && !confirmarEliminacionEvento && <Pressable onPress={() => v.serieId && alcanceSerie === 'serie' ? setConfirmarEliminacionSerie(true) : setConfirmarEliminacionEvento(true)} accessibilityRole="button" style={[C.button, { marginTop: 8, backgroundColor: T.danger + '22' }]}><Trash2 size={14} color={T.danger} /><Text style={{ color: T.dangerText, fontWeight: '700' }}>{v.serieId && alcanceSerie === 'serie' ? tr('Eliminar toda la serie') : tr('Eliminar evento')}</Text></Pressable>}
+    {confirmarEliminacionEvento && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 12 }}>{tr('¿Eliminar solo este evento? Esta acción no se puede deshacer.')}</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionEvento(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>{tr('Cancelar')}</Text></Pressable><Pressable onPress={() => onDelete('solo')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>{tr('Eliminar evento')}</Text></Pressable></View></View>}
+    {confirmarEliminacionSerie && <View style={{ marginTop: 9, padding: 10, borderRadius: 9, backgroundColor: T.danger + '12' }}><Text style={{ color: T.text, fontSize: 12 }}>{tr('Se eliminarán') + ' '}{v.cantidadRepeticiones}{' ' + tr('eventos de esta serie. Esta acción no se puede deshacer.')}</Text><View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}><Pressable onPress={() => setConfirmarEliminacionSerie(false)} accessibilityRole="button" style={{ padding: 8 }}><Text style={{ color: T.muted }}>{tr('Cancelar')}</Text></Pressable><Pressable onPress={() => onDelete('serie')} accessibilityRole="button" style={{ padding: 8, borderRadius: 7, backgroundColor: T.danger }}><Text style={{ color: T.onDanger, fontWeight: '700' }}>{tr('Eliminar serie')}</Text></Pressable></View></View>}
+    <Pressable onPress={onClose} accessibilityRole="button" style={{ padding: 12, alignItems: 'center' }}><Text style={{ color: T.muted }}>{tr('Cancelar')}</Text></Pressable>
   </ScrollView>;
 }
 
@@ -156,7 +157,7 @@ export function EditorBloque({
     setError(mensaje);
     if (!mensaje) onSave({ ...v, dias: Number(v.dias), titulo: (v.titulo || '').trim() });
   };
-  return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>Proyecto</Text><View style={{
+  return <ScrollView keyboardShouldPersistTaps="handled"><Text style={estiloEtiqueta(T)}>{tr('Proyecto')}</Text><View style={{
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 7,
@@ -173,14 +174,14 @@ export function EditorBloque({
           color: v.proyectoId === p.id ? T.accentText : T.text,
           fontSize: 12,
           fontWeight: '700'
-        }}>{p.nombre}</Text></Pressable>)}</View><Text style={estiloEtiqueta(T)}>Título</Text><TextInput value={v.titulo || ''} onChangeText={titulo => setV({
+        }}>{p.nombre}</Text></Pressable>)}</View><Text style={estiloEtiqueta(T)}>{tr('Título')}</Text><TextInput value={v.titulo || ''} onChangeText={titulo => setV({
       ...v,
       titulo
-    })} placeholder="Ej. Repasar capítulo 2" placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    })} placeholder={tr('Ej. Repasar capítulo 2')} placeholderTextColor={T.muted} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
-    }]}>Día de inicio (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 12, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    }]}>{tr('Día de inicio (AAAA-MM-DD)')}</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 12, marginBottom: 5 }}>{tr('La fecha original “')}{v.fechaOriginalInvalida}{tr('” era inválida. Corrígela para quitar el aviso.')}</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
-    }]}>Duración (días)</Text><TextInput value={String(v.dias || 1)} onChangeText={dias => setV({
+    }]}>{tr('Duración (días)')}</Text><TextInput value={String(v.dias || 1)} onChangeText={dias => setV({
       ...v,
       dias
     })} keyboardType="numeric" style={C.input} /><View style={{
@@ -189,12 +190,12 @@ export function EditorBloque({
       marginTop: 14
     }}><View style={{
         flex: 1
-      }}><Text style={estiloEtiqueta(T)}>Hora de inicio</Text><TextInput value={v.horaInicio || ''} onChangeText={horaInicio => setV({
+      }}><Text style={estiloEtiqueta(T)}>{tr('Hora de inicio')}</Text><TextInput value={v.horaInicio || ''} onChangeText={horaInicio => setV({
           ...v,
           horaInicio
         })} placeholder="09:00" placeholderTextColor={T.muted} style={C.input} /></View><View style={{
         flex: 1
-      }}><Text style={estiloEtiqueta(T)}>Hora de fin</Text><TextInput value={v.horaFin || ''} onChangeText={horaFin => setV({
+      }}><Text style={estiloEtiqueta(T)}>{tr('Hora de fin')}</Text><TextInput value={v.horaFin || ''} onChangeText={horaFin => setV({
           ...v,
           horaFin
         })} placeholder="10:00" placeholderTextColor={T.muted} style={C.input} /></View></View><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={guardar} style={[C.button, {
@@ -202,18 +203,18 @@ export function EditorBloque({
     }]}><Text style={{
         color: T.onAccent,
         fontWeight: '700'
-      }}>Guardar bloque</Text></Pressable>{error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12, marginTop: 8 }}>{error}</Text> : null}{v.id && <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onDelete} style={[C.button, {
+      }}>{tr('Guardar bloque')}</Text></Pressable>{error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12, marginTop: 8 }}>{error}</Text> : null}{v.id && <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onDelete} style={[C.button, {
       marginTop: 8,
       backgroundColor: T.danger + '22'
     }]}><Trash2 size={14} color={T.danger} /><Text style={{
         color: T.dangerText,
         fontWeight: '700'
-      }}>Eliminar bloque</Text></Pressable>}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
+      }}>{tr('Eliminar bloque')}</Text></Pressable>}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
       padding: 12,
       alignItems: 'center'
     }}><Text style={{
         color: T.muted
-      }}>Cancelar</Text></Pressable></ScrollView>;
+      }}>{tr('Cancelar')}</Text></Pressable></ScrollView>;
 }
 
 export function EditorTarea({
@@ -228,15 +229,15 @@ export function EditorTarea({
     ...value
   });
   const cambiarFecha = fecha => setV(actual => ({ ...actual, fecha, ...(fechaValida(fecha) ? { fechaOriginalInvalida: undefined } : {}) }));
-  return <View><Text style={estiloEtiqueta(T)}>Tarea</Text><TextInput value={v.texto || ''} onChangeText={texto => setV({
+  return <View><Text style={estiloEtiqueta(T)}>{tr('Tarea')}</Text><TextInput value={v.texto || ''} onChangeText={texto => setV({
       ...v,
       texto
-    })} placeholder="¿Qué necesitas hacer?" placeholderTextColor={T.muted} style={[C.input, {
+    })} placeholder={tr('¿Qué necesitas hacer?')} placeholderTextColor={T.muted} style={[C.input, {
       height: 80,
       textAlignVertical: 'top'
-    }]} multiline /><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>Fecha (AAAA-MM-DD)</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 12, marginBottom: 5 }}>La fecha original “{v.fechaOriginalInvalida}” era inválida. Corrígela para quitar el aviso.</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
+    }]} multiline /><Text style={[estiloEtiqueta(T), { marginTop: 14 }]}>{tr('Fecha (AAAA-MM-DD)')}</Text>{v.fechaOriginalInvalida && <Text style={{ color: T.orangeText, fontSize: 12, marginBottom: 5 }}>{tr('La fecha original “')}{v.fechaOriginalInvalida}{tr('” era inválida. Corrígela para quitar el aviso.')}</Text>}<CampoFecha value={v.fecha || ''} onChange={cambiarFecha} T={T} style={C.input} /><Text style={[estiloEtiqueta(T), {
       marginTop: 14
-    }]}>Tiempo estimado (minutos)</Text><View style={{
+    }]}>{tr('Tiempo estimado (minutos)')}</Text><View style={{
       flexDirection: 'row',
       gap: 7,
       marginVertical: 8
@@ -261,12 +262,12 @@ export function EditorTarea({
     }]}><Text style={{
         color: T.onAccent,
         fontWeight: '700'
-      }}>Guardar tarea</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
+      }}>{tr('Guardar tarea')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
       padding: 12,
       alignItems: 'center'
     }}><Text style={{
         color: T.muted
-      }}>Cancelar</Text></Pressable></View>;
+      }}>{tr('Cancelar')}</Text></Pressable></View>;
 }
 
 export function DetalleBloque({
@@ -296,13 +297,13 @@ export function DetalleBloque({
         color: T.muted,
         fontSize: 12,
         marginTop: 5
-      }}>{bloque.fecha} · {bloque.dias || 1} día(s)</Text></View><Text style={{
+      }}>{bloque.fecha} · {bloque.dias || 1}{' ' + tr('día(s)')}</Text></View><Text style={{
       color: T.text,
       fontSize: 14,
       fontWeight: '800',
       marginTop: 20,
       marginBottom: 8
-    }}>Subtareas y temporizadores</Text>{onOpenNotes && <Pressable onPress={onOpenNotes} accessibilityRole="button" style={[C.button, { marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 7 }]}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Abrir notas de este bloque</Text></Pressable>}{(bloque.subtareas || []).map(st => <View key={st.id} style={{
+    }}>{tr('Subtareas y temporizadores')}</Text>{onOpenNotes && <Pressable onPress={onOpenNotes} accessibilityRole="button" style={[C.button, { marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 7 }]}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{tr('Abrir notas de este bloque')}</Text></Pressable>}{(bloque.subtareas || []).map(st => <View key={st.id} style={{
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -324,7 +325,7 @@ export function DetalleBloque({
       flexDirection: 'row',
       gap: 7,
       marginTop: 9
-    }}><TextInput value={texto} onChangeText={setTexto} placeholder="Añadir subtarea" placeholderTextColor={T.muted} style={[C.input, {
+    }}><TextInput value={texto} onChangeText={setTexto} placeholder={tr('Añadir subtarea')} placeholderTextColor={T.muted} style={[C.input, {
         flex: 1
       }]} /><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => {
         if (texto.trim()) {
@@ -337,15 +338,15 @@ export function DetalleBloque({
       fontSize: 12,
       color: T.muted,
       marginTop: 6
-    }}>Pulsa el tiempo para elegir entre 15, 25, 45 y 60 minutos.</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onEdit} style={[C.button, {
+    }}>{tr('Pulsa el tiempo para elegir entre 15, 25, 45 y 60 minutos.')}</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onEdit} style={[C.button, {
       marginTop: 18
     }]}><Text style={{
         color: T.onAccent,
         fontWeight: '700'
-      }}>Editar bloque</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
+      }}>{tr('Editar bloque')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onClose} style={{
       padding: 12,
       alignItems: 'center'
     }}><Text style={{
         color: T.muted
-      }}>Cerrar</Text></Pressable></ScrollView>;
+      }}>{tr('Cerrar')}</Text></Pressable></ScrollView>;
 }

@@ -1,3 +1,4 @@
+import { tr } from './src/i18n';
 // Punto de entrada Expo protegido por un fallback visible ante errores de render.
 import React, { useEffect } from 'react';
 import Inicio from './src/pantallas/Inicio';
@@ -10,45 +11,45 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
     const descripcionesIconos = {
-      'lucide-plus': 'Agregar', 'lucide-trash': 'Eliminar', 'lucide-trash-2': 'Eliminar',
-      'lucide-x': 'Cerrar', 'lucide-pencil': 'Editar', 'lucide-edit': 'Editar',
-      'lucide-search': 'Buscar', 'lucide-settings': 'Abrir configuración', 'lucide-menu': 'Abrir o cerrar el menú',
-      'lucide-chevron-left': 'Anterior', 'lucide-chevron-right': 'Siguiente',
-      'lucide-arrow-left': 'Volver', 'lucide-check': 'Confirmar',
-      'lucide-play': 'Iniciar o reproducir', 'lucide-pause': 'Pausar',
-      'lucide-download': 'Descargar o exportar', 'lucide-upload': 'Importar o cargar',
-      'lucide-folder-plus': 'Crear carpeta', 'lucide-folder': 'Abrir carpeta',
-      'lucide-palette': 'Cambiar color', 'lucide-notebook-pen': 'Ver apuntes', 'lucide-paint-bucket': 'Cambiar el color de la hoja', 'lucide-settings': 'Abrir configuración',
-      'lucide-calendar': 'Abrir calendario', 'lucide-clock': 'Temporizador',
-      'lucide-arrow-down': 'Mover hacia abajo', 'lucide-arrow-up': 'Mover hacia arriba',
-      'lucide-volume-2': 'Controlar música', 'lucide-music-2': 'Abrir música',
-      'lucide-grip-vertical': 'Mover o reordenar', 'lucide-layers-3': 'Abrir mazo',
-      'lucide-book-open': 'Abrir apuntes', 'lucide-book-open-check': 'Revisar aprendizaje',
-      'lucide-calendar-days': 'Abrir calendario', 'lucide-calendar-clock': 'Ver horario',
-      'lucide-link-2': 'Mostrar enlaces', 'lucide-archive': 'Archivar',
-      'lucide-archive-restore': 'Restaurar del archivo', 'lucide-image-plus': 'Agregar imagen',
-      'lucide-list-checks': 'Practicar tarjetas', 'lucide-list-todo': 'Ver tareas',
-      'lucide-activity': 'Ver actividad', 'lucide-save': 'Guardar cambios',
-      'lucide-align-center': 'Centrar texto', 'lucide-align-left': 'Alinear a la izquierda',
-      'lucide-align-right': 'Alinear a la derecha', 'lucide-file-down': 'Exportar archivo',
-      'lucide-file-text': 'Abrir nota', 'lucide-heading-2': 'Aplicar encabezado',
-      'lucide-italic': 'Aplicar cursiva', 'lucide-list': 'Crear lista',
-      'lucide-list-ordered': 'Crear lista numerada', 'lucide-table-2': 'Insertar tabla',
-      'lucide-type': 'Cambiar tamaño de texto', 'lucide-underline': 'Subrayar texto',
-      'lucide-redo-2': 'Rehacer', 'lucide-undo-2': 'Deshacer',
-      'lucide-check-circle-2': 'Marcar completado', 'lucide-circle': 'Marcar pendiente',
-      'lucide-external-link': 'Abrir enlace', 'lucide-maximize-2': 'Maximizar ventana',
-      'lucide-minimize-2': 'Minimizar ventana', 'lucide-minus': 'Reducir valor',
-      'lucide-folder-open': 'Abrir carpeta', 'lucide-repeat': 'Repetir pista',
-      'lucide-shuffle': 'Reproducir en orden aleatorio', 'lucide-skip-back': 'Pista anterior',
-      'lucide-skip-forward': 'Pista siguiente', 'lucide-eye': 'Mostrar vista previa',
-      'lucide-lightbulb': 'Mostrar pista', 'lucide-clock-3': 'Ver tiempo',
-      'lucide-flame': 'Ver racha', 'lucide-history': 'Ver historial',
-      'lucide-settings-2': 'Abrir configuración', 'lucide-chevron-down': 'Expandir opciones',
-      'lucide-chevron-up': 'Contraer opciones', 'lucide-timer': 'Abrir temporizador',
-      'lucide-sigma': 'Insertar fórmula', 'lucide-bold': 'Aplicar negrita',
-      'lucide-rotate-ccw': 'Repasar o restaurar',
-      'lucide-circle-check': 'Marcar completado', 'lucide-check-circle': 'Marcar completado'
+      'lucide-plus': tr('Agregar'), 'lucide-trash': tr('Eliminar'), 'lucide-trash-2': tr('Eliminar'),
+      'lucide-x': tr('Cerrar'), 'lucide-pencil': tr('Editar'), 'lucide-edit': tr('Editar'),
+      'lucide-search': tr('Buscar'), 'lucide-settings': tr('Abrir configuración'), 'lucide-menu': tr('Abrir o cerrar el menú'),
+      'lucide-chevron-left': tr('Anterior'), 'lucide-chevron-right': tr('Siguiente'),
+      'lucide-arrow-left': tr('Volver'), 'lucide-check': tr('Confirmar'),
+      'lucide-play': tr('Iniciar o reproducir'), 'lucide-pause': tr('Pausar'),
+      'lucide-download': tr('Descargar o exportar'), 'lucide-upload': tr('Importar o cargar'),
+      'lucide-folder-plus': tr('Crear carpeta'), 'lucide-folder': tr('Abrir carpeta'),
+      'lucide-palette': tr('Cambiar color'), 'lucide-notebook-pen': tr('Ver apuntes'), 'lucide-paint-bucket': tr('Cambiar el color de la hoja'), 'lucide-settings': tr('Abrir configuración'),
+      'lucide-calendar': tr('Abrir calendario'), 'lucide-clock': tr('Temporizador'),
+      'lucide-arrow-down': tr('Mover hacia abajo'), 'lucide-arrow-up': tr('Mover hacia arriba'),
+      'lucide-volume-2': tr('Controlar música'), 'lucide-music-2': tr('Abrir música'),
+      'lucide-grip-vertical': tr('Mover o reordenar'), 'lucide-layers-3': tr('Abrir mazo'),
+      'lucide-book-open': tr('Abrir apuntes'), 'lucide-book-open-check': tr('Revisar aprendizaje'),
+      'lucide-calendar-days': tr('Abrir calendario'), 'lucide-calendar-clock': tr('Ver horario'),
+      'lucide-link-2': tr('Mostrar enlaces'), 'lucide-archive': tr('Archivar'),
+      'lucide-archive-restore': tr('Restaurar del archivo'), 'lucide-image-plus': tr('Agregar imagen'),
+      'lucide-list-checks': tr('Practicar tarjetas'), 'lucide-list-todo': tr('Ver tareas'),
+      'lucide-activity': tr('Ver actividad'), 'lucide-save': tr('Guardar cambios'),
+      'lucide-align-center': tr('Centrar texto'), 'lucide-align-left': tr('Alinear a la izquierda'),
+      'lucide-align-right': tr('Alinear a la derecha'), 'lucide-file-down': tr('Exportar archivo'),
+      'lucide-file-text': tr('Abrir nota'), 'lucide-heading-2': tr('Aplicar encabezado'),
+      'lucide-italic': tr('Aplicar cursiva'), 'lucide-list': tr('Crear lista'),
+      'lucide-list-ordered': tr('Crear lista numerada'), 'lucide-table-2': tr('Insertar tabla'),
+      'lucide-type': tr('Cambiar tamaño de texto'), 'lucide-underline': tr('Subrayar texto'),
+      'lucide-redo-2': tr('Rehacer'), 'lucide-undo-2': tr('Deshacer'),
+      'lucide-check-circle-2': tr('Marcar completado'), 'lucide-circle': tr('Marcar pendiente'),
+      'lucide-external-link': tr('Abrir enlace'), 'lucide-maximize-2': tr('Maximizar ventana'),
+      'lucide-minimize-2': tr('Minimizar ventana'), 'lucide-minus': tr('Reducir valor'),
+      'lucide-folder-open': tr('Abrir carpeta'), 'lucide-repeat': tr('Repetir pista'),
+      'lucide-shuffle': tr('Reproducir en orden aleatorio'), 'lucide-skip-back': tr('Pista anterior'),
+      'lucide-skip-forward': tr('Pista siguiente'), 'lucide-eye': tr('Mostrar vista previa'),
+      'lucide-lightbulb': tr('Mostrar pista'), 'lucide-clock-3': tr('Ver tiempo'),
+      'lucide-flame': tr('Ver racha'), 'lucide-history': tr('Ver historial'),
+      'lucide-settings-2': tr('Abrir configuración'), 'lucide-chevron-down': tr('Expandir opciones'),
+      'lucide-chevron-up': tr('Contraer opciones'), 'lucide-hourglass': tr('Temporizador'), 'lucide-timer': tr('Abrir temporizador'),
+      'lucide-sigma': tr('Insertar fórmula'), 'lucide-bold': tr('Aplicar negrita'),
+      'lucide-rotate-ccw': tr('Repasar o restaurar'),
+      'lucide-circle-check': tr('Marcar completado'), 'lucide-check-circle': tr('Marcar completado')
     };
     const describir = boton => {
       if (!(boton instanceof HTMLElement) || (boton.hasAttribute('title') && boton.dataset.studyTooltip !== 'true')) return;
@@ -56,7 +57,7 @@ export default function App() {
       // textContent y no innerText: innerText obliga a recalcular la pantalla.
       const texto = (boton.textContent || '').replace(/\s+/g, ' ').trim();
       const icono = boton.querySelector('svg')?.getAttribute('class')?.split(/\s+/).find(clase => clase.startsWith('lucide-'));
-      const descripcion = accesible || (texto && texto.length <= 100 ? texto : '') || descripcionesIconos[icono] || 'Acción de Study On';
+      const descripcion = accesible || (texto && texto.length <= 100 ? texto : '') || descripcionesIconos[icono] || tr('Acción de Study On');
       boton.setAttribute('title', descripcion);
       boton.dataset.studyTooltip = 'true';
     };

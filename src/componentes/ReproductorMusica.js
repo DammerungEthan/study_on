@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { FolderOpen, Music2, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, Trash2, Upload, X } from 'lucide-react-native';
@@ -24,12 +25,12 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
 
   useEffect(() => {
     const api = window.electronAPI;
-    if (!api?.listMusic) { setError('La música local necesita Study On para escritorio.'); return; }
+    if (!api?.listMusic) { setError(tr('La música local necesita Study On para escritorio.')); return; }
     api.listMusic().then(resultado => {
       setBiblioteca(Array.isArray(resultado?.pistas) ? resultado.pistas : []);
       setPlaylists(resultado?.playlists || { general: (resultado?.pistas || []).map(pista => pista.id), concentracion: [] });
     })
-      .catch(() => setError('No se pudo cargar la biblioteca musical. Vuelve a abrir el reproductor e inténtalo de nuevo.'));
+      .catch(() => setError(tr('No se pudo cargar la biblioteca musical. Vuelve a abrir el reproductor e inténtalo de nuevo.')));
   }, []);
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
       setReproduciendo(true);
     } catch (e) {
       setReproduciendo(false);
-      setError(`No se pudo reproducir “${pista.nombre}”. Comprueba que el archivo siga disponible y sea MP3, WAV u OGG.`);
+      setError(tr('No se pudo reproducir “{0}”. Comprueba que el archivo siga disponible y sea MP3, WAV u OGG.', pista.nombre));
     }
   };
   const alternar = async () => {
@@ -74,7 +75,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
     if (reproduciendo) { audio?.pause(); setReproduciendo(false); }
     else if (audio?.src) {
       try { await audio.play(); setReproduciendo(true); }
-      catch { setError('No se pudo reanudar la pista. Comprueba el archivo y vuelve a intentarlo.'); }
+      catch { setError(tr('No se pudo reanudar la pista. Comprueba el archivo y vuelve a intentarlo.')); }
     } else reproducir(actual);
   };
   const siguiente = () => {
@@ -122,7 +123,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
         }
         else { audioRef.current?.pause(); if (audioRef.current) audioRef.current.src = ''; setPistaId(''); setReproduciendo(false); }
       }
-    } catch { setError('No se pudo actualizar la playlist. Vuelve a intentarlo.'); }
+    } catch { setError(tr('No se pudo actualizar la playlist. Vuelve a intentarlo.')); }
   };
   const importar = async () => {
     try {
@@ -133,7 +134,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
         setBiblioteca(actual => [...actual, pista]);
         setPlaylists(actual => ({ ...actual, general: [...actual.general, pista.id] }));
       }
-    } catch { setError('No se pudo importar la pista. Elige MP3, WAV u OGG de hasta 100 MB y comprueba el espacio disponible.'); }
+    } catch { setError(tr('No se pudo importar la pista. Elige MP3, WAV u OGG de hasta 100 MB y comprueba el espacio disponible.')); }
   };
   const importarCarpeta = async () => {
     try {
@@ -147,21 +148,21 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
         setPlaylists(actual => ({ ...actual, general: [...actual.general, ...nuevas.map(pista => pista.id)] }));
       }
       const omitidas = Number(resultado?.omitidas) || 0;
-      const limite = resultado?.limiteAlcanzado ? ' Se alcanzó el límite de exploración de la carpeta.' : '';
+      const limite = resultado?.limiteAlcanzado ? tr(' Se alcanzó el límite de exploración de la carpeta.') : '';
       setInfoImportacion(nuevas.length
-        ? `Se importaron ${nuevas.length} pistas${omitidas ? `; se omitieron ${omitidas} por formato, tamaño o lectura` : ''}.${limite}`
-        : `No se encontraron pistas compatibles.${omitidas ? ` Se omitieron ${omitidas}.` : ''}${limite}`);
-    } catch { setError('No se pudo importar la carpeta. Comprueba que siga disponible y que Study On tenga espacio para copiar la música.'); }
+        ? tr('Se importaron {0} pistas{1}.{2}', nuevas.length, omitidas ? tr('; se omitieron {0} por formato, tamaño o lectura', omitidas) : '', limite)
+        : tr('No se encontraron pistas compatibles.{0}{1}', omitidas ? tr(' Se omitieron {0}.', omitidas) : '', limite));
+    } catch { setError(tr('No se pudo importar la carpeta. Comprueba que siga disponible y que Study On tenga espacio para copiar la música.')); }
   };
   const eliminar = async pista => {
     try {
-      const detalle = pista.id === pistaId && reproduciendo ? ' También se detendrá la reproducción.' : '';
-      if (!window.confirm(`¿Quitar «${pista.nombre}» de toda la biblioteca y sus playlists?${detalle} Esta acción no se puede deshacer.`)) return;
+      const detalle = pista.id === pistaId && reproduciendo ? tr(' También se detendrá la reproducción.') : '';
+      if (!window.confirm(tr('¿Quitar «{0}» de toda la biblioteca y sus playlists?{1} Esta acción no se puede deshacer.', pista.nombre, detalle))) return;
       if (pista.id === pistaId) { audioRef.current?.pause(); audioRef.current.src = ''; setReproduciendo(false); setPistaId(''); }
       await window.electronAPI.removeMusic(pista.id);
       setBiblioteca(actual => actual.filter(item => item.id !== pista.id));
       setPlaylists(actual => Object.fromEntries(Object.entries(actual).map(([clave, ids]) => [clave, ids.filter(id => id !== pista.id)])));
-    } catch { setError('No se pudo quitar la pista de la biblioteca. Comprueba el espacio y vuelve a intentarlo.'); }
+    } catch { setError(tr('No se pudo quitar la pista de la biblioteca. Comprueba el espacio y vuelve a intentarlo.')); }
   };
   const cambiarVolumen = valor => {
     const siguienteVolumen = Number(valor) / 100;
@@ -173,33 +174,33 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
   return <>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       {actual && <View style={{ width: 218, minHeight: 30, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 5, borderRadius: 8, borderWidth: sinBordes ? 0 : 1, borderColor: T.line, backgroundColor: sinBordes ? 'transparent' : T.panel }}>
-        <Text numberOfLines={1} title={actual.nombre} accessibilityLabel={`Pista seleccionada: ${actual.nombre}`} style={{ width: 82, color: T.text, fontSize: 12, fontWeight: '700' }}>{actual.nombre}</Text>
+        <Text numberOfLines={1} title={actual.nombre} accessibilityLabel={tr('Pista seleccionada: {0}', actual.nombre)} style={{ width: 82, color: T.text, fontSize: 12, fontWeight: '700' }}>{actual.nombre}</Text>
         <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4 }}>
-          <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={anterior} accessibilityRole="button" accessibilityLabel="Pista anterior" style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><SkipBack size={13} color={T.accent} /></Pressable>
-          <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={() => void alternar()} accessibilityRole="button" accessibilityLabel={reproduciendo ? 'Pausar música' : 'Reproducir música'} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={anterior} accessibilityRole="button" accessibilityLabel={tr('Pista anterior')} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><SkipBack size={13} color={T.accent} /></Pressable>
+          <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={() => void alternar()} accessibilityRole="button" accessibilityLabel={reproduciendo ? tr('Pausar música') : tr('Reproducir música')} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
             {reproduciendo ? <Pause size={13} color={T.accent} /> : <Play size={13} color={T.accent} />}
           </Pressable>
-          <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={siguiente} accessibilityRole="button" accessibilityLabel="Siguiente pista" style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><SkipForward size={13} color={T.accent} /></Pressable>
+          <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={siguiente} accessibilityRole="button" accessibilityLabel={tr('Siguiente pista')} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><SkipForward size={13} color={T.accent} /></Pressable>
         </View>
       </View>}
-      <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={() => setAbierto(true)} accessibilityRole="button" accessibilityLabel="Abrir reproductor de música local" title="Música" style={[C.button, { minHeight: 29, paddingHorizontal: compacto ? 6 : 9, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: sinBordes ? 'transparent' : T.panel2, ...(sinBordes ? { borderWidth: 0, borderColor: 'transparent' } : {}) }]}><Music2 size={13} color={T.accent} />{!compacto && <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Música</Text>}</Pressable>
+      <Pressable dataSet={sinBordes ? { studyWindowAction: true } : undefined} onPress={() => setAbierto(true)} accessibilityRole="button" accessibilityLabel={tr('Abrir reproductor de música local')} title={tr('Música')} style={[C.button, { minHeight: 29, paddingHorizontal: compacto ? 6 : 9, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: sinBordes ? 'transparent' : T.panel2, ...(sinBordes ? { borderWidth: 0, borderColor: 'transparent' } : {}) }]}><Music2 size={13} color={T.accent} />{!compacto && <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Música')}</Text>}</Pressable>
     </View>
     <audio ref={audioRef} preload="none" onPlay={() => setReproduciendo(true)} onPause={() => setReproduciendo(false)} onEnded={() => { if (!repetir) setReproduciendo(false); }} />
     <Modal transparent animationType="fade" visible={abierto} onRequestClose={() => setAbierto(false)}>
       <Pressable onPress={() => setAbierto(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0009', padding: 18 }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ width: '100%', maxWidth: 520, maxHeight: '90%', padding: 18, borderRadius: 14, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Music2 size={18} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 15, fontWeight: '900' }}>Música local</Text><Text style={{ color: T.muted, fontSize: 12 }}>Se guarda en este equipo; el audio no se incluye en los respaldos.</Text></View><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setAbierto(false)} accessibilityLabel="Cerrar reproductor" style={{ padding: 5 }}><X size={16} color={T.muted} /></Pressable></View>
-          {actual && <View style={[C.panel, { padding: 11, gap: 8 }]}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{actual.nombre}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Pressable onPress={() => void alternar()} accessibilityRole="button" accessibilityLabel={reproduciendo ? 'Pausar música' : 'Reproducir música'} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.accent }}>{reproduciendo ? <Pause size={15} color={T.onAccent} /> : <Play size={15} color={T.onAccent} />}</Pressable><Pressable onPress={anterior} accessibilityRole="button" accessibilityLabel="Pista anterior" style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.panel2 }}><SkipBack size={15} color={T.accent} /></Pressable><Pressable onPress={siguiente} accessibilityRole="button" accessibilityLabel="Siguiente pista" style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.panel2 }}><SkipForward size={15} color={T.accent} /></Pressable><Pressable onPress={() => { const nuevo = !repetir; setRepetir(nuevo); alCambiarRepetir?.(nuevo); if (audioRef.current) audioRef.current.loop = nuevo; }} accessibilityRole="button" accessibilityState={{ selected: repetir }} accessibilityLabel={repetir ? 'Desactivar repetición' : 'Repetir pista'} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: repetir ? T.accent + '30' : T.panel2 }}><Repeat size={15} color={repetir ? T.accent : T.muted} /></Pressable><Pressable onPress={() => { const nuevo = !aleatorio; setAleatorio(nuevo); alCambiarAleatorio?.(nuevo); }} accessibilityRole="button" accessibilityState={{ selected: aleatorio }} accessibilityLabel={aleatorio ? 'Desactivar orden aleatorio' : 'Activar orden aleatorio'} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: aleatorio ? T.accent + '30' : T.panel2 }}><Shuffle size={15} color={aleatorio ? T.accent : T.muted} /></Pressable><Text style={{ color: T.muted, fontSize: 12, marginLeft: 'auto' }}>Volumen {Math.round(volumen * 100)}%</Text></View><input aria-label="Volumen de música" type="range" min="0" max="100" value={Math.round(volumen * 100)} onChange={evento => cambiarVolumen(evento.target.value)} /></View>}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Music2 size={18} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 15, fontWeight: '900' }}>{tr('Música local')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Se guarda en este equipo; el audio no se incluye en los respaldos.')}</Text></View><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setAbierto(false)} accessibilityLabel={tr('Cerrar reproductor')} style={{ padding: 5 }}><X size={16} color={T.muted} /></Pressable></View>
+          {actual && <View style={[C.panel, { padding: 11, gap: 8 }]}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{actual.nombre}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><Pressable onPress={() => void alternar()} accessibilityRole="button" accessibilityLabel={reproduciendo ? tr('Pausar música') : tr('Reproducir música')} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.accent }}>{reproduciendo ? <Pause size={15} color={T.onAccent} /> : <Play size={15} color={T.onAccent} />}</Pressable><Pressable onPress={anterior} accessibilityRole="button" accessibilityLabel={tr('Pista anterior')} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.panel2 }}><SkipBack size={15} color={T.accent} /></Pressable><Pressable onPress={siguiente} accessibilityRole="button" accessibilityLabel={tr('Siguiente pista')} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.panel2 }}><SkipForward size={15} color={T.accent} /></Pressable><Pressable onPress={() => { const nuevo = !repetir; setRepetir(nuevo); alCambiarRepetir?.(nuevo); if (audioRef.current) audioRef.current.loop = nuevo; }} accessibilityRole="button" accessibilityState={{ selected: repetir }} accessibilityLabel={repetir ? tr('Desactivar repetición') : tr('Repetir pista')} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: repetir ? T.accent + '30' : T.panel2 }}><Repeat size={15} color={repetir ? T.accent : T.muted} /></Pressable><Pressable onPress={() => { const nuevo = !aleatorio; setAleatorio(nuevo); alCambiarAleatorio?.(nuevo); }} accessibilityRole="button" accessibilityState={{ selected: aleatorio }} accessibilityLabel={aleatorio ? tr('Desactivar orden aleatorio') : tr('Activar orden aleatorio')} style={{ minWidth: 38, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: aleatorio ? T.accent + '30' : T.panel2 }}><Shuffle size={15} color={aleatorio ? T.accent : T.muted} /></Pressable><Text style={{ color: T.muted, fontSize: 12, marginLeft: 'auto' }}>{tr('Volumen') + ' '}{Math.round(volumen * 100)}%</Text></View><input aria-label={tr('Volumen de música')} type="range" min="0" max="100" value={Math.round(volumen * 100)} onChange={evento => cambiarVolumen(evento.target.value)} /></View>}
           {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
           {infoImportacion ? <Text accessibilityRole="status" style={{ color: T.accentText, fontSize: 12 }}>{infoImportacion}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {[['general', 'General'], ['concentracion', 'Concentración']].map(([idLista, nombre]) => <Pressable key={idLista} onPress={() => cambiarPlaylist(idLista)} accessibilityRole="tab" accessibilityState={{ selected: playlistActiva === idLista }} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: playlistActiva === idLista ? T.accent : T.panel2 }}><Text style={{ color: playlistActiva === idLista ? '#fff' : T.text, fontSize: 12, fontWeight: '800' }}>{nombre} ({playlists[idLista]?.length || 0})</Text></Pressable>)}
-            <Pressable onPress={() => void importar()} accessibilityRole="button" style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: T.accent }}><Upload size={12} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>Importar audio</Text></Pressable>
-            <Pressable onPress={() => void importarCarpeta()} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: T.panel2 }}><FolderOpen size={12} color={T.accent} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Importar carpeta</Text></Pressable>
+            {[['general', tr('General')], ['concentracion', tr('Concentración')]].map(([idLista, nombre]) => <Pressable key={idLista} onPress={() => cambiarPlaylist(idLista)} accessibilityRole="tab" accessibilityState={{ selected: playlistActiva === idLista }} style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: playlistActiva === idLista ? T.accent : T.panel2 }}><Text style={{ color: playlistActiva === idLista ? '#fff' : T.text, fontSize: 12, fontWeight: '800' }}>{nombre} ({playlists[idLista]?.length || 0})</Text></Pressable>)}
+            <Pressable onPress={() => void importar()} accessibilityRole="button" style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: T.accent }}><Upload size={12} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Importar audio')}</Text></Pressable>
+            <Pressable onPress={() => void importarCarpeta()} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 7, borderRadius: 8, backgroundColor: T.panel2 }}><FolderOpen size={12} color={T.accent} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Importar carpeta')}</Text></Pressable>
           </View>
-          <Text style={{ color: T.muted, fontSize: 12 }}>MP3, WAV u OGG · máximo 100 MB por pista · carpetas: hasta 100 pistas y 500 MB por importación. Los archivos se copian a la carpeta privada de Study On.</Text>
-          <ScrollView style={{ maxHeight: 250 }} contentContainerStyle={{ gap: 5 }}>{pistasVisibles.map(pista => <View key={pista.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, padding: 8, borderRadius: 8, backgroundColor: pista.id === pistaId ? T.accent + '20' : T.panel2 }}><Pressable dataSet={{ studyMusicTrackTitle: true }} onPress={() => void reproducir(pista)} accessibilityRole="button" accessibilityLabel={`Reproducir ${pista.nombre}`} style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: pista.id === pistaId ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{pista.nombre}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{pista.extension.slice(1).toUpperCase()} · {tamanoLegible(pista.bytes)}</Text></Pressable><Pressable dataSet={{ studyMusicTrackAction: true }} onPress={() => void alternarPlaylist(pista, 'concentracion')} accessibilityRole="button" accessibilityLabel={`${playlists.concentracion.includes(pista.id) ? 'Quitar de' : 'Añadir a'} Concentración`} style={{ padding: 5 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{playlists.concentracion.includes(pista.id) ? 'En foco' : '+ Foco'}</Text></Pressable><Pressable dataSet={{ studyMusicTrackAction: true }} onPress={() => void eliminar(pista)} accessibilityRole="button" accessibilityLabel={`Quitar ${pista.nombre} de toda la biblioteca`} style={{ padding: 6 }}><Trash2 size={13} color={T.danger} /></Pressable></View>)}</ScrollView>
-          {!pistasVisibles.length && <Text style={{ color: T.muted, fontSize: 12 }}>{playlistActiva === 'concentracion' ? 'Aún no hay pistas de concentración. Añádelas desde General.' : 'Importa una pista local para crear tu cola.'}</Text>}
+          <Text style={{ color: T.muted, fontSize: 12 }}>{tr('MP3, WAV u OGG · máximo 100 MB por pista · carpetas: hasta 100 pistas y 500 MB por importación. Los archivos se copian a la carpeta privada de Study On.')}</Text>
+          <ScrollView style={{ maxHeight: 250 }} contentContainerStyle={{ gap: 5 }}>{pistasVisibles.map(pista => <View key={pista.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, padding: 8, borderRadius: 8, backgroundColor: pista.id === pistaId ? T.accent + '20' : T.panel2 }}><Pressable dataSet={{ studyMusicTrackTitle: true }} onPress={() => void reproducir(pista)} accessibilityRole="button" accessibilityLabel={tr('Reproducir {0}', pista.nombre)} style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: pista.id === pistaId ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{pista.nombre}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{pista.extension.slice(1).toUpperCase()} · {tamanoLegible(pista.bytes)}</Text></Pressable><Pressable dataSet={{ studyMusicTrackAction: true }} onPress={() => void alternarPlaylist(pista, 'concentracion')} accessibilityRole="button" accessibilityLabel={tr('{0} Concentración', playlists.concentracion.includes(pista.id) ? tr('Quitar de') : tr('Añadir a'))} style={{ padding: 5 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{playlists.concentracion.includes(pista.id) ? tr('En foco') : tr('+ Foco')}</Text></Pressable><Pressable dataSet={{ studyMusicTrackAction: true }} onPress={() => void eliminar(pista)} accessibilityRole="button" accessibilityLabel={tr('Quitar {0} de toda la biblioteca', pista.nombre)} style={{ padding: 6 }}><Trash2 size={13} color={T.danger} /></Pressable></View>)}</ScrollView>
+          {!pistasVisibles.length && <Text style={{ color: T.muted, fontSize: 12 }}>{playlistActiva === 'concentracion' ? tr('Aún no hay pistas de concentración. Añádelas desde General.') : tr('Importa una pista local para crear tu cola.')}</Text>}
         </Pressable>
       </Pressable>
     </Modal>

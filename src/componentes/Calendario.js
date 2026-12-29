@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 // Calendario mensual compacto para elegir un día.
 import { Pressable, Text, View } from 'react-native';
 import { fechaKey } from '../datos/constantes';
@@ -43,7 +44,7 @@ export function CuadriculaCalendario({
         height: compacto ? 30 : 40,
         alignItems: 'center',
         justifyContent: 'center'
-      }} title={[festivo, tieneEvaluacion ? `${evaluacionesDia.length} evaluación(es): ${titulosEvaluaciones}` : ''].filter(Boolean).join(' · ') || undefined} accessibilityLabel={valid ? `${n}${festivo ? `, ${festivo}` : ''}${tieneEvaluacion ? `, ${evaluacionesDia.length} evaluación${evaluacionesDia.length === 1 ? '' : 'es'}: ${titulosEvaluaciones}` : ''}` : undefined}>{valid && <View style={{
+      }} title={[festivo, tieneEvaluacion ? tr('{0} evaluación(es): {1}', evaluacionesDia.length, titulosEvaluaciones) : ''].filter(Boolean).join(' · ') || undefined} accessibilityLabel={valid ? `${n}${festivo ? `, ${festivo}` : ''}${tieneEvaluacion ? tr(', {0} evaluación{1}: {2}', evaluacionesDia.length, evaluacionesDia.length === 1 ? '' : 'es', titulosEvaluaciones) : ''}` : undefined}>{valid && <View style={{
           width: compacto ? 25 : 32,
           height: compacto ? 25 : 32,
           borderRadius: compacto ? 8 : 11,

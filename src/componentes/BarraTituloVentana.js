@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Maximize2, Minus, Minimize2, X } from 'lucide-react-native';
@@ -24,9 +25,9 @@ export function BarraTituloVentana({ T, titulo = 'Study On', children, acciones 
     {width >= (children ? 1050 : 520) && <Text pointerEvents="none" numberOfLines={1} style={{ flex: 1, minWidth: 60, textAlign: 'center', color: T.text, fontSize: 12, fontWeight: '800' }}>{titulo}</Text>}
     {acciones ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, WebkitAppRegion: 'no-drag' }}>{acciones}</View> : null}
     <View dataSet={{ studyWindowControls: true }} style={{ height: 40, flexDirection: 'row', alignItems: 'stretch', WebkitAppRegion: 'no-drag' }}>
-      {boton('minimizar', 'Minimizar ventana', Minus)}
-      {boton('maximizar', maximizada ? 'Restaurar ventana' : 'Maximizar ventana', maximizada ? Minimize2 : Maximize2)}
-      {boton('cerrar', 'Cerrar ventana', X, 46, T.text)}
+      {boton('minimizar', tr('Minimizar ventana'), Minus)}
+      {boton('maximizar', maximizada ? tr('Restaurar ventana') : tr('Maximizar ventana'), maximizada ? Minimize2 : Maximize2)}
+      {boton('cerrar', tr('Cerrar ventana'), X, 46, T.text)}
     </View>
   </View>;
 }

@@ -1,3 +1,4 @@
+import { tr, INICIALES_DIAS, locale } from '../i18n';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { crearDiasActividadDelAnio, crearDiasDelAnio, formatearAcumulado, normalizarDatos } from '../datos/normalizacion';
 import { crearEstilosGlobales } from '../datos/estilosWeb';
@@ -14,6 +15,7 @@ import { eliminarTareaConVinculos } from '../datos/eliminacionTarea';
 import { cargarDatos, guardarDatos, guardarDatosConContenidos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
 import { MAX_BYTES_RESPALDO, mensajeErrorImportacionRespaldo } from '../datos/validacionRespaldo';
+import { cifrarRespaldo } from '../datos/cifradoRespaldo';
 import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../datos/estadisticas';
 import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { prepararAudioTemporizador, reproducirTonoTemporizador } from '../datos/sonidoTemporizador';
@@ -42,14 +44,14 @@ import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
 import { useCalificaciones } from '../ganchos/useCalificaciones';
 import { guardarAntesDeAplicar, guardarAntesDeCerrar } from '../datos/flujoPersistencia';
-import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, obtenerPreguntasAprender, obtenerPreguntasVencidas, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
+import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, deshacerCalificacion, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, obtenerPreguntasAprender, obtenerPreguntasVencidas, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
 import { actualizarSerieEventosCalendario, crearSerieEventosCalendario, eliminarEventoCalendario, validarEventoCalendario, MAX_EVENTOS_CALENDARIO, COLOR_EVENTO_PREDETERMINADO } from '../datos/eventosCalendario';
 const ICONOS_METRICAS = { anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame };
 const mensajePersistencia = codigo => ({
-  espacio: 'No se guardaron los últimos cambios porque el almacenamiento está lleno. Libera espacio y vuelve a intentarlo; conserva el borrador abierto.',
-  permisos: 'No se guardaron los últimos cambios porque el sistema bloqueó el acceso al almacenamiento. Revisa los permisos del perfil y vuelve a intentarlo; conserva el borrador abierto.',
-  escritura: 'No se guardaron los últimos cambios por un fallo del almacenamiento local. Conserva el borrador abierto y vuelve a intentarlo.'
-}[codigo] || 'No se guardaron los últimos cambios. Conserva el borrador abierto y vuelve a intentarlo.');
+  espacio: tr('No se guardaron los últimos cambios porque el almacenamiento está lleno. Libera espacio y vuelve a intentarlo; conserva el borrador abierto.'),
+  permisos: tr('No se guardaron los últimos cambios porque el sistema bloqueó el acceso al almacenamiento. Revisa los permisos del perfil y vuelve a intentarlo; conserva el borrador abierto.'),
+  escritura: tr('No se guardaron los últimos cambios por un fallo del almacenamiento local. Conserva el borrador abierto y vuelve a intentarlo.')
+}[codigo] || tr('No se guardaron los últimos cambios. Conserva el borrador abierto y vuelve a intentarlo.'));
 export default function Inicio() {
   const { width: anchoVentana } = useWindowDimensions();
   // Estado de los datos, del día seleccionado y del periodo visible en cada vista.
@@ -87,7 +89,7 @@ export default function Inicio() {
     colorHoja: 'blanco',
     carpetaId: null
   });
-  const [estadoGuardado, setEstadoGuardado] = useState('Guardado');
+  const [estadoGuardado, setEstadoGuardado] = useState(tr('Guardado'));
   const [cerrandoApp, setCerrandoApp] = useState(false);
   const [contenidosNotas, setContenidosNotas] = useState({});
   const [confirmacion, setConfirmacion] = useState(null);
@@ -101,7 +103,7 @@ export default function Inicio() {
     reanudarTemporizador
   } = useTemporizador();
   const iniciarTemporizadorConAudio = useCallback((...argumentos) => {
-    if (argumentos[1] === 'countdown') prepararAudioTemporizador().catch(error => { console.warn('No se pudo preparar el audio del temporizador.', error?.name || 'Error'); setAviso('El temporizador seguirá activo, pero no se pudo preparar el sonido de fin.'); });
+    if (argumentos[1] === 'countdown') prepararAudioTemporizador().catch(error => { console.warn('No se pudo preparar el audio del temporizador.', error?.name || 'Error'); setAviso(tr('El temporizador seguirá activo, pero no se pudo preparar el sonido de fin.')); });
     iniciarTemporizador(...argumentos);
   }, [iniciarTemporizador]);
   const [asignaturaAbierta, setAsignaturaAbierta] = useState(null);
@@ -137,7 +139,7 @@ export default function Inicio() {
     setDatosEstado(siguiente);
   }, []);
   const persistirCambioConfirmado = useCallback(transformar => {
-    if (!cargaSegura) return Promise.reject(new Error('La carga local no terminó de forma segura; no se aceptó el cambio.'));
+    if (!cargaSegura) return Promise.reject(new Error(tr('La carga local no terminó de forma segura; no se aceptó el cambio.')));
     const operacion = colaGuardado.current.then(async () => {
       for (let intento = 0; intento < 10; intento += 1) {
         const base = datosActualesRef.current;
@@ -154,11 +156,11 @@ export default function Inicio() {
           }
         });
         if (aplicado) {
-          setEstadoGuardado(resultado.aviso ? 'Guardado con respaldo (AsyncStorage)' : 'Guardado');
+          setEstadoGuardado(resultado.aviso ? tr('Guardado con respaldo (AsyncStorage)') : tr('Guardado'));
           return siguiente;
         }
       }
-      throw new Error('Los datos cambiaron mientras se guardaba. Vuelve a intentarlo.');
+      throw new Error(tr('Los datos cambiaron mientras se guardaba. Vuelve a intentarlo.'));
     });
     colaGuardado.current = operacion.catch(() => {});
     return operacion;
@@ -267,7 +269,7 @@ export default function Inicio() {
                 const migrado = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, contenido);
                 if (!migrado) {
                   contenidosSinMigrar[nota.id] = contenido;
-                  setEstadoGuardado('Aviso: no se pudo migrar el contenido de una nota; se conserva en los datos principales.');
+                  setEstadoGuardado(tr('Aviso: no se pudo migrar el contenido de una nota; se conserva en los datos principales.'));
                 }
               }
               contenido = await sanearContenidoGuardado(contenido, nota.id);
@@ -282,7 +284,7 @@ export default function Inicio() {
                 const migrado = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, contenido);
                 if (!migrado) {
                   contenidosSinMigrar[notaId] = contenido;
-                  setEstadoGuardado('Aviso: no se pudo migrar una nota antigua; se conserva en los datos principales.');
+                  setEstadoGuardado(tr('Aviso: no se pudo migrar una nota antigua; se conserva en los datos principales.'));
                 }
               }
               contenido = await sanearContenidoGuardado(contenido, notaId);
@@ -297,7 +299,7 @@ export default function Inicio() {
               contenido = nota.contenido;
               if (!await guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, contenido)) {
                 contenidosSinMigrar[nota.id] = contenido;
-                setEstadoGuardado('Aviso: no se pudo migrar el contenido de una nota de proyecto.');
+                setEstadoGuardado(tr('Aviso: no se pudo migrar el contenido de una nota de proyecto.'));
               }
             }
             contenido = await sanearContenidoGuardado(contenido, nota.id);
@@ -338,36 +340,36 @@ export default function Inicio() {
                 if (copiaTemporal) await borrarClave(claveTemporizador);
                 else bloquearPersistenciaTemporizadorRef.current = true;
                 setAviso(copiaTemporal
-                  ? 'El temporizador guardado estaba dañado. Tus demás datos se cargaron y el valor dañado quedó guardado para diagnóstico.'
-                  : 'El temporizador guardado está dañado y no se pudo archivar. Tus demás datos se cargaron; no se modificará ese valor hasta que inicies otro temporizador.');
+                  ? tr('El temporizador guardado estaba dañado. Tus demás datos se cargaron y el valor dañado quedó guardado para diagnóstico.')
+                  : tr('El temporizador guardado está dañado y no se pudo archivar. Tus demás datos se cargaron; no se modificará ese valor hasta que inicies otro temporizador.'));
               }
             }
           } catch (error) {
             bloquearPersistenciaTemporizadorRef.current = true;
             console.error('No se pudo leer el temporizador guardado.', error?.name || 'Error');
-            setAviso('No se pudo recuperar el temporizador guardado. El resto de tus datos está disponible y esa copia se dejó intacta.');
+            setAviso(tr('No se pudo recuperar el temporizador guardado. El resto de tus datos está disponible y esa copia se dejó intacta.'));
           }
-          if (resultado.corruptos) setEstadoGuardado('Datos recuperados; había una copia dañada');
-          else if (resultado.avisosLectura?.length) setEstadoGuardado(`Datos cargados desde ${resultado.origen}; otra copia no se pudo leer.`);
+          if (resultado.corruptos) setEstadoGuardado(tr('Datos recuperados; había una copia dañada'));
+          else if (resultado.avisosLectura?.length) setEstadoGuardado(tr('Datos cargados desde {0}; otra copia no se pudo leer.', resultado.origen));
           setCargaSegura(true);
         } else if (resultado.candidatos) {
           const respaldo = await leerUltimaVersionValida();
           if (respaldo?.datos) {
             await aplicarDatosRespaldo(respaldo.datos);
-            setEstadoGuardado('Datos y notas recuperados desde una versión anterior');
+            setEstadoGuardado(tr('Datos y notas recuperados desde una versión anterior'));
             setCargaSegura(true);
           } else {
-            setEstadoGuardado('No se pudieron leer los datos. La persistencia está pausada para proteger el contenido recuperable.');
+            setEstadoGuardado(tr('No se pudieron leer los datos. La persistencia está pausada para proteger el contenido recuperable.'));
             setAviso(resultado.copiaDañadaNoArchivada
-              ? 'Se encontró una copia dañada y no se pudo apartar para recuperación. No se modificó; revisa espacio y permisos antes de volver a intentarlo.'
-              : 'No hay una copia local válida para cargar. Study On pausó los cambios para evitar reemplazar contenido recuperable. Revisa el almacenamiento o restaura un respaldo.');
+              ? tr('Se encontró una copia dañada y no se pudo apartar para recuperación. No se modificó; revisa espacio y permisos antes de volver a intentarlo.')
+              : tr('No hay una copia local válida para cargar. Study On pausó los cambios para evitar reemplazar contenido recuperable. Revisa el almacenamiento o restaura un respaldo.'));
             setCargaSegura(false);
           }
         } else if (resultado.error) {
-          setEstadoGuardado('No se pudo comprobar el almacenamiento local. La persistencia está pausada para proteger tus datos.');
+          setEstadoGuardado(tr('No se pudo comprobar el almacenamiento local. La persistencia está pausada para proteger tus datos.'));
           setAviso(resultado.copiaDañadaNoArchivada
-            ? 'Se encontró una copia dañada y no se pudo apartar para recuperación. No se guardaron cambios; revisa espacio y permisos antes de volver a intentarlo.'
-            : 'Study On no pudo comprobar el almacenamiento local y pausó los cambios para proteger tus datos. Revisa espacio y permisos antes de volver a intentarlo.');
+            ? tr('Se encontró una copia dañada y no se pudo apartar para recuperación. No se guardaron cambios; revisa espacio y permisos antes de volver a intentarlo.')
+            : tr('Study On no pudo comprobar el almacenamiento local y pausó los cambios para proteger tus datos. Revisa espacio y permisos antes de volver a intentarlo.'));
           setCargaSegura(false);
         } else {
           setDatos(normalizarDatos(inicial));
@@ -375,8 +377,8 @@ export default function Inicio() {
         }
       } catch (error) {
         console.error('Error al cargar Study On.', error?.name || 'Error');
-        setEstadoGuardado('No se pudieron cargar los datos; la persistencia está pausada para protegerlos.');
-        setAviso('No se pudieron cargar tus datos y Study On pausó los cambios para evitar sobrescribirlos. Revisa el almacenamiento local y vuelve a abrir la app.');
+        setEstadoGuardado(tr('No se pudieron cargar los datos; la persistencia está pausada para protegerlos.'));
+        setAviso(tr('No se pudieron cargar tus datos y Study On pausó los cambios para evitar sobrescribirlos. Revisa el almacenamiento local y vuelve a abrir la app.'));
         setCargaSegura(false);
       } finally {
         setCargando(false);
@@ -386,7 +388,7 @@ export default function Inicio() {
   useEffect(() => {
     if (cargando || !cargaSegura) return undefined;
     clearTimeout(temporizadorGuardadoRef.current);
-    setEstadoGuardado('Guardando…');
+    setEstadoGuardado(tr('Guardando…'));
     temporizadorGuardadoRef.current = setTimeout(() => {
       const persistir = async () => {
         try {
@@ -395,25 +397,25 @@ export default function Inicio() {
             inmediato: true
           });
           if (!resultado?.ok) {
-            const error = new Error('No se pudo escribir en el almacenamiento local.');
+            const error = new Error(tr('No se pudo escribir en el almacenamiento local.'));
             error.code = resultado?.errorCode || 'escritura';
             throw error;
           }
-          setEstadoGuardado(resultado.aviso ? `Guardado con respaldo (${resultado.almacenamiento})` : 'Guardado');
+          setEstadoGuardado(resultado.aviso ? tr('Guardado con respaldo ({0})', resultado.almacenamiento) : tr('Guardado'));
           const unDia = 24 * 60 * 60 * 1000;
           if (Date.now() - ultimoRespaldoRef.current > unDia) {
             const datosConNotas = await incluirContenidosNotas(datosParaGuardar, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current);
-            const version = await guardarVersion(datosConNotas, 'Automática', CLAVE_ALMACENAMIENTO);
+            const version = await guardarVersion(datosConNotas, tr('Automática'), CLAVE_ALMACENAMIENTO);
             if (version) {
               ultimoRespaldoRef.current = Date.now();
             } else {
-              setEstadoGuardado('Datos guardados; no se pudo crear la versión automática. Puedes exportar un respaldo desde Configuración.');
+              setEstadoGuardado(tr('Datos guardados; no se pudo crear la versión automática. Puedes exportar un respaldo desde Configuración.'));
             }
           }
           limpiarEspejo();
         } catch (error) {
           console.error('Error al guardar Study On.', error?.name || 'Error');
-          setEstadoGuardado('No se guardaron los últimos cambios.');
+          setEstadoGuardado(tr('No se guardaron los últimos cambios.'));
           setAviso(mensajePersistencia(error?.code));
         }
       };
@@ -429,17 +431,17 @@ export default function Inicio() {
     }
     const persistirTemporizador = temporizador ? escribirClave(`${CLAVE_ALMACENAMIENTO}:temporizador`, JSON.stringify(temporizador)) : borrarClave(`${CLAVE_ALMACENAMIENTO}:temporizador`);
     Promise.resolve(persistirTemporizador).then(resultado => {
-      if (resultado === false) throw new Error('No se pudo persistir el temporizador.');
+      if (resultado === false) throw new Error(tr('No se pudo persistir el temporizador.'));
     }).catch(error => {
       console.error('No se pudo guardar el temporizador.', error?.name || 'Error');
-      setAviso('No se pudo guardar el temporizador. La sesión puede seguir activa, pero el tiempo podría no recuperarse al reiniciar la app.');
+      setAviso(tr('No se pudo guardar el temporizador. La sesión puede seguir activa, pero el tiempo podría no recuperarse al reiniciar la app.'));
     });
   }, [temporizador, cargando, cargaSegura]);
   useEffect(() => {
     if (cargando || !cargaSegura || !window.electronAPI?.updateTimer) return;
     window.electronAPI.updateTimer(temporizador).catch(error => {
       console.error('No se pudo programar el aviso del temporizador.', error?.name || 'Error');
-      setAviso('No se pudo programar el aviso de escritorio. Mantén Study On abierta y revisa los permisos de notificación.');
+      setAviso(tr('No se pudo programar el aviso de escritorio. Mantén Study On abierta y revisa los permisos de notificación.'));
     });
   }, [temporizador, cargando, cargaSegura]);
   prepararCierreRef.current = async () => {
@@ -470,17 +472,17 @@ export default function Inicio() {
     const quitarPreparar = window.electronAPI.onPrepareClose(async () => {
       if (!activo) return;
       setCerrandoApp(true);
-      setEstadoGuardado('Guardando antes de cerrar…');
+      setEstadoGuardado(tr('Guardando antes de cerrar…'));
       try {
         await prepararCierreRef.current?.();
         if (activo) await window.electronAPI.confirmClose(true);
       } catch (error) {
         console.error('No se pudieron guardar todos los cambios antes de cerrar.', error?.name || 'Error');
-        setEstadoGuardado('No se pudo confirmar el guardado; la app seguirá abierta.');
-        setAviso(`No se pudo guardar todo antes del cierre. Study On seguirá abierta para proteger tus cambios. ${mensajePersistencia(error?.code)}`);
+        setEstadoGuardado(tr('No se pudo confirmar el guardado; la app seguirá abierta.'));
+        setAviso(tr('No se pudo guardar todo antes del cierre. Study On seguirá abierta para proteger tus cambios. {0}', mensajePersistencia(error?.code)));
         await window.electronAPI.confirmClose(false).catch(errorConfirmacion => {
           console.error('No se pudo cancelar el cierre coordinado.', errorConfirmacion?.name || 'Error');
-          setAviso('No se pudo confirmar el guardado ni cancelar el cierre. Si la ventana sigue abierta, exporta un respaldo antes de continuar.');
+          setAviso(tr('No se pudo confirmar el guardado ni cancelar el cierre. Si la ventana sigue abierta, exporta un respaldo antes de continuar.'));
         });
       }
     });
@@ -488,7 +490,7 @@ export default function Inicio() {
       setCerrandoApp(false);
       setEstadoGuardado(actual => actual.startsWith('No se pudo confirmar el guardado;')
         ? actual
-        : 'Guardado pendiente; vuelve a intentar cerrar la app.');
+        : tr('Guardado pendiente; vuelve a intentar cerrar la app.'));
     });
     return () => {
       activo = false;
@@ -571,13 +573,13 @@ export default function Inicio() {
     const siguienteNumero = Math.max((datos.semestres || []).length, ...numeros) + 1;
     const semestre = {
       id: id(),
-      nombre: `Semestre ${siguienteNumero}`,
+      nombre: tr('Semestre {0}', siguienteNumero),
       asignaturas: []
     };
     setConfirmacion({
-      titulo: 'Crear semestre',
-      mensaje: `Se creará “${semestre.nombre}” y quedará seleccionado.`,
-      etiqueta: 'Crear',
+      titulo: tr('Crear semestre'),
+      mensaje: tr('Se creará “{0}” y quedará seleccionado.', semestre.nombre),
+      etiqueta: tr('Crear'),
       accion: () => setDatos(prev => ({
         ...prev,
         semestres: [...(prev.semestres || []), semestre],
@@ -588,14 +590,14 @@ export default function Inicio() {
   const seleccionarSemestre = semestreActivoId => actualizarDato('semestreActivoId', semestreActivoId);
   const eliminarSemestre = semestre => {
     if (!semestre?.id || !semestres.some(actual => actual.id === semestre.id)) {
-      setAviso('No se encontró el semestre que intentas eliminar.');
+      setAviso(tr('No se encontró el semestre que intentas eliminar.'));
       return;
     }
     const asignaturasDelSemestre = semestre.asignaturas || [];
     const idsAsignaturas = new Set(asignaturasDelSemestre.map(asignatura => asignatura.id));
     const idsNotas = asignaturasDelSemestre.flatMap(asignatura => (asignatura.notas || []).map(nota => nota.id).filter(Boolean));
     const resumen = resumirEliminacionAsignaturas(datos, idsAsignaturas);
-    pedirConfirmacion('Eliminar semestre', `Se eliminará “${semestre.nombre}”: ${resumen.asignaturas} materias y ${resumen.notas} apuntes (incluidas sus imágenes). Se conservarán desvinculados ${resumen.tareas} tareas, ${resumen.evaluaciones} evaluaciones, ${resumen.eventos} eventos, ${resumen.proyectos} proyectos y ${resumen.sesiones} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.`, () => {
+    pedirConfirmacion(tr('Eliminar semestre'), tr('Se eliminará “{0}”: {1} materias y {2} apuntes (incluidas sus imágenes). Se conservarán desvinculados {3} tareas, {4} evaluaciones, {5} eventos, {6} proyectos y {7} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.', semestre.nombre, resumen.asignaturas, resumen.notas, resumen.tareas, resumen.evaluaciones, resumen.eventos, resumen.proyectos, resumen.sesiones), () => {
       for (const notaId of idsNotas) {
         clearTimeout(temporizadoresNotasRef.current[notaId]);
         delete temporizadoresNotasRef.current[notaId];
@@ -607,7 +609,7 @@ export default function Inicio() {
         return siguiente;
       });
       Promise.all(idsNotas.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
-        .catch(error => { console.error('No se pudieron limpiar los apuntes del semestre eliminado.', error?.name || 'Error'); setAviso('El semestre se eliminó, pero algunos datos de sus apuntes no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.'); });
+        .catch(error => { console.error('No se pudieron limpiar los apuntes del semestre eliminado.', error?.name || 'Error'); setAviso(tr('El semestre se eliminó, pero algunos datos de sus apuntes no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.')); });
       setDatos(prev => {
         const restantes = (prev.semestres || []).filter(actual => actual.id !== semestre.id);
         return desvincularAsignaturas({
@@ -661,7 +663,7 @@ export default function Inicio() {
     const notaIds = (asignatura?.notas || []).map(nota => nota.id).filter(Boolean);
     if (!notaIds.length && asignatura && typeof asignatura.apuntes === 'string') notaIds.push(`nota-anterior-${asignatura.id || 'sin-id'}`);
     const resumen = resumirEliminacionAsignaturas(datos, new Set([asignaturaId]));
-    pedirConfirmacion('Eliminar asignatura', `Se eliminará “${asignatura?.nombre || 'esta asignatura'}” y ${resumen.notas} apuntes (incluidas sus imágenes). Se conservarán desvinculados ${resumen.proyectos} proyectos, ${resumen.tareas} tareas, ${resumen.evaluaciones} evaluaciones, ${resumen.eventos} eventos y ${resumen.sesiones} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.`, () => {
+    pedirConfirmacion(tr('Eliminar asignatura'), tr('Se eliminará “{0}” y {1} apuntes (incluidas sus imágenes). Se conservarán desvinculados {2} proyectos, {3} tareas, {4} evaluaciones, {5} eventos y {6} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.', asignatura?.nombre || tr('esta asignatura'), resumen.notas, resumen.proyectos, resumen.tareas, resumen.evaluaciones, resumen.eventos, resumen.sesiones), () => {
       ejecutarEliminarAsignatura(semestreId, asignaturaId, notaIds);
       setTemporizador(actual => actual?.target?.asignaturaId === asignaturaId
         ? { ...actual, target: { ...actual.target, asignaturaId: null } }
@@ -677,7 +679,7 @@ export default function Inicio() {
         return siguiente;
       });
       Promise.all(notaIds.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
-        .catch(error => { console.error('No se pudieron limpiar las notas de la asignatura eliminada.', error?.name || 'Error'); setAviso('La asignatura se eliminó, pero algunos datos de sus notas no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.'); });
+        .catch(error => { console.error('No se pudieron limpiar las notas de la asignatura eliminada.', error?.name || 'Error'); setAviso(tr('La asignatura se eliminó, pero algunos datos de sus notas no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.')); });
     });
   };
   // Datos derivados y estadísticas del tablero.
@@ -782,12 +784,12 @@ export default function Inicio() {
     const timerActual = temporizadorActualRef.current;
     guardarTiempoEstudio();
     setAviso(detalle.recuperado
-      ? 'El temporizador había terminado mientras Study On estaba cerrada. La sesión se guardó al volver.'
-      : '¡Terminó el temporizador! La sesión se guardó.');
+      ? tr('El temporizador había terminado mientras Study On estaba cerrada. La sesión se guardó al volver.')
+      : tr('¡Terminó el temporizador! La sesión se guardó.'));
     if (!detalle.recuperado && timerActual?.mode === 'countdown') {
       const preferencias = datosActualesRef.current;
       if (preferencias.pausarMusicaAlTerminarTemporizador && typeof window !== 'undefined') window.dispatchEvent(new Event('study-on:temporizador-vencido'));
-      reproducirTonoTemporizador(preferencias.tonoTemporizador, preferencias.volumenTemporizador).catch(error => { console.warn('No se pudo reproducir el tono de fin.', error?.name || 'Error'); setAviso('Terminó el temporizador, pero no se pudo reproducir el sonido. La sesión quedó guardada.'); });
+      reproducirTonoTemporizador(preferencias.tonoTemporizador, preferencias.volumenTemporizador).catch(error => { console.warn('No se pudo reproducir el tono de fin.', error?.name || 'Error'); setAviso(tr('Terminó el temporizador, pero no se pudo reproducir el sonido. La sesión quedó guardada.')); });
     }
   }, [guardarTiempoEstudio]);
   useEffect(() => {
@@ -806,38 +808,39 @@ export default function Inicio() {
   }));
   const eliminarRegistro = registroId => {
     const registro = (datos.registros || []).find(actual => actual.id === registroId);
-    if (!registro) return setAviso('La sesión ya no está disponible. Actualiza la vista antes de volver a intentarlo.');
-    pedirConfirmacion('Eliminar sesión registrada', `Se eliminarán ${Math.max(1, Math.round((Number(registro.segundos) || 0) / 60))} minutos del historial. Esta acción no se puede deshacer.`, () => setDatos(prev => ({ ...prev, registros: (prev.registros || []).filter(actual => actual.id !== registroId) })));
+    if (!registro) return setAviso(tr('La sesión ya no está disponible. Actualiza la vista antes de volver a intentarlo.'));
+    pedirConfirmacion(tr('Eliminar sesión registrada'), tr('Se eliminarán {0} minutos del historial. Esta acción no se puede deshacer.', Math.max(1, Math.round((Number(registro.segundos) || 0) / 60))), () => setDatos(prev => ({ ...prev, registros: (prev.registros || []).filter(actual => actual.id !== registroId) })));
   };
   const eliminarTarea = tarea => {
     if (!tarea?.id || !(datos.tareas || []).some(actual => actual.id === tarea.id)) {
-      setAviso('Esta tarea ya no está disponible. Actualiza la vista antes de volver a intentarlo.');
+      setAviso(tr('Esta tarea ya no está disponible. Actualiza la vista antes de volver a intentarlo.'));
       return;
     }
     const { cantidadRegistros } = eliminarTareaConVinculos(datos, tarea.id);
-    pedirConfirmacion('Eliminar tarea', `¿Eliminar “${tarea.texto}”? Se conservarán ${cantidadRegistros} sesiones de estudio, pero quedarán desvinculadas de la tarea. Esta acción no se puede deshacer.`, () => {
+    pedirConfirmacion(tr('Eliminar tarea'), tr('¿Eliminar “{0}”? Se conservarán {1} sesiones de estudio, pero quedarán desvinculadas de la tarea. Esta acción no se puede deshacer.', tarea.texto, cantidadRegistros), () => {
       setDatos(prev => eliminarTareaConVinculos(prev, tarea.id).datos);
       setTemporizador(actual => actual?.target?.tareaId === tarea.id
         ? { ...actual, target: { ...actual.target, tareaId: null } }
         : actual);
     });
   };
-  const exportarRespaldoLocal = async () => {
+  const exportarRespaldoLocal = async clave => {
     try {
       const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true);
-      const contenido = exportarRespaldo(datosConNotas);
+      const enClaro = exportarRespaldo(datosConNotas);
+      const contenido = clave ? await cifrarRespaldo(enClaro, clave) : enClaro;
       const nombre = `study-on-respaldo-${fechaKey(new Date())}.json`;
       if (window.electronAPI?.saveFile) {
         const resultado = await window.electronAPI.saveFile({
           defaultPath: nombre,
           filters: [{
-            name: 'Respaldo Study On',
+            name: tr('Respaldo Study On'),
             extensions: ['json']
           }]
         }, contenido);
         if (resultado?.canceled) return { cancelada: true };
         if (resultado?.success === false) {
-          const error = new Error('No se pudo guardar el respaldo.');
+          const error = new Error(tr('No se pudo guardar el respaldo.'));
           error.code = resultado.errorCode || 'escritura';
           throw error;
         }
@@ -853,7 +856,7 @@ export default function Inicio() {
         enlace.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
-      setEstadoGuardado('Respaldo exportado');
+      setEstadoGuardado(tr('Respaldo exportado'));
       return { exportado: true };
     } catch (error) {
       console.error('No se pudo exportar el respaldo local.', error?.name || 'Error');
@@ -861,14 +864,14 @@ export default function Inicio() {
         ? error.code
         : /supera|superaría.*límite|límite de 50 MB/i.test(error?.message || '') ? 'tamano' : 'preparacion';
       const mensajes = {
-        tamano: 'El respaldo supera el límite de 50 MB. Reduce o exporta aparte las imágenes grandes.',
-        limite: 'El archivo supera el límite permitido. Elige una ubicación o contenido más pequeño.',
-        espacio: 'No hay espacio suficiente para guardar el respaldo. Libera espacio y vuelve a intentarlo.',
-        permisos: 'Study On no tiene permiso para guardar en esa carpeta. Elige otra ubicación o revisa sus permisos.',
-        escritura: 'No se pudo escribir el archivo. Elige otra ubicación y comprueba que permita guardar.',
+        tamano: tr('El respaldo supera el límite de 50 MB. Reduce o exporta aparte las imágenes grandes.'),
+        limite: tr('El archivo supera el límite permitido. Elige una ubicación o contenido más pequeño.'),
+        espacio: tr('No hay espacio suficiente para guardar el respaldo. Libera espacio y vuelve a intentarlo.'),
+        permisos: tr('Study On no tiene permiso para guardar en esa carpeta. Elige otra ubicación o revisa sus permisos.'),
+        escritura: tr('No se pudo escribir el archivo. Elige otra ubicación y comprueba que permita guardar.'),
         preparacion: 'No se pudo preparar el respaldo. Comprueba el almacenamiento local y vuelve a intentarlo.'
       };
-      setEstadoGuardado('No se pudo exportar el respaldo.');
+      setEstadoGuardado(tr('No se pudo exportar el respaldo.'));
       setAviso(mensajes[codigo]);
       return { exportado: false, codigo, mensaje: mensajes[codigo] };
     }
@@ -886,45 +889,45 @@ export default function Inicio() {
     const datosRestaurados = normalizarDatos(restaurado.datos);
     const resultadoGuardado = await guardarDatosConContenidos(CLAVE_ALMACENAMIENTO, datosRestaurados, restaurado.contenidos);
     if (!resultadoGuardado?.ok) {
-      const error = new Error('No se pudo instalar el respaldo completo. El perfil anterior se conserva.');
+      const error = new Error(tr('No se pudo instalar el respaldo completo. El perfil anterior se conserva.'));
       error.code = resultadoGuardado?.errorCode || 'escritura';
       throw error;
     }
     setContenidosNotas(restaurado.contenidos);
     setDatos(datosRestaurados);
-    setEstadoGuardado('Respaldo importado; guardando…');
+    setEstadoGuardado(tr('Respaldo importado; guardando…'));
   };
   const importarRespaldoLocal = async archivo => {
     if (!archivo) return;
     try {
-      if (archivo.size > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el límite de 50 MB.');
+      if (archivo.size > MAX_BYTES_RESPALDO) throw new Error(tr('El respaldo supera el límite de 50 MB.'));
       const contenido = await archivo.text();
       await aplicarDatosRespaldo(importarRespaldo(contenido));
     } catch (error) {
       console.error('No se pudo importar el respaldo seleccionado.', error?.name || 'Error');
-      setEstadoGuardado('No se importó el respaldo.');
+      setEstadoGuardado(tr('No se importó el respaldo.'));
       setAviso(mensajeErrorImportacionRespaldo(error));
     }
   };
   const descargarGithub = (confirmar = true) => {
     const ejecutar = async () => {
     try {
-      if (typeof window === 'undefined' || !window.electronAPI?.githubDownload) throw new Error('La restauración requiere la aplicación de escritorio Linux.');
+      if (typeof window === 'undefined' || !window.electronAPI?.githubDownload) throw new Error(tr('La restauración requiere la aplicación de escritorio Linux.'));
       const remoto = await window.electronAPI.githubDownload();
       await aplicarDatosRespaldo(importarRespaldo(remoto.contenido));
       limpiarConflictoGithub();
       await refrescarEstadoGithub();
-      setMensajeGithub('Copia remota restaurada en este equipo.');
+      setMensajeGithub(tr('Copia remota restaurada en este equipo.'));
       return true;
     } catch (error) {
       console.error('No se pudo restaurar el respaldo de GitHub.', error?.name || 'Error');
-      setMensajeGithub('No se pudo restaurar el respaldo. Comprueba la conexión, los permisos y que la copia remota sea válida. Los datos locales se conservaron.');
+      setMensajeGithub(tr('No se pudo restaurar el respaldo. Comprueba la conexión, los permisos y que la copia remota sea válida. Los datos locales se conservaron.'));
       return false;
     }
     };
-    return confirmar ? pedirConfirmacion('Restaurar desde GitHub', 'Los datos locales actuales serán reemplazados por la copia del repositorio privado.', ejecutar) : ejecutar();
+    return confirmar ? pedirConfirmacion(tr('Restaurar desde GitHub'), tr('Los datos locales actuales serán reemplazados por la copia del repositorio privado.'), ejecutar) : ejecutar();
   };
-  const reemplazarCopiaGithub = (confirmar = true) => confirmar ? pedirConfirmacion('Reemplazar respaldo remoto', 'La versión actual de este equipo reemplazará el archivo de respaldo en el repositorio privado. GitHub conservará las versiones previas en el historial.', () => sincronizarGithubAhora(true)) : sincronizarGithubAhora(true);
+  const reemplazarCopiaGithub = (confirmar = true) => confirmar ? pedirConfirmacion(tr('Reemplazar respaldo remoto'), tr('La versión actual de este equipo reemplazará el archivo de respaldo en el repositorio privado. GitHub conservará las versiones previas en el historial.'), () => sincronizarGithubAhora(true)) : sincronizarGithubAhora(true);
   const agregarProyecto = () => {
     setEdicion({
       nombre: '',
@@ -972,14 +975,14 @@ export default function Inicio() {
       `${carpetasNotas.length} carpetas y ${enlacesProyecto.length} enlaces`,
       `${tarjetasProyecto} tarjetas conservadas y ${repasosProyecto} repasos preservados para reasignar`
     ].join('; ');
-    pedirConfirmacion('Eliminar proyecto', `¿Eliminar “${proyecto.nombre}”? Se borrarán ${detalle}. ${cantidadRegistros} registros de estudio se conservarán, pero quedarán desvinculados del proyecto. Esta acción no se puede deshacer.`, async () => {
+    pedirConfirmacion(tr('Eliminar proyecto'), tr('¿Eliminar “{0}”? Se borrarán {1}. {2} registros de estudio se conservarán, pero quedarán desvinculados del proyecto. Esta acción no se puede deshacer.', proyecto.nombre, detalle, cantidadRegistros), async () => {
     if (contextoVentanaNotasProyecto?.proyectoId === proyecto.id && window.electronAPI?.closeProjectNotesWindow) {
       try {
         await window.electronAPI.closeProjectNotesWindow();
         setContextoVentanaNotasProyecto(null);
       } catch (error) {
         console.error('No se borró el proyecto porque la nota abierta no confirmó el guardado.', error?.name || 'Error');
-        setAviso('No se eliminó el proyecto: la ventana de apuntes no pudo guardar los cambios. Revisa el error y vuelve a intentarlo.');
+        setAviso(tr('No se eliminó el proyecto: la ventana de apuntes no pudo guardar los cambios. Revisa el error y vuelve a intentarlo.'));
         return;
       }
     }
@@ -990,7 +993,7 @@ export default function Inicio() {
       delete contenidosPendientesRef.current[nota.id];
       return borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id);
     });
-    Promise.all(eliminacionesNotasProyecto).catch(() => setAviso('El proyecto se eliminó, pero no se pudieron borrar todos los datos de sus apuntes e imágenes. Revisa que el almacenamiento local tenga espacio y permisos; conserva un respaldo antes de continuar.'));
+    Promise.all(eliminacionesNotasProyecto).catch(() => setAviso(tr('El proyecto se eliminó, pero no se pudieron borrar todos los datos de sus apuntes e imágenes. Revisa que el almacenamiento local tenga espacio y permisos; conserva un respaldo antes de continuar.')));
     setContenidosNotas(actual => {
       const siguiente = { ...actual };
       (proyecto.notas || []).forEach(nota => delete siguiente[nota.id]);
@@ -1038,7 +1041,7 @@ export default function Inicio() {
       const tarjetas = (datos.preguntasEstudio || []).filter(item => item.proyectoId === proyectoAnterior.id && item.bloqueId === v.id).length;
       const repasos = (datos.historialRepasosEstudio || []).filter(item => item.proyectoId === proyectoAnterior.id && item.bloqueId === v.id).length;
       const notas = [...(proyectoAnterior.notas || []), ...(proyectoAnterior.notasEliminadas || [])].filter(nota => nota.bloqueId === v.id).length;
-      pedirConfirmacion('Mover bloque a otro proyecto', `Se moverán “${v.titulo || 'este bloque'}”, ${notas} notas, ${tarjetas} tarjetas y ${repasos} repasos desde “${proyectoAnterior.nombre}” a “${proyectoDestino.nombre}”. Los vínculos de las tarjetas e historial se actualizarán juntos.`, () => guardarBloque(v, true));
+      pedirConfirmacion(tr('Mover bloque a otro proyecto'), tr('Se moverán “{0}”, {1} notas, {2} tarjetas y {3} repasos desde “{4}” a “{5}”. Los vínculos de las tarjetas e historial se actualizarán juntos.', v.titulo || tr('este bloque'), notas, tarjetas, repasos, proyectoAnterior.nombre, proyectoDestino.nombre), () => guardarBloque(v, true));
       return;
     }
     const newProjects = datos.proyectos.map(p => ({
@@ -1074,7 +1077,7 @@ export default function Inicio() {
     newProjects[index].actualizadoEn = Date.now();
     setDatos(prev => {
       const tarjetas = proyectoAnterior && proyectoAnterior.id !== v.proyectoId && v.id
-        ? trasladarTarjetasDeBloqueAProyecto({ preguntas: prev.preguntasEstudio, historial: prev.historialRepasosEstudio, proyectoOrigenId: proyectoAnterior.id, proyectoDestinoId: proyectoDestinoActualizado.id, proyectoDestinoNombre: proyectoDestinoActualizado.nombre, bloqueId: v.id, bloqueTitulo: v.titulo || 'Bloque' })
+        ? trasladarTarjetasDeBloqueAProyecto({ preguntas: prev.preguntasEstudio, historial: prev.historialRepasosEstudio, proyectoOrigenId: proyectoAnterior.id, proyectoDestinoId: proyectoDestinoActualizado.id, proyectoDestinoNombre: proyectoDestinoActualizado.nombre, bloqueId: v.id, bloqueTitulo: v.titulo || tr('Bloque') })
         : { preguntas: prev.preguntasEstudio || [], historial: prev.historialRepasosEstudio || [] };
       return ({
       ...prev,
@@ -1091,11 +1094,11 @@ export default function Inicio() {
   };
   const eliminarBloque = () => {
     const bloque = edicion?.id && (datos.proyectos || []).flatMap(proyecto => proyecto.bloques || []).find(actual => actual.id === edicion.id);
-    if (!bloque) { setModal(''); return setAviso('El bloque ya no está disponible.'); }
+    if (!bloque) { setModal(''); return setAviso(tr('El bloque ya no está disponible.')); }
     const proyecto = (datos.proyectos || []).find(actual => (actual.bloques || []).some(item => item.id === bloque.id));
     const tarjetasBloque = (datos.preguntasEstudio || []).filter(tarjeta => tarjeta.proyectoId === proyecto?.id && tarjeta.bloqueId === bloque.id).length;
     const repasosBloque = (datos.historialRepasosEstudio || []).filter(evento => evento.proyectoId === proyecto?.id && evento.bloqueId === bloque.id).length;
-    pedirConfirmacion('Eliminar bloque', `Se quitará “${bloque.titulo || bloque.fecha}”. Sus notas se conservarán en General; ${tarjetasBloque} tarjetas y ${repasosBloque} repasos pasarán al mazo general del proyecto.`, () => eliminarBloqueConfirmado(bloque.id));
+    pedirConfirmacion(tr('Eliminar bloque'), tr('Se quitará “{0}”. Sus notas se conservarán en General; {1} tarjetas y {2} repasos pasarán al mazo general del proyecto.', bloque.titulo || bloque.fecha, tarjetasBloque, repasosBloque), () => eliminarBloqueConfirmado(bloque.id));
   };
   const eliminarBloqueConfirmado = bloqueId => {
     const proyectoDelBloque = (datos.proyectos || []).find(item => (item.bloques || []).some(bloque => bloque.id === bloqueId));
@@ -1119,7 +1122,7 @@ export default function Inicio() {
   const agregarTarea = v => {
     if (!v.texto?.trim()) return;
     if (v.fecha && !fechaValida(v.fecha)) {
-      setAviso('La tarea necesita una fecha válida (AAAA-MM-DD).');
+      setAviso(tr('La tarea necesita una fecha válida (AAAA-MM-DD).'));
       return;
     }
     actualizarDato('tareas', [...datos.tareas, {
@@ -1157,11 +1160,11 @@ export default function Inicio() {
       const siguiente = v.id
         ? actualizarSerieEventosCalendario(existentes, evento, id)
         : [...existentes, ...crearSerieEventosCalendario({ ...evento, id: id() }, id)];
-      if (siguiente.length > MAX_EVENTOS_CALENDARIO) throw new Error('El calendario alcanzó su límite de eventos. Elimina eventos antiguos antes de crear esta serie.');
+      if (siguiente.length > MAX_EVENTOS_CALENDARIO) throw new Error(tr('El calendario alcanzó su límite de eventos. Elimina eventos antiguos antes de crear esta serie.'));
       setDatos(prev => ({ ...prev, eventosSemana: siguiente }));
       setModal('');
     } catch (error) {
-      setAviso(error?.message || 'No se pudo guardar el evento. Revisa sus datos y vuelve a intentarlo.');
+      setAviso(error?.message || tr('No se pudo guardar el evento. Revisa sus datos y vuelve a intentarlo.'));
     }
   };
   const eliminarEventoSemanal = (alcance = 'solo') => {
@@ -1221,30 +1224,30 @@ export default function Inicio() {
   const seguimientoSemanal = <PanelSeguimientoSemanal registros={registros} tareas={datos.tareas || []} eventos={datos.eventosSemana || []} rango={rangosEstudio.semana} temporizador={temporizador} metaMinutos={datos.metaSemanalMinutos} T={T} C={C} />;
   const fechasPorCorregir = useMemo(() => [...(datos.proyectos || []).flatMap(proyecto => proyecto.bloques || []), ...(datos.tareas || []), ...(datos.eventosSemana || []), ...(datos.registros || [])].filter(elemento => elemento.fechaOriginalInvalida).length, [datos.proyectos, datos.tareas, datos.eventosSemana, datos.registros]);
   const resumenAhora = <PanelResumenEstudio T={T} C={C} compacto={compacto} temporizador={temporizador} asignaturasOrdenadas={asignaturasOrdenadas} asignaturaEnCursoId={asignaturaEnCursoId} elementos={[{
-    titulo: 'Proyecto actual',
-    valor: proyectoActual?.nombre || 'Sin proyecto activo',
-    detalle: proyectoActual && temporizador?.running ? 'En sesión' : bloqueActivo ? 'En curso' : 'Ahora',
+    titulo: tr('Proyecto actual'),
+    valor: proyectoActual?.nombre || tr('Sin proyecto activo'),
+    detalle: proyectoActual && temporizador?.running ? tr('En sesión') : bloqueActivo ? tr('En curso') : tr('Ahora'),
     color: T.accentText,
     Icono: BookOpen
   }, {
-    titulo: 'Proyecto siguiente',
-    valor: proyectoSiguiente?.nombre || 'Sin proyecto',
-    detalle: proyectoSiguiente ? 'Próximo en timeline' : 'Agrega un bloque al timeline',
+    titulo: tr('Proyecto siguiente'),
+    valor: proyectoSiguiente?.nombre || tr('Sin proyecto'),
+    detalle: proyectoSiguiente ? tr('Próximo en timeline') : tr('Agrega un bloque al timeline'),
     color: T.accent2Text,
     Icono: BookOpen
   }]} />;
   const resumenAsignaturas = <PanelResumenEstudio T={T} C={C} compacto={compacto} temporizador={temporizador} asignaturasOrdenadas={asignaturasOrdenadas} asignaturaEnCursoId={asignaturaEnCursoId} elementos={[{
     tipo: 'masTiempo',
-    titulo: 'Más tiempo registrado',
-    valor: asignaturaMasAtencion?.nombre || 'Sin datos',
-    detalle: asignaturaMasAtencion?.segundos ? `${formatearAcumulado(asignaturaMasAtencion.segundos)} estudiados` : 'Sin tiempo registrado',
+    titulo: tr('Más tiempo registrado'),
+    valor: asignaturaMasAtencion?.nombre || tr('Sin datos'),
+    detalle: asignaturaMasAtencion?.segundos ? tr('{0} estudiados', formatearAcumulado(asignaturaMasAtencion.segundos)) : tr('Sin tiempo registrado'),
     color: T.pinkText,
     Icono: Activity
   }, {
     tipo: 'menosTiempo',
-    titulo: 'Menos tiempo registrado',
-    valor: asignaturaMenosAtencion?.nombre || 'Sin asignaturas',
-    detalle: asignaturaMenosAtencion?.segundos ? `${formatearAcumulado(asignaturaMenosAtencion.segundos)} estudiados` : 'Sin sesiones aún',
+    titulo: tr('Menos tiempo registrado'),
+    valor: asignaturaMenosAtencion?.nombre || tr('Sin asignaturas'),
+    detalle: asignaturaMenosAtencion?.segundos ? tr('{0} estudiados', formatearAcumulado(asignaturaMenosAtencion.segundos)) : tr('Sin sesiones aún'),
     color: T.muted,
     Icono: Activity
   }]} />;
@@ -1257,11 +1260,11 @@ export default function Inicio() {
       fontSize: 14,
       fontWeight: '700',
       color: T.text
-    }}>Enfoque semanal</Text><Text style={{
+    }}>{tr('Enfoque semanal')}</Text><Text style={{
       fontSize: 12,
       color: T.muted,
       marginTop: 3
-    }}>Tiempo real registrado</Text><View style={{
+    }}>{tr('Tiempo real registrado')}</Text><View style={{
       height: 105,
       flexDirection: 'row',
       alignItems: 'flex-end',
@@ -1289,7 +1292,7 @@ export default function Inicio() {
             }} /></View><Text style={{
             fontSize: 12,
             color: T.muted
-          }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'][i]}</Text></View>;
+          }}>{INICIALES_DIAS[i]}</Text></View>;
       })}</View></View>;
   const timelineAnual = <View style={[C.panel, {
     backgroundColor: 'transparent',
@@ -1307,18 +1310,18 @@ export default function Inicio() {
           fontSize: 15,
           fontWeight: '800',
           color: T.text
-        }}>Timeline · {anioTimeline}</Text><Text style={{
+        }}>{tr('Timeline ·') + ' '}{anioTimeline}</Text><Text style={{
           fontSize: 12,
           color: T.muted,
           marginTop: 3
-        }}>Cada columna es un día del año</Text></View><View style={{
+        }}>{tr('Cada columna es un día del año')}</Text></View><View style={{
         flexDirection: 'row',
         gap: 6,
         alignItems: 'center'
-      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Año anterior" onPress={() => {
+      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel={tr('Año anterior')} onPress={() => {
           direccionAnioTimeline.current = -1;
           setAnioTimeline(a => a - 1);
-        }}><ChevronLeft size={16} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Año siguiente" onPress={() => {
+        }}><ChevronLeft size={16} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel={tr('Año siguiente')} onPress={() => {
           direccionAnioTimeline.current = 1;
           setAnioTimeline(a => a + 1);
         }}><ChevronRight size={16} color={T.text} /></BotonNavegacion><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => agregarBloque()} style={[C.button, {
@@ -1328,7 +1331,7 @@ export default function Inicio() {
             color: T.onAccent,
             fontSize: 12,
             fontWeight: '700'
-          }}>Bloque</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={agregarProyecto} style={[C.button, {
+          }}>{tr('Bloque')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={agregarProyecto} style={[C.button, {
           paddingVertical: 9,
           paddingHorizontal: 10,
           backgroundColor: T.panel2
@@ -1336,12 +1339,12 @@ export default function Inicio() {
             color: T.text,
             fontSize: 12,
             fontWeight: '700'
-          }}>Proyecto</Text></Pressable></View></View>
+          }}>{tr('Proyecto')}</Text></Pressable></View></View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
       {[
-        ['activos', 'En curso', proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado !== true).length],
-        ['completados', 'Completados', proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado === true).length],
-        ['archivados', 'Archivados', proyectos.filter(proyecto => proyecto.archivado === true).length]
+        ['activos', tr('En curso'), proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado !== true).length],
+        ['completados', tr('Completados'), proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado === true).length],
+        ['archivados', tr('Archivados'), proyectos.filter(proyecto => proyecto.archivado === true).length]
       ].map(([estado, titulo, cantidad]) => <Pressable key={estado} onPress={() => setEstadoProyectosTimeline(estado)} accessibilityRole="tab" accessibilityState={{ selected: estadoProyectosTimeline === estado }} style={{ ...estiloPestana(T, estadoProyectosTimeline === estado) }}><Text style={{ color: estadoProyectosTimeline === estado ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{cantidad}</Text></Pressable>)}
     </View>
  <ScrollView horizontal showsHorizontalScrollIndicator style={{
@@ -1378,7 +1381,7 @@ export default function Inicio() {
               color: T.text,
               fontSize: 12,
               fontWeight: '700'
-            }}>{p.nombre}</Text></Pressable>{p.archivado ? <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={`Restaurar proyecto ${p.nombre}`} title="Restaurar proyecto" onPress={() => archivarProyectoUniversidad(p, false)}><ArchiveRestore size={12} color={T.accent} /></Pressable> : <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} onPress={() => agregarBloque(p)} accessibilityLabel={`Agregar bloque a ${p.nombre}`}><Plus size={12} color={T.muted} /></Pressable>}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} accessibilityLabel={`Eliminar proyecto ${p.nombre}`} onPress={() => eliminarProyecto(p)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
+            }}>{p.nombre}</Text></Pressable>{p.archivado ? <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={tr('Restaurar proyecto {0}', p.nombre)} title={tr('Restaurar proyecto')} onPress={() => archivarProyectoUniversidad(p, false)}><ArchiveRestore size={12} color={T.accent} /></Pressable> : <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} onPress={() => agregarBloque(p)} accessibilityLabel={tr('Agregar bloque a {0}', p.nombre)}><Plus size={12} color={T.muted} /></Pressable>}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} accessibilityLabel={tr('Eliminar proyecto {0}', p.nombre)} onPress={() => eliminarProyecto(p)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
     }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View onLayout={evento => setAnchoTimeline(evento.nativeEvent.layout.width)} style={{
           width: 68 + diasTimeline.length * 24
@@ -1403,7 +1406,7 @@ export default function Inicio() {
                   left: 2,
                   top: 0,
                   width: 38
-                }}>{new Intl.DateTimeFormat('es', {
+                }}>{new Intl.DateTimeFormat(locale, {
                     month: 'short'
                   }).format(day)}</Text>}<Text style={{
                   fontSize: 12,
@@ -1446,25 +1449,25 @@ export default function Inicio() {
     }}><Text style={{
         fontSize: 12,
         color: T.muted
-      }}>Ene</Text><Text style={{
+      }}>{tr('Ene')}</Text><Text style={{
         fontSize: 12,
         color: T.muted
-      }}>Jun</Text><Text style={{
+      }}>{tr('Jun')}</Text><Text style={{
         fontSize: 12,
         color: T.muted
-      }}>Dic</Text></View><View style={{
+      }}>{tr('Dic')}</Text></View><View style={{
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       marginTop: 7
-    }}><Text style={{ fontSize: 12, color: T.muted }}>Configura el arrastre desde Configuración.</Text><Text style={{
+    }}><Text style={{ fontSize: 12, color: T.muted }}>{tr('Configura el arrastre desde Configuración.')}</Text><Text style={{
         fontSize: 12,
         color: T.muted,
         flex: 1
-      }}>Toca un día vacío para crear un bloque. Los números muestran cada día.</Text></View></View>;
+      }}>{tr('Toca un día vacío para crear un bloque. Los números muestran cada día.')}</Text></View></View>;
   const crearNotaEnAsignatura = idAsignatura => {
     if (!idAsignatura) {
-      setAviso('Agrega una asignatura para crear apuntes.');
+      setAviso(tr('Agrega una asignatura para crear apuntes.'));
       return;
     }
     setPaginaActiva(pagina => pagina === 'apuntes' ? pagina : 'universidad');
@@ -1473,7 +1476,7 @@ export default function Inicio() {
   };
   const abrirEstudioActivo = async asignaturaId => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
-    if (!api?.openStudyWindow) { setAviso('Estudio activo en ventana independiente está disponible en Study On para escritorio.'); return; }
+    if (!api?.openStudyWindow) { setAviso(tr('Estudio activo en ventana independiente está disponible en Study On para escritorio.')); return; }
     try {
       const actual = datosActualesRef.current;
       const deck = (actual.mazosEstudio || []).find(item => item.id === asignaturaId);
@@ -1495,19 +1498,19 @@ export default function Inicio() {
         preguntas: actual.preguntasEstudio || [],
         historialRepasos: actual.historialRepasosEstudio || []
       });
-    } catch (error) { console.error('No se pudo abrir Estudio activo.', error?.name || 'Error'); setAviso('No se pudo abrir Estudio activo. Cierra otras ventanas de Study On y vuelve a intentarlo.'); }
+    } catch (error) { console.error('No se pudo abrir Estudio activo.', error?.name || 'Error'); setAviso(tr('No se pudo abrir Estudio activo. Cierra otras ventanas de Study On y vuelve a intentarlo.')); }
   };
   const abrirMazoProyecto = async proyecto => abrirEstudioActivo(proyecto.id);
   const abrirNotaProyecto = async (proyecto, notaId) => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
-    if (!api?.openProjectNotesWindow) { setAviso('Los apuntes de proyecto en ventana independiente están disponibles en Study On para escritorio.'); return; }
+    if (!api?.openProjectNotesWindow) { setAviso(tr('Los apuntes de proyecto en ventana independiente están disponibles en Study On para escritorio.')); return; }
     try {
       const actual = datosActualesRef.current;
       await api.openProjectNotesWindow({ proyecto, notaId, tema: actual.tema, estiloControles: actual.estiloControles, tipografia: actual.tipografia, escalaTexto: actual.escalaTexto, reducirMovimiento: actual.reducirMovimiento });
       setContextoVentanaNotasProyecto({ proyectoId: proyecto.id, notaId });
     } catch (error) {
       console.error('No se pudo abrir el apunte del proyecto.', error?.name || 'Error');
-      setAviso('No se pudo abrir el apunte del proyecto. Comprueba que Study On siga abierto e inténtalo de nuevo.');
+      setAviso(tr('No se pudo abrir el apunte del proyecto. Comprueba que Study On siga abierto e inténtalo de nuevo.'));
     }
   };
   const panelSemestres = <PanelSemestres semestres={semestres} mazosEstudio={datos.mazosEstudio || []} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirEstudioActivo} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
@@ -1523,7 +1526,7 @@ export default function Inicio() {
   }
   const guardarFechaRegistro = (registro, fechaNueva) => {
     if (!fechaValida(fechaNueva)) {
-      setAviso('La sesión necesita una fecha válida (AAAA-MM-DD).');
+      setAviso(tr('La sesión necesita una fecha válida (AAAA-MM-DD).'));
       return;
     }
     actualizarRegistro(registro.id, { fecha: fechaNueva, fechaOriginalInvalida: undefined });
@@ -1554,10 +1557,10 @@ export default function Inicio() {
           color: T.text,
           fontSize: 13,
           fontWeight: '800'
-        }}>Sesiones registradas</Text><Text style={{
+        }}>{tr('Sesiones registradas')}</Text><Text style={{
           color: T.muted,
           fontSize: 12
-        }}>{registros.length} sesiones · agrupadas por semana; doble clic en duración o fecha para editar</Text></View><History size={15} color={T.accent} /></View><ScrollView style={{
+        }}>{registros.length}{' ' + tr('sesiones · agrupadas por semana; doble clic en duración o fecha para editar')}</Text></View><History size={15} color={T.accent} /></View><ScrollView style={{
       height: 220,
       marginTop: 7
     }} nestedScrollEnabled>{sesionesPorSemana.map(grupo => <View key={grupo.inicio} style={{ marginBottom: 7 }}><View style={{
@@ -1567,7 +1570,7 @@ export default function Inicio() {
         paddingVertical: 5,
         borderTopWidth: 1,
         borderColor: T.line
-      }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Semana del {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length} sesiones</Text><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
+      }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Semana del') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length}{' ' + tr('sesiones')}</Text><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -1576,10 +1579,10 @@ export default function Inicio() {
         borderTopWidth: 1,
         borderColor: T.line,
         paddingVertical: 8
-      }}><View style={{ width: 190, flexShrink: 0 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orangeText, fontSize: 12 }}>Original inválida: {registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 12, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 160, gap: 2 }}><Text style={{
+      }}><View style={{ width: 190, flexShrink: 0 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orangeText, fontSize: 12 }}>{tr('Original inválida:') + ' '}{registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 12, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 160, gap: 2 }}><Text style={{
           color: T.text,
           fontSize: 12
-        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || 'Sesión de estudio'}</Text><Pressable dataSet={{ studySessionSubjectButton: true }} onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel="Cambiar asignatura de esta sesión" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accentText, fontSize: 12 }}>{asignaturaRegistro(registro)?.nombre || 'Sin asignatura'} · cambiar</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>Sin asignatura</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
+        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || tr('Sesión de estudio')}</Text><Pressable dataSet={{ studySessionSubjectButton: true }} onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel={tr('Cambiar asignatura de esta sesión')} style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accentText, fontSize: 12 }}>{asignaturaRegistro(registro)?.nombre || tr('Sin asignatura')}{' ' + tr('· cambiar')}</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin asignatura')}</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
           segundos: Math.max(1, Number(e.nativeEvent.text) || 1) * 60
         })} onBlur={e => {
           const segundos = Math.max(1, Number(e.nativeEvent.text) || 1) * 60;
@@ -1597,14 +1600,14 @@ export default function Inicio() {
         }} /><Text style={{
           color: T.muted,
           fontSize: 12
-      }}>min</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => eliminarRegistro(registro.id)} accessibilityLabel="Eliminar sesión registrada" style={{
+      }}>{tr('min')}</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => eliminarRegistro(registro.id)} accessibilityLabel={tr('Eliminar sesión registrada')} style={{
           padding: 4
         }}><Trash2 size={12} color={T.danger} /></Pressable></View></View>)}</View>)}</ScrollView></View> : null;
 
   const panelTareas = <View style={{ flex: 1, minHeight: 0, paddingVertical: 8 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingBottom: 9, borderBottomWidth: 1, borderColor: T.line }}>
-      <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>Tareas · {new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length} completadas</Text></View>
-      <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 12, color: T.accentText, fontWeight: '700' }}>Nueva</Text></Pressable>
+      <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{tr('Tareas ·') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length}{' ' + tr('completadas')}</Text></View>
+      <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 12, color: T.accentText, fontWeight: '700' }}>{tr('Nueva')}</Text></Pressable>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled showsVerticalScrollIndicator>
       {tareasDia.map((tarea, indice) => <View key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderColor: T.line }}>
@@ -1613,9 +1616,9 @@ export default function Inicio() {
         <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => iniciarTemporizadorConAudio({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}><Timer size={14} color={T.accent} /></Pressable>
         <Text style={{ color: T.muted, fontSize: 12 }}>{tarea.minutos}m</Text>
         <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ ...tarea }); setModal('editarTarea'); }}><Pencil size={13} color={T.muted} /></Pressable>
-        <Pressable onPress={() => eliminarTarea(tarea)} accessibilityRole="button" accessibilityLabel={`Eliminar tarea ${tarea.texto}`}><X size={13} color={T.muted} /></Pressable>
+        <Pressable onPress={() => eliminarTarea(tarea)} accessibilityRole="button" accessibilityLabel={tr('Eliminar tarea {0}', tarea.texto)}><X size={13} color={T.muted} /></Pressable>
       </View>)}
-      {!tareasDia.length && <Text style={{ color: T.muted, fontSize: 12, paddingVertical: 8 }}>Sin tareas para este día.</Text>}
+      {!tareasDia.length && <Text style={{ color: T.muted, fontSize: 12, paddingVertical: 8 }}>{tr('Sin tareas para este día.')}</Text>}
     </ScrollView>
   </View>;
   const objetivoTimer = temporizador?.target || {};
@@ -1654,11 +1657,11 @@ export default function Inicio() {
       }}>{tituloMes(mesCalendario)}</Text><View style={{
         flexDirection: 'row',
         gap: 10
-      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Mes anterior" onPress={() => {
+      }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel={tr('Mes anterior')} onPress={() => {
           direccionMes.current = -1;
           const d = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() - 1, 1);
           setMesCalendario(d);
-        }}><ChevronLeft size={17} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Mes siguiente" onPress={() => {
+        }}><ChevronLeft size={17} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel={tr('Mes siguiente')} onPress={() => {
           direccionMes.current = 1;
           const d = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + 1, 1);
           setMesCalendario(d);
@@ -1666,7 +1669,7 @@ export default function Inicio() {
       flexDirection: 'row',
       justifyContent: 'space-around',
       marginBottom: 5
-    }}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <Text key={i} style={{
+    }}>{INICIALES_DIAS.map((d, i) => <Text key={i} style={{
         width: '14.285%',
         textAlign: 'center',
         color: T.muted,
@@ -1674,7 +1677,7 @@ export default function Inicio() {
         fontWeight: '700'
       }}>{d}</Text>)}</View><ContenidoDeslizable clave={`${mesCalendario.getFullYear()}-${mesCalendario.getMonth()}`} sentido={direccionMes.current}><CuadriculaCalendario compacto dia={mesCalendario} selectedDate={dia} T={T} datos={datos} festivos={obtenerFestivosColombia(mesCalendario.getFullYear())} evaluaciones={datos.evaluaciones || []} onSelect={d => {
         setDia(d);
-      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 12 }}>Festivos de Colombia</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 12 }}>Evaluaciones</Text></View></View></View>;
+      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Festivos de Colombia')}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Evaluaciones')}</Text></View></View></View>;
   // Preparación de la semana, de lunes a domingo.
   const semanaInicio = new Date(semanaVisible);
   const diasSemana = Array.from({
@@ -1713,21 +1716,21 @@ export default function Inicio() {
           fontSize: 14,
           fontWeight: '800',
           color: T.text
-        }}>Vista semanal</Text><Text style={{
+        }}>{tr('Vista semanal')}</Text><Text style={{
           fontSize: 12,
           color: T.muted,
           marginTop: 3
-        }}>{new Intl.DateTimeFormat('es', {
+        }}>{new Intl.DateTimeFormat(locale, {
             day: 'numeric',
             month: 'short'
-          }).format(diasSemana[0])} — {new Intl.DateTimeFormat('es', {
+          }).format(diasSemana[0])} — {new Intl.DateTimeFormat(locale, {
             day: 'numeric',
             month: 'short',
             year: 'numeric'
           }).format(diasSemana[6])}</Text></View><View style={{
         flexDirection: 'row',
         gap: 12
-        }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={18} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={18} color={T.text} /></BotonNavegacion></View></View><ContenidoDeslizable clave={fechaKey(semanaInicio)} sentido={direccionSemana.current} style={{ width: '100%' }}><View style={{ width: '100%' }} onLayout={evento => setAnchoVistaSemanal(evento.nativeEvent.layout.width)}><View style={{
+        }}><BotonNavegacion sentido={-1} T={T} accessibilityLabel={tr('Semana anterior')} onPress={() => moverSemana(-7)}><ChevronLeft size={18} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel={tr('Semana siguiente')} onPress={() => moverSemana(7)}><ChevronRight size={18} color={T.text} /></BotonNavegacion></View></View><ContenidoDeslizable clave={fechaKey(semanaInicio)} sentido={direccionSemana.current} style={{ width: '100%' }}><View style={{ width: '100%' }} onLayout={evento => setAnchoVistaSemanal(evento.nativeEvent.layout.width)}><View style={{
             flexDirection: 'row',
             width: '100%'
           }}><View style={{ width: anchoGutterSemana, flexShrink: 0 }} />{diasSemana.map((d, i) => {
@@ -1743,7 +1746,7 @@ export default function Inicio() {
                   fontSize: 12,
                   color: fechaSemanaSeleccionada === key ? T.accentText : T.muted,
                   fontWeight: '700'
-                }}>{['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][i]}</Text><Text style={{
+                }}>{[tr('Lun'), tr('Mar'), tr('Mié'), tr('Jue'), tr('Vie'), tr('Sáb'), tr('Dom')][i]}</Text><Text style={{
                   fontSize: 13,
                   color: T.text,
                   fontWeight: '800',
@@ -1826,16 +1829,16 @@ export default function Inicio() {
       fontSize: 12,
       color: T.muted,
       marginTop: 8
-    }}>Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.</Text>
-    {primerHoraConEvento > 0 && <Pressable onPress={() => setVerMadrugada(valor => !valor)} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{verMadrugada ? 'Ocultar la madrugada' : `Ver desde las 00:00`}</Text></Pressable>}</View>;
+    }}>{tr('Eventos semanales independientes del timeline. Pulsa una franja para agregar uno.')}</Text>
+    {primerHoraConEvento > 0 && <Pressable onPress={() => setVerMadrugada(valor => !valor)} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{verMadrugada ? tr('Ocultar la madrugada') : tr('Ver desde las 00:00')}</Text></Pressable>}</View>;
 
   const altoAgendaSemanal = Math.min(660, Math.max(450, Dimensions.get('window').height - 185));
   const vistaSemanalAgenda = <View style={[C.panel, { backgroundColor: 'transparent', borderRadius: 0, borderBottomWidth: 1, borderColor: T.line, padding: 12, gap: 6, height: altoAgendaSemanal }]}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line }}>
-      <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Agenda semanal</Text></View>
+      <View><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Agenda semanal')}</Text></View>
       <View style={{ flexDirection: 'row', gap: 5 }}>
-        <BotonNavegacion sentido={-1} T={T} accessibilityLabel="Semana anterior" onPress={() => moverSemana(-7)}><ChevronLeft size={16} color={T.text} /></BotonNavegacion>
-        <BotonNavegacion sentido={1} T={T} accessibilityLabel="Semana siguiente" onPress={() => moverSemana(7)}><ChevronRight size={16} color={T.text} /></BotonNavegacion>
+        <BotonNavegacion sentido={-1} T={T} accessibilityLabel={tr('Semana anterior')} onPress={() => moverSemana(-7)}><ChevronLeft size={16} color={T.text} /></BotonNavegacion>
+        <BotonNavegacion sentido={1} T={T} accessibilityLabel={tr('Semana siguiente')} onPress={() => moverSemana(7)}><ChevronRight size={16} color={T.text} /></BotonNavegacion>
       </View>
     </View>
     <View style={{ flex: 1, minHeight: 0, gap: 4 }}>{diasSemana.map(diaSemana => {
@@ -1844,24 +1847,24 @@ export default function Inicio() {
       const festivo = festivosSemana.get(claveDia);
       return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 4, paddingVertical: 3, borderBottomWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: compacto ? 116 : 152 }}>
-          <Text numberOfLines={1} style={{ color: festivo ? T.dangerText : T.text, fontSize: 12, fontWeight: '800' }}>{new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
+          <Text numberOfLines={1} style={{ color: festivo ? T.dangerText : T.text, fontSize: 12, fontWeight: '800' }}>{new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
-          <Text numberOfLines={1} style={{ color: evento.color || T.accentText, fontSize: 12, fontWeight: '700' }}>{evento.horaInicio || 'Todo el día'}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{evento.titulo}</Text>
-        </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 12 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 12 }}>Sin eventos</Text>}</View>
-        <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={`Agregar evento el ${claveDia}`} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center' }}><Plus size={14} color={T.accent} /></Pressable>
+          <Text numberOfLines={1} style={{ color: evento.color || T.accentText, fontSize: 12, fontWeight: '700' }}>{evento.horaInicio || tr('Todo el día')}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{evento.titulo}</Text>
+        </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 12 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin eventos')}</Text>}</View>
+        <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={tr('Agregar evento el {0}', claveDia)} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center' }}><Plus size={14} color={T.accent} /></Pressable>
       </View>;
     })}</View>
   </View>;
   const vistaSemanal = <View style={{ gap: 6 }}>
     <View style={{ flexDirection: 'row', gap: 5 }}>
-      {[['cuadricula', 'Cuadrícula'], ['agenda', 'Agenda']].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderBottomWidth: 2, borderColor: vistaSemanaCompacta === modo ? T.accent : 'transparent' }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+      {[['cuadricula', tr('Cuadrícula')], ['agenda', tr('Agenda')]].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderBottomWidth: 2, borderColor: vistaSemanaCompacta === modo ? T.accent : 'transparent' }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
     </View>
     <ContenidoDeslizable clave={vistaSemanaCompacta} style={{ width: '100%' }}>{vistaSemanaCompacta === 'agenda' ? vistaSemanalAgenda : vistaSemanalCuadricula}</ContenidoDeslizable>
   </View>;
   const abrirVentanaConfiguracion = () => {
     if (typeof window === 'undefined' || !window.electronAPI?.openSettingsWindow) {
-      setAviso('La ventana de Configuración requiere Study On para escritorio.');
+      setAviso(tr('La ventana de Configuración requiere Study On para escritorio.'));
       return;
     }
     const estadoSeguroGithub = {
@@ -1874,14 +1877,14 @@ export default function Inicio() {
     void window.electronAPI.openSettingsWindow({
       datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub },
       github: { estado: estadoSeguroGithub, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub }
-    }).catch(error => { console.error('No se pudo abrir Configuración.', error?.name || 'Error'); setAviso('No se pudo abrir Configuración. Vuelve a intentarlo.'); });
+    }).catch(error => { console.error('No se pudo abrir Configuración.', error?.name || 'Error'); setAviso(tr('No se pudo abrir Configuración. Vuelve a intentarlo.')); });
   };
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.updateSettingsContext) return undefined;
     const estado = { disponible: estadoGithub?.disponible === true, conectado: estadoGithub?.conectado === true, almacenamientoSeguro: estadoGithub?.almacenamientoSeguro === true, branch: estadoGithub?.branch || 'main', ultimaSincronizacion: estadoGithub?.ultimaSincronizacion || null };
     void window.electronAPI.updateSettingsContext({ datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(error => {
       console.error('No se pudo actualizar el contexto de Configuración.', error?.name || 'Error');
-      setAviso('No se pudieron actualizar las preferencias en su ventana. Ciérrala y vuelve a abrir Configuración.');
+      setAviso(tr('No se pudieron actualizar las preferencias en su ventana. Ciérrala y vuelve a abrir Configuración.'));
     });
   }, [datos.tema, datos.tipografia, datos.estiloControles, datos.escalaTexto, datos.paginaInicial, datos.tonoTemporizador, datos.volumenTemporizador, datos.playlistMusicaInicial, datos.volumenMusicaInicial, datos.repetirMusica, datos.aleatorioMusica, datos.pausarMusicaAlTerminarTemporizador, datos.mostrarAppAlVencerTemporizador, datos.reducirMovimiento, datos.arrastrarHabilitado, datos.metaSemanalMinutos, datos.preferenciasMetricas, datos.sincronizacionGithub, estadoGithub, mensajeGithub, sincronizandoGithub, conflictoGithub]);
   useEffect(() => {
@@ -1891,17 +1894,17 @@ export default function Inicio() {
       try {
         if (accion.tipo === 'preferencia') await persistirCambioConfirmado(prev => ({ ...prev, [accion.campo]: accion.valor }));
         else if (accion.tipo === 'token') setTokenGithub(accion.valor);
-        else if (accion.tipo === 'conectar') { if (await conectarGithub(accion.token) === false) throw new Error('Falló la conexión con GitHub.'); }
-        else if (accion.tipo === 'desconectarConfirmado') { if (await desconectarGithubReal() === false) throw new Error('Falló la desconexión de GitHub.'); }
-        else if (accion.tipo === 'subir') { if (await sincronizarGithubAhora(false) === false) throw new Error('Falló la sincronización de GitHub.'); }
-        else if (accion.tipo === 'restaurarConfirmado') { if (await descargarGithub(false) === false) throw new Error('Falló la restauración desde GitHub.'); }
-        else if (accion.tipo === 'reemplazarConfirmado') { if (await reemplazarCopiaGithub(false) === false) throw new Error('Falló el reemplazo del respaldo remoto.'); }
+        else if (accion.tipo === 'conectar') { if (await conectarGithub(accion.token) === false) throw new Error(tr('Falló la conexión con GitHub.')); }
+        else if (accion.tipo === 'desconectarConfirmado') { if (await desconectarGithubReal() === false) throw new Error(tr('Falló la desconexión de GitHub.')); }
+        else if (accion.tipo === 'subir') { if (await sincronizarGithubAhora(false) === false) throw new Error(tr('Falló la sincronización de GitHub.')); }
+        else if (accion.tipo === 'restaurarConfirmado') { if (await descargarGithub(false) === false) throw new Error(tr('Falló la restauración desde GitHub.')); }
+        else if (accion.tipo === 'reemplazarConfirmado') { if (await reemplazarCopiaGithub(false) === false) throw new Error(tr('Falló el reemplazo del respaldo remoto.')); }
         else if (accion.tipo === 'exportar') {
-          const resultado = await exportarRespaldoLocal();
+          const resultado = await exportarRespaldoLocal(accion.clave);
           if (resultado?.cancelada) respuestaConfiguracion.cancelada = true;
           if (resultado?.exportado === false) {
             respuestaConfiguracion.error = resultado.mensaje;
-            throw new Error('Falló la exportación del respaldo.');
+            throw new Error(tr('Falló la exportación del respaldo.'));
           }
         }
         else if (accion.tipo === 'importarConfirmado') await aplicarDatosRespaldo(importarRespaldo(accion.contenido));
@@ -1911,15 +1914,15 @@ export default function Inicio() {
         respuestaConfiguracion.ok = false;
         respuestaConfiguracion.error ||= accion.tipo === 'importarConfirmado'
           ? mensajeErrorImportacionRespaldo(error)
-          : 'No se pudo completar la acción. Comprueba los datos y vuelve a intentarlo.';
-        setEstadoGuardado('No se pudo completar la acción de Configuración.');
+          : tr('No se pudo completar la acción. Comprueba los datos y vuelve a intentarlo.');
+        setEstadoGuardado(tr('No se pudo completar la acción de Configuración.'));
         if (accion.tipo === 'preferencia' || accion.tipo === 'restablecerConfirmado') setAviso(mensajePersistencia(error?.code));
       } finally {
         if (respuestaConfiguracion.solicitudId) {
           try { await window.electronAPI.replySettingsAction(respuestaConfiguracion); }
           catch (error) {
             console.error('No se pudo devolver el resultado a Configuración.', error?.name || 'Error');
-            setAviso('No se pudo comunicar el resultado a Configuración. Comprueba el estado antes de repetir la acción.');
+            setAviso(tr('No se pudo comunicar el resultado a Configuración. Comprueba el estado antes de repetir la acción.'));
           }
         }
       }
@@ -1929,32 +1932,41 @@ export default function Inicio() {
     const nueva = crearPreguntaEstudio(valores, fechaKey(new Date()));
     await persistirCambioConfirmado(prev => {
       const actuales = prev.preguntasEstudio || [];
-      if (actuales.length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(`Has alcanzado el límite de ${LIMITE_PREGUNTAS_ESTUDIO} preguntas.`);
+      if (actuales.length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(tr('Has alcanzado el límite de {0} preguntas.', LIMITE_PREGUNTAS_ESTUDIO));
       return { ...prev, preguntasEstudio: [...actuales, nueva] };
     });
   };
-  const calificarPreguntaRepaso = async (preguntaId, resultado) => persistirCambioConfirmado(prev => {
-    const tarjeta = (prev.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
-    if (!tarjeta) throw new Error('La tarjeta ya no está disponible; actualiza el mazo antes de continuar.');
-    const hoy = fechaKey(new Date());
-    const evento = crearEventoRepaso(tarjeta, resultado, hoy);
-    const historial = [...(prev.historialRepasosEstudio || []), evento].slice(-LIMITE_HISTORIAL_REPASOS);
-    return {
-      ...prev,
-      historialRepasosEstudio: historial,
-      preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId
-        ? calificarPregunta(pregunta, resultado, hoy)
-        : pregunta)
-    };
-  });
+  // Solo se recuerda la última calificación, mientras la app siga abierta.
+  const ultimaCalificacionRef = useRef(null);
+  const calificarPreguntaRepaso = async (preguntaId, resultado) => {
+    let ultima = null;
+    await persistirCambioConfirmado(prev => {
+      const tarjeta = (prev.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
+      if (!tarjeta) throw new Error(tr('La tarjeta ya no está disponible; actualiza el mazo antes de continuar.'));
+      const hoy = fechaKey(new Date());
+      const evento = crearEventoRepaso(tarjeta, resultado, hoy);
+      const calificada = calificarPregunta(tarjeta, resultado, hoy);
+      ultima = { preguntaId, antes: tarjeta, despues: calificada, eventoId: evento.id };
+      return {
+        ...prev,
+        historialRepasosEstudio: [...(prev.historialRepasosEstudio || []), evento].slice(-LIMITE_HISTORIAL_REPASOS),
+        preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId ? calificada : pregunta)
+      };
+    });
+    ultimaCalificacionRef.current = ultima;
+  };
+  const deshacerCalificacionRepaso = async preguntaId => {
+    await persistirCambioConfirmado(prev => deshacerCalificacion(prev, ultimaCalificacionRef.current, preguntaId));
+    ultimaCalificacionRef.current = null;
+  };
   const editarPreguntaRepaso = async (preguntaId, valores) => persistirCambioConfirmado(prev => {
     const actual = (prev.preguntasEstudio || []).find(pregunta => pregunta.id === preguntaId);
-    if (!actual) throw new Error('La tarjeta ya no está disponible; actualiza el mazo antes de guardar.');
+    if (!actual) throw new Error(tr('La tarjeta ya no está disponible; actualiza el mazo antes de guardar.'));
     const actualizada = actualizarPreguntaEstudio(actual, valores);
     return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(pregunta => pregunta.id === preguntaId ? actualizada : pregunta) };
   });
   const eliminarPreguntaRepaso = async preguntaId => persistirCambioConfirmado(prev => {
-    if (!(prev.preguntasEstudio || []).some(pregunta => pregunta.id === preguntaId)) throw new Error('La tarjeta ya no está disponible; actualiza el mazo.');
+    if (!(prev.preguntasEstudio || []).some(pregunta => pregunta.id === preguntaId)) throw new Error(tr('La tarjeta ya no está disponible; actualiza el mazo.'));
     return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).filter(pregunta => pregunta.id !== preguntaId) };
   });
   useEffect(() => {
@@ -1963,7 +1975,7 @@ export default function Inicio() {
       .then(() => { errorContextoEstudioMostradoRef.current = false; })
       .catch(error => {
         console.error('No se pudo actualizar la ventana de Estudio activo.', error?.name || 'Error');
-        if (!errorContextoEstudioMostradoRef.current) setAviso('No se pudo actualizar Estudio activo. Tus cambios siguen en la ventana principal; cierra y vuelve a abrir el mazo para sincronizarlo.');
+        if (!errorContextoEstudioMostradoRef.current) setAviso(tr('No se pudo actualizar Estudio activo. Tus cambios siguen en la ventana principal; cierra y vuelve a abrir el mazo para sincronizarlo.'));
         errorContextoEstudioMostradoRef.current = true;
       });
   }, [datos, cargando, cargaSegura, asignaturasEstudio, fuentesMazos]);
@@ -2003,37 +2015,38 @@ export default function Inicio() {
             const materiaExiste = mazo.vinculoTipo === 'asignatura' && (actual.semestres || []).some(semestre => (semestre.asignaturas || []).some(item => item.id === mazo.vinculoId));
             const proyectoExiste = mazo.vinculoTipo === 'proyecto' && (actual.proyectos || []).some(item => item.id === mazo.vinculoId);
             if (mazo.vinculoTipo === 'asignatura' && !materiaExiste || mazo.vinculoTipo === 'proyecto' && !proyectoExiste) throw new Error('El vínculo elegido ya no existe.');
-            if ((actual.mazosEstudio || []).some(item => item.id === mazo.id)) throw new Error('El mazo ya existe.');
+            if ((actual.mazosEstudio || []).some(item => item.id === mazo.id)) throw new Error(tr('El mazo ya existe.'));
             return { ...actual, mazosEstudio: [...(actual.mazosEstudio || []), mazo] };
           });
         } else if (accion.tipo === 'crear' || accion.tipo === 'editar') {
           const asignatura = asignaturasEstudio.find(item => item.id === accion.asignaturaId);
-          if (!asignatura) throw new Error('El mazo ya no existe. Elige un mazo disponible para guardar la tarjeta.');
+          if (!asignatura) throw new Error(tr('El mazo ya no existe. Elige un mazo disponible para guardar la tarjeta.'));
           const nota = (asignatura.notas || []).find(item => item.id === accion.notaId) || null;
-          if (accion.notaId && !nota) throw new Error('La nota ya no pertenece a esta asignatura. Revisa el vínculo antes de guardar.');
+          if (accion.notaId && !nota) throw new Error(tr('La nota ya no pertenece a esta asignatura. Revisa el vínculo antes de guardar.'));
           const valores = { asignatura, nota, tema: accion.tema, pista: accion.pista, tipoEjercicio: accion.tipoEjercicio, pregunta: accion.pregunta, respuesta: accion.respuesta, imagenesPregunta: accion.imagenesPregunta || [], imagenesRespuesta: accion.imagenesRespuesta || [], oclusionesPregunta: accion.oclusionesPregunta || [] };
           if (accion.tipo === 'crear') await guardarPreguntaRepaso(valores);
           else await editarPreguntaRepaso(accion.preguntaId, valores);
         } else if (accion.tipo === 'calificar') await calificarPreguntaRepaso(accion.preguntaId, accion.resultado);
+        else if (accion.tipo === 'deshacer') await deshacerCalificacionRepaso(accion.preguntaId);
         else if (accion.tipo === 'eliminar') await eliminarPreguntaRepaso(accion.preguntaId);
         else if (accion.tipo === 'importar') {
           const asignatura = asignaturasEstudio.find(item => item.id === accion.asignaturaId);
-          if (!asignatura) throw new Error('El mazo ya no existe. Actualiza la vista previa.');
+          if (!asignatura) throw new Error(tr('El mazo ya no existe. Actualiza la vista previa.'));
           await persistirCambioConfirmado(prev => {
             const tarjetasActuales = [...(prev.preguntasEstudio || [])];
             const nuevas = [];
             for (const operacion of accion.operaciones) {
               const nota = operacion.notaId ? (asignatura.notas || []).find(item => item.id === operacion.notaId) : null;
-              if (operacion.notaId && !nota) throw new Error('Una nota importada ya no pertenece a esta asignatura.');
+              if (operacion.notaId && !nota) throw new Error(tr('Una nota importada ya no pertenece a esta asignatura.'));
               const valores = { asignatura, nota, tema: operacion.tema, pista: operacion.pista, tipoEjercicio: operacion.tipoEjercicio, pregunta: operacion.pregunta, respuesta: operacion.respuesta, imagenesPregunta: operacion.imagenesPregunta || [], imagenesRespuesta: operacion.imagenesRespuesta || [], oclusionesPregunta: operacion.oclusionesPregunta || [] };
               if (operacion.tipo === 'crear') nuevas.push(crearPreguntaEstudio(valores, fechaKey(new Date())));
               else {
                 const indice = tarjetasActuales.findIndex(item => item.id === operacion.preguntaId);
-                if (indice < 0 || tarjetasActuales[indice].asignaturaId !== asignatura.id) throw new Error('Una tarjeta duplicada cambió antes de importar.');
+                if (indice < 0 || tarjetasActuales[indice].asignaturaId !== asignatura.id) throw new Error(tr('Una tarjeta duplicada cambió antes de importar.'));
                 tarjetasActuales[indice] = actualizarPreguntaEstudio(tarjetasActuales[indice], valores);
               }
             }
-            if (tarjetasActuales.length + nuevas.length > LIMITE_PREGUNTAS_ESTUDIO) throw new Error('El lote supera el límite de 5.000 tarjetas.');
+            if (tarjetasActuales.length + nuevas.length > LIMITE_PREGUNTAS_ESTUDIO) throw new Error(tr('El lote supera el límite de 5.000 tarjetas.'));
             const idsActualizados = new Set(accion.operaciones.filter(item => item.tipo === 'actualizar').map(item => item.preguntaId));
             const actualizadasPorId = new Map(tarjetasActuales.filter(item => idsActualizados.has(item.id)).map(item => [item.id, item]));
             return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).map(item => actualizadasPorId.get(item.id) || item).concat(nuevas) };
@@ -2041,13 +2054,13 @@ export default function Inicio() {
         }
       } catch (error) {
         console.error('No se pudo aplicar una acción de Estudio activo.', error?.name || 'Error');
-        const mensaje = error?.code ? mensajePersistencia(error.code) : (error?.message || 'No se guardó el cambio. Comprueba los datos y actualiza el mazo.');
+        const mensaje = error?.code ? mensajePersistencia(error.code) : (error?.message || tr('No se guardó el cambio. Comprueba los datos y actualiza el mazo.'));
         confirmacionAccion = { solicitudId: accion.solicitudId, ok: false, error: mensaje };
         setAviso(mensaje);
       }
       if (accion.solicitudId) await window.electronAPI.replyStudyAction(confirmacionAccion).catch(error => {
         console.error('No se pudo confirmar la acción de Estudio activo.', error?.name || 'Error');
-        setAviso('No se pudo confirmar el resultado a Estudio activo. Comprueba el mazo antes de repetir la acción.');
+        setAviso(tr('No se pudo confirmar el resultado a Estudio activo. Comprueba el mazo antes de repetir la acción.'));
       });
     });
   }, [asignaturasEstudio, asignaturasTodas, guardarPreguntaRepaso, editarPreguntaRepaso, calificarPreguntaRepaso, eliminarPreguntaRepaso, persistirCambioConfirmado]);
@@ -2063,21 +2076,21 @@ export default function Inicio() {
     hoy: fechaKey(new Date()), almacenamiento: typeof window !== 'undefined' ? window.localStorage : null
   });
   const panelHoy = <PanelHoy T={T} compacto={compacto} plan={planHoy} alAbrirPlan={item => abrirEstudioActivo(item.mazoId)} elementos={[{
-    titulo: 'Tarjetas',
-    valor: tarjetasPorRepasar ? `${tarjetasPorRepasar} por repasar` : 'Sin repasos pendientes',
-    detalle: tarjetasNuevas ? `${tarjetasNuevas} sin estrenar` : 'Abrir mazos',
+    titulo: tr('Tarjetas'),
+    valor: tarjetasPorRepasar ? tr('{0} por repasar', tarjetasPorRepasar) : tr('Sin repasos pendientes'),
+    detalle: tarjetasNuevas ? tr('{0} sin estrenar', tarjetasNuevas) : tr('Abrir mazos'),
     Icono: Layers3,
     alPulsar: () => abrirEstudioActivo(null)
   }, {
-    titulo: 'Tarea siguiente',
-    valor: tareaSiguiente?.texto || 'Sin tareas pendientes',
-    detalle: tareaSiguiente ? `Para ${tareaSiguiente.fecha}` : 'Agrega una con «Nueva»',
+    titulo: tr('Tarea siguiente'),
+    valor: tareaSiguiente?.texto || tr('Sin tareas pendientes'),
+    detalle: tareaSiguiente ? tr('Para {0}', tareaSiguiente.fecha) : tr('Agrega una con «Nueva»'),
     Icono: ListTodo,
     alPulsar: tareaSiguiente?.fecha ? () => setDia(parseFecha(tareaSiguiente.fecha)) : null
   }, {
-    titulo: 'Próxima evaluación',
-    valor: proximaEvaluacion?.titulo || 'Ninguna programada',
-    detalle: proximaEvaluacion ? `${proximaEvaluacion.tipo || 'Evaluación'} · ${proximaEvaluacion.fecha}` : 'Ir a Universidad',
+    titulo: tr('Próxima evaluación'),
+    valor: proximaEvaluacion?.titulo || tr('Ninguna programada'),
+    detalle: proximaEvaluacion ? `${proximaEvaluacion.tipo ? tr(proximaEvaluacion.tipo) : tr('Evaluación')} · ${proximaEvaluacion.fecha}` : tr('Ir a Universidad'),
     Icono: CalendarDays,
     alPulsar: () => setPaginaActiva('universidad')
   }]} />;
@@ -2087,7 +2100,7 @@ export default function Inicio() {
     <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
       {panelHoy}
       {proyectos.length > 0 && resumenAhora}
-      {!hayActividad ? <Text style={{ color: T.muted, fontSize: 12, paddingVertical: 8 }}>Tus estadísticas aparecerán aquí cuando registres una sesión o repases una tarjeta.</Text> : <>
+      {!hayActividad ? <Text style={{ color: T.muted, fontSize: 12, paddingVertical: 8 }}>{tr('Tus estadísticas aparecerán aquí cuando registres una sesión o repases una tarjeta.')}</Text> : <>
       {stats}
       <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>{graficaSemanal}</View>
@@ -2095,7 +2108,7 @@ export default function Inicio() {
       </View>
       {compacto && paginaActiva !== 'universidad' && asignaturasOrdenadas.length > 0 && resumenAsignaturas}
       <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: T.line }}>
-        <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{revisionDetallada ? 'Ocultar sesiones registradas' : 'Ver sesiones registradas'}</Text>
+        <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{revisionDetallada ? tr('Ocultar sesiones registradas') : tr('Ver sesiones registradas')}</Text>
       </Pressable>
       {revisionDetallada && panelSesiones}
       {mapaCalorInicio}
@@ -2106,7 +2119,7 @@ export default function Inicio() {
     </View>
   </View>;
   const contenidoCalendario = <View style={{ gap: 10 }}>
-    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Calendario</Text></View>
+    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>{tr('Calendario')}</Text></View>
     <View style={{ flexDirection: anchoAdaptable < 900 ? 'column' : 'row', alignItems: 'flex-start', gap: 10 }}>
       <View style={{ flex: anchoAdaptable < 900 ? undefined : 1, width: anchoAdaptable < 900 ? '100%' : undefined, minWidth: 0, gap: 10 }}>{vistaSemanal}</View>
       <View style={{ width: anchoAdaptable < 900 ? '100%' : 280, gap: 8, marginTop: anchoAdaptable < 900 ? 0 : 41 }}>{calendarioPanel}{seguimientoSemanal}</View>
@@ -2123,7 +2136,7 @@ export default function Inicio() {
   const crearEventoUniversidad = () => agregarEventoSemanal(fecha, 9, semestreActual?.asignaturas?.[0]?.id || null);
   const crearProyectoUniversidad = () => {
     if (!semestreActual?.asignaturas?.length) {
-      setAviso('Crea primero una asignatura para vincular el proyecto universitario.');
+      setAviso(tr('Crea primero una asignatura para vincular el proyecto universitario.'));
       return;
     }
     setEdicion({ nombre: '', descripcion: '', color: 'accent', asignaturaId: semestreActual.asignaturas[0].id, requiereAsignatura: true });
@@ -2142,10 +2155,10 @@ export default function Inicio() {
         : [...anteriores, evaluacion]
     };
   });
-  const eliminarEvaluacionUniversidad = evaluacion => pedirConfirmacion('Eliminar evaluación', `¿Eliminar “${evaluacion.titulo}”?`, () => actualizarDato('evaluaciones', (datos.evaluaciones || []).filter(actual => actual.id !== evaluacion.id)));
+  const eliminarEvaluacionUniversidad = evaluacion => pedirConfirmacion(tr('Eliminar evaluación'), tr('¿Eliminar “{0}”?', evaluacion.titulo), () => actualizarDato('evaluaciones', (datos.evaluaciones || []).filter(actual => actual.id !== evaluacion.id)));
   const cambiarMetaMaterias = total => {
     if (total < materiasCompletadas) {
-      setAviso(`El total no puede ser menor que las ${materiasCompletadas} materias ya completadas.`);
+      setAviso(tr('El total no puede ser menor que las {0} materias ya completadas.', materiasCompletadas));
       return;
     }
     actualizarDato('metaMateriasTotal', total);
@@ -2155,21 +2168,21 @@ export default function Inicio() {
   const agregarEnlaceProyectoUniversidad = (proyectoId, enlace) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, actualizadoEn: Date.now(), enlaces: [...(actual.enlaces || []), enlace] } : actual));
   const eliminarEnlaceProyectoUniversidad = (proyecto, enlace) => {
     const actual = datos.proyectos.find(item => item.id === proyecto?.id);
-    if (!actual || !(actual.enlaces || []).some(item => item.id === enlace?.id)) { setAviso('El enlace ya no está disponible. Actualiza el proyecto antes de volver a intentarlo.'); return; }
-    pedirConfirmacion('Eliminar enlace del proyecto', `Se quitará «${enlace.titulo || enlace.url}» de “${actual.nombre}”.`, () => actualizarDato('proyectos', datosActualesRef.current.proyectos.map(item => item.id === actual.id ? { ...item, actualizadoEn: Date.now(), enlaces: (item.enlaces || []).filter(link => link.id !== enlace.id) } : item)));
+    if (!actual || !(actual.enlaces || []).some(item => item.id === enlace?.id)) { setAviso(tr('El enlace ya no está disponible. Actualiza el proyecto antes de volver a intentarlo.')); return; }
+    pedirConfirmacion(tr('Eliminar enlace del proyecto'), tr('Se quitará «{0}» de “{1}”.', enlace.titulo || enlace.url, actual.nombre), () => actualizarDato('proyectos', datosActualesRef.current.proyectos.map(item => item.id === actual.id ? { ...item, actualizadoEn: Date.now(), enlaces: (item.enlaces || []).filter(link => link.id !== enlace.id) } : item)));
   };
   const guardarNotasProyecto = (proyectoId, notas) => setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? { ...actual, notas, actualizadoEn: Date.now() } : actual) }));
   const guardarCarpetasNotasProyecto = (proyectoId, carpetasNotas) => setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? { ...actual, carpetasNotas, actualizadoEn: Date.now() } : actual) }));
-  const eliminarNotaProyecto = (proyectoId, nota) => pedirConfirmacion('Mover nota a papelera', `“${nota.titulo || 'Esta nota'}” se podrá restaurar desde la papelera.`, () => {
+  const eliminarNotaProyecto = (proyectoId, nota) => pedirConfirmacion(tr('Mover nota a papelera'), tr('“{0}” se podrá restaurar desde la papelera.', nota.titulo || tr('Esta nota')), () => {
     setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? {
       ...actual,
       actualizadoEn: Date.now(),
       notas: (actual.notas || []).filter(item => item.id !== nota.id),
       notasEliminadas: [...(actual.notasEliminadas || []).filter(item => item.id !== nota.id), { ...nota, eliminadaEn: Date.now() }]
     } : actual) }));
-    setEstadoGuardado('Nota movida a papelera');
+    setEstadoGuardado(tr('Nota movida a papelera'));
   });
-  const confirmarEliminarCarpetaProyecto = (proyecto, carpeta) => pedirConfirmacion('Eliminar carpeta de proyecto', `Se eliminará “${carpeta.nombre}”. Las notas se conservarán y pasarán a la lista principal del proyecto.`, () => {
+  const confirmarEliminarCarpetaProyecto = (proyecto, carpeta) => pedirConfirmacion(tr('Eliminar carpeta de proyecto'), tr('Se eliminará “{0}”. Las notas se conservarán y pasarán a la lista principal del proyecto.', carpeta.nombre), () => {
     setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyecto.id ? {
       ...actual,
       actualizadoEn: Date.now(),
@@ -2180,7 +2193,7 @@ export default function Inicio() {
   const restaurarNotaProyecto = (proyectoId, nota) => {
     const proyecto = datos.proyectos.find(actual => actual.id === proyectoId);
     if (!proyecto) return false;
-    if ((proyecto.notas || []).length >= 500) { setAviso('El proyecto ya tiene el máximo de 500 notas activas.'); return false; }
+    if ((proyecto.notas || []).length >= 500) { setAviso(tr('El proyecto ya tiene el máximo de 500 notas activas.')); return false; }
     const { eliminadaEn, ...restaurada } = nota;
     const bloqueValido = !restaurada.bloqueId || (proyecto.bloques || []).some(bloque => bloque.id === restaurada.bloqueId);
     const notaValidada = { ...restaurada, bloqueId: bloqueValido ? restaurada.bloqueId || null : null };
@@ -2188,23 +2201,23 @@ export default function Inicio() {
     const notaFinal = { ...notaValidada, carpetaId: folderId };
     const errorValidacion = validarNotaProyecto({ nota: notaFinal, proyecto, notas: proyecto.notas || [] });
     if (errorValidacion) { setAviso(errorValidacion); return false; }
-    if (!bloqueValido) setAviso('El bloque original ya no existe. La nota se restauró en General.');
+    if (!bloqueValido) setAviso(tr('El bloque original ya no existe. La nota se restauró en General.'));
     setDatos(prev => ({ ...prev, proyectos: (prev.proyectos || []).map(actual => actual.id === proyectoId ? {
       ...actual,
       actualizadoEn: Date.now(),
       notas: [...(actual.notas || []), { ...notaFinal, actualizadoEn: Date.now() }],
       notasEliminadas: (actual.notasEliminadas || []).filter(item => item.id !== nota.id)
     } : actual) }));
-    setEstadoGuardado('Nota restaurada');
+    setEstadoGuardado(tr('Nota restaurada'));
     return true;
   };
   const abrirNotasProyecto = (proyecto, bloqueId = null) => {
     if (!proyecto || !(datos.proyectos || []).some(actual => actual.id === proyecto.id)) {
-      setAviso('Este proyecto ya no está disponible.');
+      setAviso(tr('Este proyecto ya no está disponible.'));
       return;
     }
     if (bloqueId && !(proyecto.bloques || []).some(bloque => bloque.id === bloqueId)) {
-      setAviso('Este bloque ya no existe. Se abrió la pestaña General del proyecto.');
+      setAviso(tr('Este bloque ya no existe. Se abrió la pestaña General del proyecto.'));
       bloqueId = null;
     }
     setProyectoSeleccionadoId(proyecto.id);
@@ -2212,7 +2225,7 @@ export default function Inicio() {
     setPaginaActiva('proyectos');
     setAsignaturaAbierta(null);
   };
-  const eliminarNotaPermanenteProyecto = (proyectoId, nota) => pedirConfirmacion('Eliminar nota permanentemente', `Se borrará “${nota.titulo || 'esta nota'}” y no se podrá restaurar.`, () => {
+  const eliminarNotaPermanenteProyecto = (proyectoId, nota) => pedirConfirmacion(tr('Eliminar nota permanentemente'), tr('Se borrará “{0}” y no se podrá restaurar.', nota.titulo || tr('esta nota')), () => {
     clearTimeout(temporizadoresNotasRef.current[nota.id]);
     delete temporizadoresNotasRef.current[nota.id];
     delete contenidosPendientesRef.current[nota.id];
@@ -2222,7 +2235,7 @@ export default function Inicio() {
       notasEliminadas: (actual.notasEliminadas || []).filter(item => item.id !== nota.id)
     } : actual) }));
     setContenidosNotas(actual => { const siguiente = { ...actual }; delete siguiente[nota.id]; return siguiente; });
-    borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => { console.error('No se pudo limpiar el contenido de una nota eliminada.', error?.name || 'Error'); setAviso('La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento. Revisa espacio y permisos.'); });
+    borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => { console.error('No se pudo limpiar el contenido de una nota eliminada.', error?.name || 'Error'); setAviso(tr('La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento. Revisa espacio y permisos.')); });
   });
   const contenidoUniversidad = <PanelUniversidad
     T={T} C={C} compacto={compacto} semestres={semestres} materiasTotal={datos.metaMateriasTotal || 0} materiasCompletadas={materiasCompletadas}
@@ -2246,7 +2259,7 @@ export default function Inicio() {
     onAgregarBloque={agregarBloque}
   />;
   const contenidoProyectos = <View style={{ gap: 10 }}>
-    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>Proyectos</Text></View>
+    <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>{tr('Proyectos')}</Text></View>
     {(() => {
       const proyecto = (datos.proyectos || []).find(actual => actual.id === proyectoSeleccionadoId);
       if (!proyecto) return timelineAnual;
@@ -2255,7 +2268,7 @@ export default function Inicio() {
         proyecto={proyecto} asignaturaNombre={asignatura?.nombre} registros={datos.registros || []} mazosEstudio={datos.mazosEstudio || []} T={T} C={C} compacto={compacto} ancho={ancho}
         contenidosNotas={contenidosNotas} estadoGuardado={estadoGuardado} bloqueSeleccionadoId={bloqueNotasSeleccionadoId}
         onSeleccionarBloque={bloqueId => {
-          if (bloqueId && !proyecto.bloques.some(bloque => bloque.id === bloqueId)) { setAviso('El bloque ya no existe.'); return; }
+          if (bloqueId && !proyecto.bloques.some(bloque => bloque.id === bloqueId)) { setAviso(tr('El bloque ya no existe.')); return; }
           setBloqueNotasSeleccionadoId(bloqueId || null);
         }}
         onBack={() => { setProyectoSeleccionadoId(null); setBloqueNotasSeleccionadoId(null); }}
@@ -2287,33 +2300,33 @@ export default function Inicio() {
     padding: compacto ? 10 : 16,
     gap: 10,
     paddingBottom: 32
-    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orangeText, fontSize: 12, fontWeight: '800' }}>{fechasPorCorregir} elemento(s) tenían una fecha inválida</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
+    }} showsVerticalScrollIndicator>{fechasPorCorregir > 0 && <View style={[C.panel, { padding: 10, borderColor: T.orange }]}><Text style={{ color: T.orangeText, fontSize: 12, fontWeight: '800' }}>{fechasPorCorregir}{' ' + tr('elemento(s) tenían una fecha inválida')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>{tr('Se conservaron y ubicaron provisionalmente en hoy para que puedas abrirlos y corregirlos. El editor muestra la fecha original.')}</Text></View>}{!cargaSegura && !cargando ? <View style={[C.panel, {
       padding: 14,
       borderColor: T.danger
     }]}><Text style={{
         color: T.text,
         fontSize: 12,
         fontWeight: '800'
-      }}>No se reemplazaron tus datos guardados</Text><Text style={{
+      }}>{tr('No se reemplazaron tus datos guardados')}</Text><Text style={{
         color: T.muted,
         fontSize: 12,
         marginTop: 5
-      }}>La app no puede validar la copia local ni recuperar una versión anterior. El guardado automático está pausado para conservar el contenido que aún pueda recuperarse.</Text><View style={{
+      }}>{tr('La app no puede validar la copia local ni recuperar una versión anterior. El guardado automático está pausado para conservar el contenido que aún pueda recuperarse.')}</Text><View style={{
         flexDirection: 'row',
         gap: 8,
         marginTop: 10
       }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={async () => {
           try {
             const respaldo = await leerUltimaVersionValida();
-            if (!respaldo?.datos) throw new Error('No hay una versión válida disponible.');
+            if (!respaldo?.datos) throw new Error(tr('No hay una versión válida disponible.'));
             await aplicarDatosRespaldo(respaldo.datos);
             setCargaSegura(true);
-            setEstadoGuardado('Versión anterior y sus notas recuperadas');
+            setEstadoGuardado(tr('Versión anterior y sus notas recuperadas'));
           } catch (error) {
             setCargaSegura(false);
             console.error('No se pudo recuperar la versión local.', error?.name || 'Error');
-            setEstadoGuardado('No se pudo recuperar la versión seleccionada.');
-            setAviso('No se pudo recuperar esa versión. Tus datos actuales se mantuvieron; elige otra copia o crea un respaldo antes de continuar.');
+            setEstadoGuardado(tr('No se pudo recuperar la versión seleccionada.'));
+            setAviso(tr('No se pudo recuperar esa versión. Tus datos actuales se mantuvieron; elige otra copia o crea un respaldo antes de continuar.'));
           }
         }} style={[C.button, {
           backgroundColor: T.panel2
@@ -2321,24 +2334,24 @@ export default function Inicio() {
             color: T.text,
             fontSize: 12,
             fontWeight: '700'
-          }}>Intentar recuperar versión</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => pedirConfirmacion('Iniciar con datos vacíos', 'Esto guardará una estructura nueva. Las copias corruptas quedan conservadas en el almacenamiento local.', () => {
+          }}>{tr('Intentar recuperar versión')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => pedirConfirmacion(tr('Iniciar con datos vacíos'), tr('Esto guardará una estructura nueva. Las copias corruptas quedan conservadas en el almacenamiento local.'), () => {
           setDatos(normalizarDatos(inicial));
           setCargaSegura(true);
-          setEstadoGuardado('Datos nuevos listos para guardar');
+          setEstadoGuardado(tr('Datos nuevos listos para guardar'));
         })} style={[C.button, {
           backgroundColor: T.danger
         }]}><Text style={{
             color: T.onDanger,
             fontSize: 12,
             fontWeight: '700'
-          }}>Continuar vacío…</Text></Pressable></View></View> : null}{contenidoPagina}</ScrollView>;
+          }}>{tr('Continuar vacío…')}</Text></Pressable></View></View> : null}{contenidoPagina}</ScrollView>;
   const asignaturaEnVista = useMemo(() => asignaturaAbierta ? semestres.flatMap(s => (s.asignaturas || []).map(a => ({
     ...a,
     semestre: s
   }))).find(a => a.id === asignaturaAbierta.asignaturaId) : null, [asignaturaAbierta?.asignaturaId, semestres]);
   const notasAsignatura = Array.isArray(asignaturaEnVista?.notas) ? asignaturaEnVista.notas : asignaturaEnVista?.apuntes ? [{
     id: 'nota-anterior',
-    titulo: 'Apuntes',
+    titulo: tr('Apuntes'),
     contenido: asignaturaEnVista.apuntes
   }] : [];
   const carpetasAsignatura = Array.isArray(asignaturaEnVista?.carpetas) ? asignaturaEnVista.carpetas : [];
@@ -2428,7 +2441,7 @@ export default function Inicio() {
       tipo,
       id: elemento.id,
       carpetaId,
-      nombre: elemento.titulo || elemento.nombre || 'Elemento',
+      nombre: elemento.titulo || elemento.nombre || tr('Elemento'),
       x: e.clientX,
       y: e.clientY,
       movido: false,
@@ -2467,7 +2480,7 @@ export default function Inicio() {
   const crearCarpetaAsignatura = () => {
     const carpeta = {
       id: id(),
-      nombre: `Carpeta ${carpetasAsignatura.length + 1}`,
+      nombre: tr('Carpeta {0}', carpetasAsignatura.length + 1),
       creadoEn: Date.now()
     };
     guardarCarpetasAsignatura([...carpetasAsignatura, carpeta]);
@@ -2481,7 +2494,7 @@ export default function Inicio() {
       notaId: null
     }));
   };
-  const eliminarCarpetaAsignatura = carpetaId => pedirConfirmacion('Eliminar carpeta', 'Las notas de la carpeta se moverán a la lista principal.', () => {
+  const eliminarCarpetaAsignatura = carpetaId => pedirConfirmacion(tr('Eliminar carpeta'), tr('Las notas de la carpeta se moverán a la lista principal.'), () => {
     actualizarDato('semestres', semestres.map(s => s.id === asignaturaEnVista.semestre.id ? {
       ...s,
       asignaturas: s.asignaturas.map(a => a.id === asignaturaEnVista.id ? {
@@ -2503,7 +2516,7 @@ export default function Inicio() {
   const abrirFormularioNota = (carpetaId = asignaturaAbierta?.carpetaId || null) => {
     const destinoCarpeta = typeof carpetaId === 'string' && carpetasAsignatura.some(c => c.id === carpetaId) ? carpetaId : null;
     setBorradorNota({
-      titulo: `Nota ${notasAsignatura.length + 1}`,
+      titulo: tr('Nota {0}', notasAsignatura.length + 1),
       colorHoja: 'blanco',
       carpetaId: destinoCarpeta
     });
@@ -2533,13 +2546,13 @@ export default function Inicio() {
     }));
     guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id, '').then(ok => {
       if (!ok) {
-        setEstadoGuardado('No se pudo inicializar el contenido de la nota.');
-        setAviso('La nota se creó, pero no se pudo preparar su contenido local. Mantén abierta la app y revisa espacio y permisos antes de escribir.');
+        setEstadoGuardado(tr('No se pudo inicializar el contenido de la nota.'));
+        setAviso(tr('La nota se creó, pero no se pudo preparar su contenido local. Mantén abierta la app y revisa espacio y permisos antes de escribir.'));
       }
     }).catch(error => {
       console.error('No se pudo inicializar el contenido local de la nota.', error?.name || 'Error');
-      setEstadoGuardado('No se pudo inicializar el contenido de la nota.');
-      setAviso('La nota se creó, pero no se pudo preparar su contenido local. Mantén abierta la app y revisa espacio y permisos antes de escribir.');
+      setEstadoGuardado(tr('No se pudo inicializar el contenido de la nota.'));
+      setAviso(tr('La nota se creó, pero no se pudo preparar su contenido local. Mantén abierta la app y revisa espacio y permisos antes de escribir.'));
     });
     setAsignaturaAbierta(actual => ({
       ...actual,
@@ -2556,7 +2569,7 @@ export default function Inicio() {
     if (!notaId) return;
     contenidosPendientesRef.current[notaId] = contenido;
     clearTimeout(temporizadoresNotasRef.current[notaId]);
-    setEstadoGuardado('Guardando nota…');
+    setEstadoGuardado(tr('Guardando nota…'));
     temporizadoresNotasRef.current[notaId] = setTimeout(async () => {
       const pendiente = contenidosPendientesRef.current[notaId];
       setContenidosNotas(actual => ({
@@ -2565,7 +2578,7 @@ export default function Inicio() {
       }));
       try {
         const ok = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, pendiente);
-        if (!ok) throw new Error('No se pudo escribir en IndexedDB ni en el almacenamiento de respaldo.');
+        if (!ok) throw new Error(tr('No se pudo escribir en IndexedDB ni en el almacenamiento de respaldo.'));
         delete contenidosPendientesRef.current[notaId];
         const editadaEn = Date.now();
         setDatos(prev => {
@@ -2580,16 +2593,16 @@ export default function Inicio() {
             notas: proyecto.notas.map(nota => nota.id === notaId ? { ...nota, actualizadoEn: editadaEn } : nota)
           } : proyecto) };
         });
-        setEstadoGuardado('Nota guardada');
+        setEstadoGuardado(tr('Nota guardada'));
       } catch (error) {
         console.error('Error al guardar nota.', error?.name || 'Error');
-        setEstadoGuardado('No se guardaron los últimos cambios de la nota.');
-        setAviso('No se guardaron los últimos cambios de la nota. El borrador sigue abierto; revisa espacio y permisos del almacenamiento antes de volver a intentarlo.');
+        setEstadoGuardado(tr('No se guardaron los últimos cambios de la nota.'));
+        setAviso(tr('No se guardaron los últimos cambios de la nota. El borrador sigue abierto; revisa espacio y permisos del almacenamiento antes de volver a intentarlo.'));
       }
     }, 350);
   }
   const actualizarContenidoNota = contenido => actualizarContenidoNotaPorId(notaActiva?.id, contenido);
-  const eliminarNotaActiva = () => pedirConfirmacion('Eliminar nota', `¿Eliminar “${notaActiva?.titulo || 'esta nota'}” permanentemente?`, () => {
+  const eliminarNotaActiva = () => pedirConfirmacion(tr('Eliminar nota'), tr('¿Eliminar “{0}” permanentemente?', notaActiva?.titulo || tr('esta nota')), () => {
     const restantes = notasVisibles.filter(n => n.id !== notaActiva?.id);
     guardarNotasAsignatura(notasAsignatura.filter(n => n.id !== notaActiva?.id));
     if (notaActiva?.id) {
@@ -2686,6 +2699,7 @@ export default function Inicio() {
   };
   const cerrarPanelLateral = () => setPanelLateralAbierto(false);
   const seleccionarPagina = pagina => {
+    if (compacto) setPanelLateralAbierto(false);
     if (pagina === 'proyectos') {
       const hoy = new Date();
       direccionAnioTimeline.current = 1;
@@ -2734,10 +2748,10 @@ export default function Inicio() {
     window.addEventListener('keydown', alPresionarTecla);
     return () => window.removeEventListener('keydown', alPresionarTecla);
   }, [modal, confirmacion, panelLateralAbierto, paginaActiva]);
-  if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12, marginTop: 7 }}>Cargando tu espacio de estudio…</Text><View accessibilityRole="progressbar" accessibilityLabel="Cargando Study On" style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
+  if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12, marginTop: 7 }}>{tr('Cargando tu espacio de estudio…')}</Text><View accessibilityRole="progressbar" accessibilityLabel={tr('Cargando Study On')} style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
-    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel="Ir al día actual" title="Ir al día actual" style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Hoy</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 12 }}>{estadoGuardado}</Text>}</>}>
-      <Pressable dataSet={{ studyMainMenu: true }} onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? 'Cerrar navegación' : 'Abrir navegación'} title={panelLateralAbierto ? 'Cerrar menú' : 'Abrir menú'} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={17} color={T.text} /></Pressable>
+    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel={tr('Ir al día actual')} title={tr('Ir al día actual')} style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Hoy')}</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 12 }}>{estadoGuardado}</Text>}</>}>
+      <Pressable dataSet={{ studyMainMenu: true }} onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? tr('Cerrar navegación') : tr('Abrir navegación')} title={panelLateralAbierto ? tr('Cerrar menú') : tr('Abrir menú')} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={17} color={T.text} /></Pressable>
       <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizadorConAudio} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onOpenSettings={() => setModal('temporizador')} sinBordes />
       {asignaturaEnVista && anchoAdaptable >= 900 && <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 12, fontWeight: '700' }}>{asignaturaEnVista.nombre}</Text>}
       <ReproductorMusica T={T} C={C} playlistInicial={datos.playlistMusicaInicial} volumenInicial={datos.volumenMusicaInicial} repetirInicial={datos.repetirMusica} aleatorioInicial={datos.aleatorioMusica} pausarAlTerminar={datos.pausarMusicaAlTerminarTemporizador} alCambiarVolumen={valor => actualizarDato('volumenMusicaInicial', valor)} alCambiarRepetir={valor => actualizarDato('repetirMusica', valor)} alCambiarAleatorio={valor => actualizarDato('aleatorioMusica', valor)} sinBordes />
@@ -2746,37 +2760,37 @@ export default function Inicio() {
       <Animated.View pointerEvents={panelLateralAbierto ? 'auto' : 'none'} accessibilityElementsHidden={!panelLateralAbierto} importantForAccessibility={panelLateralAbierto ? 'auto' : 'no-hide-descendants'} style={{ width: anchoPanelLateralAnimado, flexShrink: 0, height: '100%', overflow: 'hidden', backgroundColor: T.bg, borderRightWidth: panelLateralAbierto ? 1 : 0, borderColor: T.line }}>
       <View dataSet={{ studyNavigationDrawer: true }} style={{ width: anchoPanelLateral, height: '100%', backgroundColor: T.bg }}>
         <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: T.panel, borderBottomWidth: 1, borderColor: T.line }}>
-          <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Navegación</Text>
+          <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Navegación')}</Text>
         </View>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 12, gap: 8 }} showsVerticalScrollIndicator>
           {[
-            ['inicio', 'Inicio', Activity],
-            ['calendario', 'Calendario', CalendarDays],
-            ['universidad', 'Universidad', BookOpen],
-            ['apuntes', 'Apuntes', NotebookPen],
-            ['proyectos', 'Proyectos', CalendarDays]
+            ['inicio', tr('Inicio'), Activity],
+            ['calendario', tr('Calendario'), CalendarDays],
+            ['universidad', tr('Universidad'), BookOpen],
+            ['apuntes', tr('Apuntes'), NotebookPen],
+            ['proyectos', tr('Proyectos'), CalendarDays]
           ].map(([pagina, titulo, Icono]) => <Pressable key={pagina} dataSet={{ studyListRow: true }} onPress={() => seleccionarPagina(pagina)} accessibilityRole="button" accessibilityState={{ selected: paginaActiva === pagina }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: paginaActiva === pagina ? T.accent + '22' : T.panel, borderWidth: 0 }}><Icono size={15} color={paginaActiva === pagina ? T.accent : T.muted} /><Text style={{ color: paginaActiva === pagina ? T.accentText : T.text, fontSize: 12, fontWeight: '800' }}>{titulo}</Text></Pressable>)}
-          <Pressable dataSet={{ studyListRow: true }} onPress={() => abrirEstudioActivo(null)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: T.panel }}><Layers3 size={15} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Mazos</Text></Pressable>
+          <Pressable dataSet={{ studyListRow: true }} onPress={() => abrirEstudioActivo(null)} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, borderRadius: 10, backgroundColor: T.panel }}><Layers3 size={15} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Mazos')}</Text></Pressable>
           <View style={{ height: 1, backgroundColor: T.line, marginVertical: 4 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.5 }}>PROYECTOS</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel="Crear proyecto" title="Crear proyecto"><Plus size={14} color={T.accent} /></Pressable></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.5 }}>{tr('PROYECTOS')}</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { seleccionarPagina('proyectos'); agregarProyecto(); }} accessibilityLabel={tr('Crear proyecto')} title={tr('Crear proyecto')}><Plus size={14} color={T.accent} /></Pressable></View>
           {proyectos.filter(proyecto => !proyecto.archivado).map(proyecto => <View key={proyecto.id} style={{ gap: 3 }}>
             <View dataSet={{ studyProjectTreeRow: true }} style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 10, borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}>
-              <Pressable dataSet={{ studyProjectTreeToggle: true }} onPress={() => setProyectosExpandido(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityRole="button" accessibilityLabel={`${proyectosExpandido[proyecto.id] ? 'Contraer' : 'Expandir'} bloques de ${proyecto.nombre}`} style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><ChevronRight size={13} color={T.muted} style={{ transform: [{ rotate: proyectosExpandido[proyecto.id] ? '90deg' : '0deg' }] }} /></Pressable>
+              <Pressable dataSet={{ studyProjectTreeToggle: true }} onPress={() => setProyectosExpandido(actual => ({ ...actual, [proyecto.id]: !actual[proyecto.id] }))} accessibilityRole="button" accessibilityLabel={tr('{0} bloques de {1}', proyectosExpandido[proyecto.id] ? tr('Contraer') : tr('Expandir'), proyecto.nombre)} style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><ChevronRight size={13} color={T.muted} style={{ transform: [{ rotate: proyectosExpandido[proyecto.id] ? '90deg' : '0deg' }] }} /></Pressable>
               <View style={{ width: 5, height: 18, borderRadius: 4, backgroundColor: c(proyecto.color, T) }} />
-              <Pressable dataSet={{ studyProjectTreeName: true }} onPress={() => abrirNotasProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={`Abrir notas de ${proyecto.nombre}`} style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{proyecto.nombre}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 11 }}>{(proyecto.bloques || []).length} bloques · {(proyecto.notas || []).filter(nota => !nota.bloqueId).length} generales</Text></Pressable>
-              <Pressable dataSet={{ studyProjectTreeAdd: true }} onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityRole="button" accessibilityLabel={`Agregar bloque a ${proyecto.nombre}`} title="Agregar bloque" style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><Plus size={13} color={T.accent} /></Pressable>
+              <Pressable dataSet={{ studyProjectTreeName: true }} onPress={() => abrirNotasProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={tr('Abrir notas de {0}', proyecto.nombre)} style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{proyecto.nombre}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 11 }}>{(proyecto.bloques || []).length}{' ' + ((proyecto.bloques || []).length === 1 ? tr('bloque ·') : tr('bloques ·')) + ' '}{(proyecto.notas || []).filter(nota => !nota.bloqueId).length}{' ' + tr('generales')}</Text></Pressable>
+              <Pressable dataSet={{ studyProjectTreeAdd: true }} onPress={evento => { evento.stopPropagation?.(); setPaginaActiva('proyectos'); agregarBloque(proyecto); }} accessibilityRole="button" accessibilityLabel={tr('Agregar bloque a {0}', proyecto.nombre)} title={tr('Agregar bloque')} style={{ width: 28, height: 28, minHeight: 28, padding: 0, alignItems: 'center', justifyContent: 'center' }}><Plus size={13} color={T.accent} /></Pressable>
             </View>
-            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => { const seleccionado = bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id; return <Pressable key={bloque.id} dataSet={{ studyListRow: true, studySelected: seleccionado ? 'true' : 'false' }} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityState={{ selected: seleccionado }} accessibilityLabel={`Abrir notas del bloque ${bloque.titulo || bloque.fecha} de ${proyecto.nombre}`} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: seleccionado ? T.accent + '20' : 'transparent', borderWidth: 0 }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{(proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length} notas</Text></Pressable>; })}
-            {proyectosExpandido[proyecto.id] && !(proyecto.bloques || []).length && <Text style={{ color: T.muted, fontSize: 12, marginLeft: 31, paddingVertical: 5 }}>Aún no tiene bloques.</Text>}
+            {proyectosExpandido[proyecto.id] && (proyecto.bloques || []).map(bloque => { const seleccionado = bloqueNotasSeleccionadoId === bloque.id && proyectoSeleccionadoId === proyecto.id; return <Pressable key={bloque.id} dataSet={{ studyListRow: true, studySelected: seleccionado ? 'true' : 'false' }} onPress={() => abrirNotasProyecto(proyecto, bloque.id)} accessibilityRole="button" accessibilityState={{ selected: seleccionado }} accessibilityLabel={tr('Abrir notas del bloque {0} de {1}', bloque.titulo || bloque.fecha, proyecto.nombre)} style={{ minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 17, paddingHorizontal: 8, borderRadius: 7, backgroundColor: seleccionado ? T.accent + '20' : 'transparent', borderWidth: 0 }}><View style={{ width: 4, height: 14, borderRadius: 2, backgroundColor: c(proyecto.color, T) }} /><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{bloque.titulo || proyecto.nombre}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{((proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length) === 1 ? tr('1 nota') : tr('{0} notas', (proyecto.notas || []).filter(nota => nota.bloqueId === bloque.id).length)}</Text></Pressable>; })}
+            {proyectosExpandido[proyecto.id] && !(proyecto.bloques || []).length && <Text style={{ color: T.muted, fontSize: 12, marginLeft: 31, paddingVertical: 5 }}>{tr('Aún no tiene bloques.')}</Text>}
           </View>)}
-          {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 7 }}>Aún no hay proyectos activos.</Text>}
+          {!proyectos.some(proyecto => !proyecto.archivado) && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 7 }}>{tr('Aún no hay proyectos activos.')}</Text>}
         </ScrollView>
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={abrirVentanaConfiguracion} accessibilityRole="button" accessibilityLabel="Configuración" title="Configuración" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Settings size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>Configuración</Text></Pressable></View>
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={abrirVentanaConfiguracion} accessibilityRole="button" accessibilityLabel={tr('Configuración')} title={tr('Configuración')} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><Settings size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{tr('Configuración')}</Text></Pressable></View>
       </View>
       </Animated.View>
       <View dataSet={{ studyActivePage: paginaActiva }} style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>
     </View>
-    {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Guardando tus cambios</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 5 }}>La ventana se cerrará cuando termine.</Text></View></View>}
+    {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Guardando tus cambios')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 5 }}>{tr('La ventana se cerrará cuando termine.')}</Text></View></View>}
     <ModalesInicio {...propsModales} />
   </SafeAreaView>;
 }

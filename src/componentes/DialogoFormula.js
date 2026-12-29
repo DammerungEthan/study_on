@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 export function DialogoFormula({
@@ -38,10 +39,10 @@ export function DialogoFormula({
         color: T.text,
         fontSize: 16,
         fontWeight: '800'
-      }}>{editando ? 'Editar fórmula matemática' : 'Fórmula matemática'}</Text><Text style={{
+      }}>{editando ? tr('Editar fórmula matemática') : tr('Fórmula matemática')}</Text><Text style={{
         color: T.muted,
         fontSize: 12
-      }}>Escribe LaTeX; se renderiza igual en la vista previa y en la nota.</Text><TextInput value={formula} onChangeText={onChange} multiline placeholder="Ej.: \\int_{a}^{b} \\frac{\\sqrt{x}}{b}\\,dx" placeholderTextColor={T.muted} style={{
+      }}>{tr('Escribe LaTeX; se renderiza igual en la vista previa y en la nota.')}</Text><TextInput value={formula} onChangeText={onChange} multiline placeholder="Ej.: \\int_{a}^{b} \\frac{\\sqrt{x}}{b}\\,dx" placeholderTextColor={T.muted} style={{
         minHeight: 68,
         color: T.text,
         backgroundColor: T.panel2,
@@ -59,7 +60,7 @@ export function DialogoFormula({
           fontWeight: '800',
           textTransform: 'uppercase',
           letterSpacing: 0.7
-        }}>Vista previa</Text><View style={{
+        }}>{tr('Vista previa')}</Text><View style={{
           minHeight: 76,
           maxHeight: 145,
           justifyContent: 'center',
@@ -69,7 +70,7 @@ export function DialogoFormula({
           borderColor: temaHoja.borde,
           borderRadius: 9,
           padding: 12
-        }}><div aria-label="Previsualización de la fórmula" dangerouslySetInnerHTML={{
+        }}><div aria-label={tr('Previsualización de la fórmula')} dangerouslySetInnerHTML={{
             __html: formula.trim() ? renderizarFormula(formula) : '<span style="color:#98a1af;font:12px Arial,sans-serif">La fórmula aparecerá aquí…</span>'
           }} style={{
             color: temaHoja.tinta,
@@ -107,7 +108,7 @@ export function DialogoFormula({
         }}><Text style={{
             color: T.muted,
             fontSize: 12
-          }}>Cancelar</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alInsertar} style={{
+          }}>{tr('Cancelar')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alInsertar} style={{
           paddingHorizontal: 13,
           paddingVertical: 9,
           borderRadius: 8,
@@ -116,5 +117,5 @@ export function DialogoFormula({
             color: T.onAccent,
             fontSize: 12,
             fontWeight: '800'
-          }}>Insertar fórmula</Text></Pressable></View></View></View>;
+          }}>{tr('Insertar fórmula')}</Text></Pressable></View></View></View>;
 }

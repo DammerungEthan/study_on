@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { guardarAntesDeAplicar, guardarAntesDeCerrar } = require('../src/datos/flujoPersistencia.js');
+const { cargarModulo } = require('./cargarModulo.cjs');
+const { guardarAntesDeAplicar, guardarAntesDeCerrar } = cargarModulo('src/datos/flujoPersistencia.js');
 
 test('no publica una acción ni confirma éxito antes de guardar el estado principal', async () => {
   const orden = [];

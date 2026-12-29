@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 const CANAL_PREPARAR_CIERRE = 'app:preparar-cierre';
 const CANAL_CONFIRMAR_CIERRE = 'app:confirmar-cierre';
 const CANAL_CIERRE_FALLIDO = 'app:cierre-fallido';
@@ -9,7 +10,7 @@ function instalarCierreSeguro({ ventana, ipcMain, comprobarEmisor, timeoutMs = 1
 
   const cerrarSiListo = async (evento, guardado) => {
     comprobarEmisor(evento);
-    if (evento.sender !== ventana.webContents) throw new Error('La confirmación no pertenece a la ventana principal.');
+    if (evento.sender !== ventana.webContents) throw new Error(tr('La confirmación no pertenece a la ventana principal.'));
     if (!cierrePendiente) return false;
 
     clearTimeout(temporizador);

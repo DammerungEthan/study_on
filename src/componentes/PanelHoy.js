@@ -1,10 +1,11 @@
+import { tr } from '../i18n';
 // Lo primero que se ve en Inicio: qué estudiar ahora, con un toque para ir allí.
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 export function PanelHoy({ T, compacto, elementos, plan = [], alAbrirPlan }) {
   return <View style={{ gap: 8, paddingBottom: 12, borderBottomWidth: 1, borderColor: T.line }}>
-    <Text accessibilityRole="header" style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>Para hoy</Text>
+    <Text accessibilityRole="header" style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>{tr('Para hoy')}</Text>
     <View style={{ flexDirection: compacto ? 'column' : 'row' }}>
       {elementos.map(({ titulo, valor, detalle, Icono, alPulsar }, indice) => <Pressable
         key={titulo}
@@ -23,7 +24,7 @@ export function PanelHoy({ T, compacto, elementos, plan = [], alAbrirPlan }) {
       </Pressable>)}
     </View>
     {plan.length ? <View style={{ borderTopWidth: 1, borderColor: T.line, paddingTop: 8 }}>
-      <Text accessibilityRole="header" style={{ color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 2 }}>Qué estudiar hoy</Text>
+      <Text accessibilityRole="header" style={{ color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 2 }}>{tr('Qué estudiar hoy')}</Text>
       {plan.map(item => <Pressable
         key={item.id}
         onPress={() => alAbrirPlan(item)}

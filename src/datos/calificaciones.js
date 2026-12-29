@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 const MAX_NOTAS = 500;
 
 export const leerNumero = valor => {
@@ -9,15 +10,15 @@ export const validarCalificacion = ({ evaluacion, evaluaciones = [], idEditando 
   const nombre = String(evaluacion?.nombre || '').trim();
   const nota = leerNumero(evaluacion?.nota);
   const porcentaje = leerNumero(evaluacion?.porcentaje);
-  if (!nombre) return 'Escribe el nombre de la evaluación.';
-  if (nombre.length > 100) return 'El nombre no puede superar 100 caracteres.';
-  if (!Number.isFinite(nota) || nota < 0 || nota > 5) return 'La nota debe estar entre 0 y 5.';
-  if (!Number.isFinite(porcentaje) || porcentaje <= 0 || porcentaje > 100) return 'El porcentaje debe ser mayor que 0 y máximo 100.';
-  if (evaluaciones.length >= MAX_NOTAS && !idEditando) return `No puedes agregar más de ${MAX_NOTAS} evaluaciones.`;
+  if (!nombre) return tr('Escribe el nombre de la evaluación.');
+  if (nombre.length > 100) return tr('El nombre no puede superar 100 caracteres.');
+  if (!Number.isFinite(nota) || nota < 0 || nota > 5) return tr('La nota debe estar entre 0 y 5.');
+  if (!Number.isFinite(porcentaje) || porcentaje <= 0 || porcentaje > 100) return tr('El porcentaje debe ser mayor que 0 y máximo 100.');
+  if (evaluaciones.length >= MAX_NOTAS && !idEditando) return tr('No puedes agregar más de {0} evaluaciones.', MAX_NOTAS);
   const otro = evaluaciones.filter(item => item.id !== idEditando);
-  if (otro.some(item => String(item.nombre || '').trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) return 'Ya existe una evaluación con ese nombre.';
+  if (otro.some(item => String(item.nombre || '').trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) return tr('Ya existe una evaluación con ese nombre.');
   const total = otro.reduce((suma, item) => suma + Number(item.porcentaje || 0), 0) + porcentaje;
-  if (total > 100.000001) return `Los porcentajes suman ${Number(total.toFixed(2))}%; el máximo es 100%.`;
+  if (total > 100.000001) return tr('Los porcentajes suman {0}%; el máximo es 100%.', Number(total.toFixed(2)));
   return '';
 };
 

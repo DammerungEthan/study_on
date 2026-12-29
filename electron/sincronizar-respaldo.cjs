@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 const crypto = require('node:crypto');
 
 const destinoRespaldo = (repo, ruta) => `${repo.owner}/${repo.repo}/${ruta}`;
@@ -20,7 +21,7 @@ async function sincronizarRespaldo({ contenido, forzar = false, config, obtenerA
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      message: `Actualiza respaldo Study On (${ahora.toISOString()})`,
+      message: tr('Actualiza respaldo Study On ({0})', ahora.toISOString()),
       content: Buffer.from(contenido, 'utf8').toString('base64'),
       branch,
       ...(shaRemoto ? { sha: shaRemoto } : {})

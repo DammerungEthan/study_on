@@ -1,3 +1,4 @@
+import { tr, locale } from '../i18n';
 // Colores, valores iniciales y utilidades compartidas.
 import { crearPaletas } from './temas';
 
@@ -135,7 +136,7 @@ export const inicial = {
   reducirMovimiento: false,
   espacioTrabajo: 'ahora',
   distribucion: 'clasica',
-  pantalla: 'Inicio',
+  pantalla: tr('Inicio'),
   arrastrarHabilitado: false,
   sincronizacionGithub: true,
   metaSemanalMinutos: 0,
@@ -150,6 +151,6 @@ export const colorProyecto = (key, T) => T[key] || T.accent;
 
 // `textTransform: capitalize` producía «Diciembre De 2026».
 export const tituloMes = fecha => {
-  const texto = fecha.toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+  const texto = fecha.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };

@@ -133,3 +133,25 @@ test('al actualizar el contexto del mazo conserva el historial si un emisor lo o
   }, anterior);
   assert.deepEqual(vaciadoIntencional.historialRepasos, []);
 });
+
+test('la ventana de mazos conserva las tarjetas en aprendizaje', () => {
+  const contexto = normalizarContextoEstudio({ asignaturas: [{ id: 'm1', nombre: 'Mazo' }], preguntas: [{ id: 'p1', mazoId: 'm1', pregunta: '¿?', respuesta: 'Sí', intentos: 1, aprendizajeHasta: 1800000000000 }] });
+  assert.equal(contexto.preguntas[0].aprendizajeHasta, 1800000000000);
+});
+
+test('la ventana de mazos solo pide deshacer: no envía el estado de la tarjeta', () => {
+  assert.deepEqual(normalizarAccionEstudio({ tipo: 'deshacer', preguntaId: 'p1', intentos: 99 }), { tipo: 'deshacer', preguntaId: 'p1' });
+});
+
+test('deshacer restaura la tarjeta y su historial, y no pisa cambios posteriores', async () => {
+  const { deshacerCalificacion } = await require('./cargarModulo.cjs').cargarModulo('src/datos/repasoEstudio.js');
+  const antes = { id: 'p1', intentos: 0 };
+  const despues = { id: 'p1', intentos: 1 };
+  const datos = { preguntasEstudio: [despues], historialRepasosEstudio: [{ id: 'e0' }, { id: 'e1' }] };
+  const ultima = { preguntaId: 'p1', antes, despues, eventoId: 'e1' };
+  const restaurado = deshacerCalificacion(datos, ultima, 'p1');
+  assert.deepEqual(restaurado.preguntasEstudio, [antes]);
+  assert.deepEqual(restaurado.historialRepasosEstudio, [{ id: 'e0' }]);
+  assert.throws(() => deshacerCalificacion({ ...datos, preguntasEstudio: [{ id: 'p1', intentos: 2 }] }, ultima, 'p1'));
+  assert.throws(() => deshacerCalificacion(datos, null, 'p1'));
+});

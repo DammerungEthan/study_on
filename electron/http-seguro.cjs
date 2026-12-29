@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 async function solicitarTextoConTiempo(fetchImpl, url, opciones = {}, timeoutMs = 30000) {
   const controlador = new AbortController();
   const temporizador = setTimeout(() => controlador.abort(), timeoutMs);
@@ -8,7 +9,7 @@ async function solicitarTextoConTiempo(fetchImpl, url, opciones = {}, timeoutMs 
   } catch (error) {
     if (controlador.signal.aborted) {
       const segundos = Math.ceil(timeoutMs / 1000);
-      throw new Error(`La solicitud a GitHub superó el límite de ${segundos} ${segundos === 1 ? 'segundo' : 'segundos'}.`);
+      throw new Error(tr('La solicitud a GitHub superó el límite de {0} {1}.', segundos, segundos === 1 ? 'segundo' : 'segundos'));
     }
     throw error;
   } finally {

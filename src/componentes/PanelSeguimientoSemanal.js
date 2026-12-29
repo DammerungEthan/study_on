@@ -1,3 +1,4 @@
+import { tr, locale } from '../i18n';
 // Compara la planificación horaria con las sesiones que realmente se registraron.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -44,7 +45,7 @@ export function PanelSeguimientoSemanal({ registros, tareas, eventos, rango, tem
   const porcentajePlan = resumen.planificado ? Math.min(100, resumen.estudiado / (resumen.planificado * 60) * 100) : 0;
   const porcentajeMeta = metaSegundos ? Math.min(100, resumen.estudiado / metaSegundos * 100) : 0;
   const fechaLunes = parseFecha(rango[0]);
-  const etiquetaSemana = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' }).format(fechaLunes);
+  const etiquetaSemana = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(fechaLunes);
 
   const barra = porcentaje => <View style={{ height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: T.panel2 }}>
     <View style={{ width: `${porcentaje}%`, height: '100%', borderRadius: 3, backgroundColor: T.accent }} />
@@ -54,30 +55,28 @@ export function PanelSeguimientoSemanal({ registros, tareas, eventos, rango, tem
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         <CalendarClock size={14} color={T.accent} />
-        <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Planificado y estudiado</Text>
+        <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Planificado y estudiado')}</Text>
       </View>
-      <Text style={{ color: T.muted, fontSize: 12 }}>Semana del {etiquetaSemana}</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Semana del') + ' '}{etiquetaSemana}</Text>
     </View>
     <View style={{ flexDirection: 'row', gap: 8 }}>
       <View style={{ flex: 1, padding: 9, borderBottomWidth: 1, borderColor: T.line }}>
-        <Text style={{ color: T.muted, fontSize: 12 }}>Planificado</Text>
+        <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Planificado')}</Text>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{formatearAcumulado(resumen.planificado * 60)}</Text>
       </View>
       <View style={{ flex: 1, padding: 9, borderBottomWidth: 1, borderColor: T.line }}>
-        <Text style={{ color: T.muted, fontSize: 12 }}>Estudiado</Text>
+        <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Estudiado')}</Text>
         <Text style={{ color: T.text, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{formatearAcumulado(resumen.estudiado)}</Text>
       </View>
     </View>
     {resumen.planificado > 0 && <View style={{ gap: 5 }}>
       {barra(porcentajePlan)}
-      <Text style={{ color: T.muted, fontSize: 12 }}>{Math.round(porcentajePlan)}% del tiempo estimado</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>{Math.round(porcentajePlan)}{tr('% del tiempo estimado')}</Text>
     </View>}
     {metaSegundos > 0 && <View style={{ gap: 5 }}>
       {barra(porcentajeMeta)}
-      <Text style={{ color: T.muted, fontSize: 12 }}>Meta semanal: {formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Meta semanal:') + ' '}{formatearAcumulado(metaSegundos)} · {Math.round(porcentajeMeta)}%</Text>
     </View>}
-    <Text title="Planificado suma las estimaciones de tareas (incluidas las completadas) y la duración de los eventos con hora, que pueden solaparse. Estudiado suma todas las sesiones, con o sin proyecto; las pausas no cuentan." style={{ color: T.muted, fontSize: 12, lineHeight: 17 }}>
-      Planificado: tareas y eventos con hora. Estudiado: todas las sesiones.
-    </Text>
+    <Text title={tr('Planificado suma las estimaciones de tareas (incluidas las completadas) y la duración de los eventos con hora, que pueden solaparse. Estudiado suma todas las sesiones, con o sin proyecto; las pausas no cuentan.')} style={{ color: T.muted, fontSize: 12, lineHeight: 17 }}>{tr('Planificado: tareas y eventos con hora. Estudiado: todas las sesiones.')}</Text>
   </View>;
 }

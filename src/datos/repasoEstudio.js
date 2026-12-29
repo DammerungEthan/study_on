@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { fechaKey, fechaValida, id, parseFecha } from './constantes';
 import { normalizarImagenesTarjeta, validarImagenesTarjeta } from './mediosTarjetas';
 
@@ -43,24 +44,24 @@ export const crearMazosProyecto = proyectos => (Array.isArray(proyectos) ? proye
   if (!proyecto || typeof proyecto.id !== 'string' || !proyecto.id) return [];
   const crear = (bloqueId, sufijo) => ({
     id: idMazoProyecto(proyecto.id, bloqueId),
-    nombre: `${proyecto.nombre || 'Proyecto'}${sufijo ? ` · ${sufijo}` : ' · General'}`.slice(0, 200),
+    nombre: `${proyecto.nombre || tr('Proyecto')}${sufijo ? ` · ${sufijo}` : tr(' · General')}`.slice(0, 200),
     notas: [], tipoMazo: 'proyecto', proyectoId: proyecto.id, bloqueId: bloqueId || null,
-    contextoMazoId: idMazoProyecto(proyecto.id, bloqueId), proyectoNombre: String(proyecto.nombre || 'Proyecto').slice(0, 200),
+    contextoMazoId: idMazoProyecto(proyecto.id, bloqueId), proyectoNombre: String(proyecto.nombre || tr('Proyecto')).slice(0, 200),
     proyectoArchivado: proyecto.archivado === true, proyectoCompletado: proyecto.completado === true
   });
-  return [crear(null, ''), ...(proyecto.bloques || []).filter(bloque => bloque && typeof bloque.id === 'string').map(bloque => crear(bloque.id, bloque.titulo || bloque.fecha || 'Bloque'))];
+  return [crear(null, ''), ...(proyecto.bloques || []).filter(bloque => bloque && typeof bloque.id === 'string').map(bloque => crear(bloque.id, bloque.titulo || bloque.fecha || tr('Bloque')))];
 });
 
-export const moverTarjetasDeBloqueAlMazoGeneral = ({ preguntas = [], historial = [], proyectoId, bloqueId, proyectoNombre = 'Proyecto' }) => {
+export const moverTarjetasDeBloqueAlMazoGeneral = ({ preguntas = [], historial = [], proyectoId, bloqueId, proyectoNombre = tr('Proyecto') }) => {
   const contextoMazoId = idMazoProyecto(proyectoId);
-  const contextoNombre = `${proyectoNombre} · General`.slice(0, 200);
+  const contextoNombre = tr('{0} · General', proyectoNombre).slice(0, 200);
   return {
     preguntas: preguntas.map(item => item.proyectoId === proyectoId && item.bloqueId === bloqueId ? { ...item, mazoId: contextoMazoId, asignaturaId: contextoMazoId, asignaturaNombre: contextoNombre, contextoMazoId, bloqueId: null } : item),
     historial: historial.map(item => item.proyectoId === proyectoId && item.bloqueId === bloqueId ? { ...item, mazoId: contextoMazoId, asignaturaId: contextoMazoId, contextoNombre, contextoMazoId, bloqueId: null } : item)
   };
 };
 
-export const trasladarTarjetasDeBloqueAProyecto = ({ preguntas = [], historial = [], proyectoOrigenId, proyectoDestinoId, proyectoDestinoNombre = 'Proyecto', bloqueId, bloqueTitulo = 'Bloque' }) => {
+export const trasladarTarjetasDeBloqueAProyecto = ({ preguntas = [], historial = [], proyectoOrigenId, proyectoDestinoId, proyectoDestinoNombre = tr('Proyecto'), bloqueId, bloqueTitulo = tr('Bloque') }) => {
   const contextoMazoId = idMazoProyecto(proyectoDestinoId, bloqueId);
   const contextoNombre = `${proyectoDestinoNombre} · ${bloqueTitulo}`.slice(0, 200);
   return {
@@ -69,8 +70,8 @@ export const trasladarTarjetasDeBloqueAProyecto = ({ preguntas = [], historial =
   };
 };
 
-export const desvincularTarjetasDeProyecto = ({ preguntas = [], historial = [], proyectoId, proyectoNombre = 'Proyecto' }) => {
-  const contextoNombre = `Proyecto anterior · ${proyectoNombre}`.slice(0, 200);
+export const desvincularTarjetasDeProyecto = ({ preguntas = [], historial = [], proyectoId, proyectoNombre = tr('Proyecto') }) => {
+  const contextoNombre = tr('Proyecto anterior · {0}', proyectoNombre).slice(0, 200);
   return {
     preguntas: preguntas.map(item => item.proyectoId === proyectoId ? { ...item, asignaturaNombre: item.asignaturaNombre || contextoNombre, proyectoId: null, bloqueId: null, contextoMazoId: item.asignaturaId || item.contextoMazoId || null } : item),
     historial: historial.map(item => item.proyectoId === proyectoId ? { ...item, contextoNombre: item.contextoNombre || contextoNombre, proyectoId: null, bloqueId: null, contextoMazoId: item.asignaturaId || item.contextoMazoId || null } : item)
@@ -154,9 +155,9 @@ export const normalizarHistorialRepasos = lista => (Array.isArray(lista) ? lista
 export const crearEventoRepaso = (pregunta, resultado, fecha = fechaKey(new Date())) => {
   const mazoId = idMazoDeTarjeta(pregunta);
   if (!pregunta || typeof pregunta.id !== 'string' || typeof mazoId !== 'string' || !mazoId) {
-    throw new Error('Solo se registra el repaso de una tarjeta vinculada a un mazo.');
+    throw new Error(tr('Solo se registra el repaso de una tarjeta vinculada a un mazo.'));
   }
-  if (!RESULTADOS_REPASO.includes(resultado) || !fechaValida(fecha)) throw new Error('El evento de repaso no es válido.');
+  if (!RESULTADOS_REPASO.includes(resultado) || !fechaValida(fecha)) throw new Error(tr('El evento de repaso no es válido.'));
   return { id: id(), preguntaId: pregunta.id, mazoId, asignaturaId: mazoId, proyectoId: pregunta.proyectoId || null, bloqueId: pregunta.bloqueId || null, contextoMazoId: pregunta.contextoMazoId || null, contextoNombre: pregunta.asignaturaNombre || '', fecha, resultado, nueva: Number(pregunta.intentos) === 0 };
 };
 
@@ -180,13 +181,13 @@ export const resumirActividadRepasos = (historial, asignaturaId, anio = new Date
 export const crearPreguntaEstudio = ({ asignatura, nota, tema, pista, tipoEjercicio, pregunta, respuesta, imagenesPregunta, imagenesRespuesta, oclusionesPregunta }, hoy = fechaKey(new Date())) => {
   const textoPregunta = String(pregunta || '').trim();
   const textoRespuesta = String(respuesta || '').trim();
-  if (!textoPregunta || !textoRespuesta) throw new Error('Escribe una pregunta y su respuesta antes de guardar.');
-  if (textoPregunta.length > LIMITE_TEXTO_PREGUNTA || textoRespuesta.length > LIMITE_TEXTO_RESPUESTA) throw new Error('El texto supera el límite permitido.');
-  if (String(pista || '').trim().length > 1000) throw new Error('La pista supera el límite de 1.000 caracteres.');
-  if (tipoEjercicio !== undefined && !TIPOS_EJERCICIO.includes(tipoEjercicio)) throw new Error('El tipo de ejercicio no es válido.');
+  if (!textoPregunta || !textoRespuesta) throw new Error(tr('Escribe una pregunta y su respuesta antes de guardar.'));
+  if (textoPregunta.length > LIMITE_TEXTO_PREGUNTA || textoRespuesta.length > LIMITE_TEXTO_RESPUESTA) throw new Error(tr('El texto supera el límite permitido.'));
+  if (String(pista || '').trim().length > 1000) throw new Error(tr('La pista supera el límite de 1.000 caracteres.'));
+  if (tipoEjercicio !== undefined && !TIPOS_EJERCICIO.includes(tipoEjercicio)) throw new Error(tr('El tipo de ejercicio no es válido.'));
   const medios = validarImagenesTarjeta(imagenesPregunta || [], imagenesRespuesta || []);
-  if (!asignatura || typeof asignatura.id !== 'string' || !asignatura.id.trim()) throw new Error('Selecciona una asignatura para guardar la pregunta.');
-  if (nota && (!Array.isArray(asignatura.notas) || !asignatura.notas.some(item => item?.id === nota.id))) throw new Error('La nota debe pertenecer a la asignatura seleccionada.');
+  if (!asignatura || typeof asignatura.id !== 'string' || !asignatura.id.trim()) throw new Error(tr('Selecciona una asignatura para guardar la pregunta.'));
+  if (nota && (!Array.isArray(asignatura.notas) || !asignatura.notas.some(item => item?.id === nota.id))) throw new Error(tr('La nota debe pertenecer a la asignatura seleccionada.'));
   return normalizarPreguntasEstudio([{
     id: id(), asignaturaId: asignatura?.id || null, asignaturaNombre: asignatura?.nombre || '',
     proyectoId: asignatura.tipoMazo === 'proyecto' ? asignatura.proyectoId : asignatura.vinculoTipo === 'proyecto' ? asignatura.vinculoId : null,
@@ -199,7 +200,7 @@ export const crearPreguntaEstudio = ({ asignatura, nota, tema, pista, tipoEjerci
 };
 
 export const actualizarPreguntaEstudio = (actual, valores) => {
-  if (!actual || typeof actual.id !== 'string') throw new Error('No se encontró la pregunta que quieres editar.');
+  if (!actual || typeof actual.id !== 'string') throw new Error(tr('No se encontró la pregunta que quieres editar.'));
   const editada = crearPreguntaEstudio(valores, actual.proximaRevision);
   return {
     ...actual,
@@ -247,8 +248,22 @@ export const resumirMazoEstudio = (preguntas, asignaturaId, hoy = fechaKey(new D
   };
 };
 
+// Devuelve la tarjeta a como estaba antes de la última calificación y retira su
+// evento. Si la tarjeta cambió desde entonces, no se toca nada.
+export const deshacerCalificacion = (datos, ultima, preguntaId) => {
+  const actual = (datos?.preguntasEstudio || []).find(item => item.id === preguntaId);
+  if (!ultima || ultima.preguntaId !== preguntaId || !actual || JSON.stringify(actual) !== JSON.stringify(ultima.despues)) {
+    throw new Error(tr('No hay una calificación que deshacer.'));
+  }
+  return {
+    ...datos,
+    historialRepasosEstudio: (datos.historialRepasosEstudio || []).filter(item => item.id !== ultima.eventoId),
+    preguntasEstudio: datos.preguntasEstudio.map(item => item.id === preguntaId ? ultima.antes : item)
+  };
+};
+
 export const calificarPregunta = (pregunta, resultado, hoy = fechaKey(new Date())) => {
-  if (!RESULTADOS_REPASO.includes(resultado)) throw new Error('La calificación no es válida.');
+  if (!RESULTADOS_REPASO.includes(resultado)) throw new Error(tr('La calificación no es válida.'));
   const actual = normalizarPreguntasEstudio([pregunta])[0];
   if (resultado === 'otra_vez') { const fechaAprendizaje = parseFecha(hoy); fechaAprendizaje.setDate(fechaAprendizaje.getDate() + 1); return { ...actual, aprendizajeHasta: Date.now() + 10 * 60 * 1000, proximaRevision: fechaKey(fechaAprendizaje), repeticiones: 0, intervaloDias: 0, intentos: actual.intentos + 1, errores: actual.errores + 1, ultimoResultado: resultado }; }
   const siguienteRepeticion = actual.repeticiones + 1;

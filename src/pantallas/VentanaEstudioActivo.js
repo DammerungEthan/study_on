@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, ChevronDown, Layers3, ListChecks, Plus, RotateCcw, Search, X } from 'lucide-react-native';
@@ -14,28 +15,30 @@ import { obtenerEstiloControles } from '../datos/presentacion';
 import { anioMapaPorDefecto } from '../datos/preferenciasMapa';
 import { leerGruposMazosAbiertos, guardarGruposMazosAbiertos, leerMetaDiariaMazo, resumirCuotaNuevasDiaria } from '../datos/preferenciasEstudioActivo';
 
+const ANCHO_CONTEO = 44;
 const vacio = { asignaturas: [], materias: [], proyectos: [], preguntas: [], historialRepasos: [], registrosAnuales: [], asignaturaId: null, crearMazoVinculo: null, tema: 'Violeta nocturno', estiloControles: 'clasico', tipografia: 'lato', escalaTexto: 100, reducirMovimiento: false };
 const MENSAJES_ESTUDIO_VALIDOS = new Set([
-  'La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.',
-  'Una nota importada no pertenece a esta asignatura.',
-  'El lote supera el límite de 5.000 tarjetas.',
-  'Una tarjeta duplicada cambió antes de importar. Actualiza la vista previa.',
-  'La nota no pertenece a esta asignatura.',
-  'Has alcanzado el límite de 5000 tarjetas.',
-  'La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.',
-  'La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.',
-  'La asignatura ya no está disponible.',
-  'El enunciado de tarjeta no es válido.',
-  'La respuesta de tarjeta no es válida.',
-  'La calificación de tarjeta no es válida.',
-  'El vínculo elegido ya no existe.',
-  'El mazo ya existe.',
-  'La materia seleccionada ya no está disponible.',
-  'El proyecto seleccionado ya no está disponible.'
+  tr('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.'),
+  tr('Una nota importada no pertenece a esta asignatura.'),
+  tr('El lote supera el límite de 5.000 tarjetas.'),
+  tr('Una tarjeta duplicada cambió antes de importar. Actualiza la vista previa.'),
+  tr('La nota no pertenece a esta asignatura.'),
+  tr('Has alcanzado el límite de 5000 tarjetas.'),
+  tr('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.'),
+  tr('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.'),
+  tr('La asignatura ya no está disponible.'),
+  tr('El enunciado de tarjeta no es válido.'),
+  tr('La respuesta de tarjeta no es válida.'),
+  tr('La calificación de tarjeta no es válida.'),
+  tr('El vínculo elegido ya no existe.'),
+  tr('El mazo ya existe.'),
+  tr('No hay una calificación que deshacer.'),
+  tr('La materia seleccionada ya no está disponible.'),
+  tr('El proyecto seleccionado ya no está disponible.')
 ]);
 const mensajeEstudioSeguro = error => MENSAJES_ESTUDIO_VALIDOS.has(error?.message)
   ? error.message
-  : 'No se guardó el cambio. Actualiza el mazo y vuelve a intentarlo.';
+  : tr('No se guardó el cambio. Actualiza el mazo y vuelve a intentarlo.');
 
 export function VentanaEstudioActivo() {
   const [contexto, setContexto] = useState(vacio);
@@ -87,7 +90,7 @@ export function VentanaEstudioActivo() {
   const cantidades = useMemo(() => contexto.asignaturas.map(asignatura => {
     const preguntas = contexto.preguntas.filter(item => item.asignaturaId === asignatura.id);
     const resumen = resumirMazoEstudio(preguntas, asignatura.id, fechaHoy);
-    return { id: asignatura.id, total: resumen.total, nuevas: resumen.nuevas, aprender: resumen.aprender.length, programadas: resumen.vencidas.length + resumen.programadas, porRepasar: resumen.vencidas.length + obtenerPreguntasAprenderDisponibles(preguntas, ahora).length };
+    return { id: asignatura.id, total: resumen.total, nuevas: resumen.nuevas, aprender: resumen.aprender.length, programadas: resumen.vencidas.length + resumen.programadas, vencidas: resumen.vencidas.length, porRepasar: resumen.vencidas.length + obtenerPreguntasAprenderDisponibles(preguntas, ahora).length };
   }), [contexto.asignaturas, contexto.preguntas, fechaHoy, ahora]);
   useEffect(() => {
     const actualizarFecha = () => { setFechaHoy(fechaKey(new Date())); setAhora(Date.now()); };
@@ -105,7 +108,7 @@ export function VentanaEstudioActivo() {
     const grupos = new Map();
     contexto.asignaturas.filter(item => item.vinculoTipo === 'asignatura').forEach(item => {
       const idGrupo = item.semestreId || 'sin-semestre';
-      if (!grupos.has(idGrupo)) grupos.set(idGrupo, { id: idGrupo, nombre: item.semestreNombre || (idGrupo === 'sin-semestre' ? 'Sin semestre' : 'Semestre'), items: [] });
+      if (!grupos.has(idGrupo)) grupos.set(idGrupo, { id: idGrupo, nombre: item.semestreNombre || (idGrupo === 'sin-semestre' ? tr('Sin semestre') : tr('Semestre')), items: [] });
       grupos.get(idGrupo).items.push(item);
     });
     return [...grupos.values()];
@@ -127,7 +130,7 @@ export function VentanaEstudioActivo() {
 
   useEffect(() => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
-    if (!api?.getStudyContext) { setError('Esta ventana necesita Study On para escritorio.'); setCargando(false); return undefined; }
+    if (!api?.getStudyContext) { setError(tr('Esta ventana necesita Study On para escritorio.')); setCargando(false); return undefined; }
     const quitar = api.onStudyUpdate?.(siguiente => {
       setContexto(siguiente || vacio);
       const idSiguiente = siguiente?.asignaturaId || (siguiente?.asignaturas?.some(item => item.id === asignaturaSeleccionadaRef.current) ? asignaturaSeleccionadaRef.current : siguiente?.asignaturas?.[0]?.id || null);
@@ -145,7 +148,7 @@ export function VentanaEstudioActivo() {
       setAsignaturaId(idInicial);
     }).catch(e => {
       console.error('No se pudo cargar el mazo de Estudio activo.', e?.name || 'Error');
-      setError('No se pudo cargar el mazo. Cierra y vuelve a abrir la ventana; tus tarjetas siguen guardadas.');
+      setError(tr('No se pudo cargar el mazo. Cierra y vuelve a abrir la ventana; tus tarjetas siguen guardadas.'));
     }).finally(() => setCargando(false));
     return () => quitar?.();
   }, []);
@@ -163,7 +166,7 @@ export function VentanaEstudioActivo() {
   };
   const abrirDialogoMazo = prefill => {
     const tipo = ['asignatura', 'proyecto'].includes(prefill?.tipo) ? prefill.tipo : 'ninguno';
-    setNombreMazoNuevo(prefill?.nombre ? `${prefill.nombre} · Tarjetas`.slice(0, 200) : '');
+    setNombreMazoNuevo(prefill?.nombre ? tr('{0} · Tarjetas', prefill.nombre).slice(0, 200) : '');
     setTipoVinculoMazo(tipo);
     setIdVinculoMazo(prefill?.id || '');
     setErrorCrearMazo('');
@@ -179,8 +182,8 @@ export function VentanaEstudioActivo() {
   }, [contexto.crearMazoVinculo]);
   const guardarMazoNuevo = async () => {
     const nombre = nombreMazoNuevo.trim();
-    if (!nombre || nombre.length > 200) { setErrorCrearMazo('Escribe un nombre de hasta 200 caracteres.'); return; }
-    if (tipoVinculoMazo !== 'ninguno' && !idVinculoMazo) { setErrorCrearMazo('Elige la materia o el proyecto que quieres vincular.'); return; }
+    if (!nombre || nombre.length > 200) { setErrorCrearMazo(tr('Escribe un nombre de hasta 200 caracteres.')); return; }
+    if (tipoVinculoMazo !== 'ninguno' && !idVinculoMazo) { setErrorCrearMazo(tr('Elige la materia o el proyecto que quieres vincular.')); return; }
     const idMazo = `mazo-${Date.now().toString(36)}-${id()}`;
     const mazo = { id: idMazo, nombre, vinculoTipo: tipoVinculoMazo === 'ninguno' ? null : tipoVinculoMazo, vinculoId: tipoVinculoMazo === 'ninguno' ? null : idVinculoMazo, creadoEn: Date.now() };
     setGuardandoMazo(true);
@@ -196,7 +199,7 @@ export function VentanaEstudioActivo() {
       setIdVinculoMazo('');
       setContexto(actual => actual.crearMazoVinculo ? { ...actual, crearMazoVinculo: null } : actual);
     } catch (e) {
-      setErrorCrearMazo(e.message || 'No se pudo crear el mazo. Conservamos el formulario para que lo intentes de nuevo.');
+      setErrorCrearMazo(e.message || tr('No se pudo crear el mazo. Conservamos el formulario para que lo intentes de nuevo.'));
     } finally { setGuardandoMazo(false); }
   };
   const valoresAccion = valores => ({
@@ -215,9 +218,10 @@ export function VentanaEstudioActivo() {
   const alEditar = (preguntaId, valores) => enviar({ tipo: 'editar', preguntaId, valores: valoresAccion(valores) });
   const alEliminar = preguntaId => enviar({ tipo: 'eliminar', preguntaId });
   const alCalificar = (preguntaId, resultado) => enviar({ tipo: 'calificar', preguntaId, resultado });
+  const alDeshacer = preguntaId => enviar({ tipo: 'deshacer', preguntaId });
   const alImportar = (id, operaciones) => enviar({ tipo: 'importar', asignaturaId: id, operaciones });
-  const seleccionarAsignatura = id => { asignaturaSeleccionadaRef.current = id; setAsignaturaId(id); setSeccion('mazo'); setVista('repasar'); };
-  const elegirPendientes = () => { setSeccion('pendientes'); setVista('explorar'); };
+  const seleccionarAsignatura = id => { setError(''); asignaturaSeleccionadaRef.current = id; setAsignaturaId(id); setSeccion('mazo'); setVista('repasar'); };
+  const elegirPendientes = () => { setError(''); setSeccion('pendientes'); setVista('explorar'); };
   const botonNav = (titulo, icono, activo, accion, detalle, clave = titulo) => {
     const Icono = icono;
     return <Pressable key={clave} dataSet={{ studyListRow: true }} onPress={accion} accessibilityRole="button" accessibilityState={{ selected: activo }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 10, backgroundColor: activo ? T.accent + '20' : 'transparent', borderWidth: 0, borderColor: 'transparent' }}><Icono size={14} color={activo ? T.accent : T.muted} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={detalle ? 1 : 2} style={{ color: T.text, fontSize: 12, lineHeight: 14, fontWeight: activo ? '800' : '600' }}>{titulo}</Text>{detalle ? <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{detalle}</Text> : null}</View></Pressable>;
@@ -226,10 +230,14 @@ export function VentanaEstudioActivo() {
   return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}>
     <BarraTituloVentana T={T} titulo="Study On" />
     <View style={{ flex: 1, flexDirection: 'row', minHeight: 0 }}>
-      <View style={{ width: 268, minWidth: 225, maxWidth: '38%', flexShrink: 0, borderRightWidth: 1, borderColor: T.line }}>
-        <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, backgroundColor: T.panel, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Mazos</Text><Pressable onPress={() => abrirDialogoMazo(null)} accessibilityRole="button" accessibilityLabel="Crear mazo" title="Crear mazo" dataSet={{ studyPlainButton: true }} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><Plus size={15} color={T.accent} /></Pressable></View>
+      <View style={{ width: 304, minWidth: 260, maxWidth: '42%', flexShrink: 0, borderRightWidth: 1, borderColor: T.line }}>
+        <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, backgroundColor: T.panel, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Mazos')}</Text><Pressable onPress={() => abrirDialogoMazo(null)} accessibilityRole="button" accessibilityLabel={tr('Crear mazo')} title={tr('Crear mazo')} dataSet={{ studyPlainButton: true }} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><Plus size={15} color={T.accent} /></Pressable></View>
         <View style={{ flex: 1, minHeight: 0, padding: 12, gap: 8 }}>
-        <View style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, borderRadius: 9, backgroundColor: T.input }}><Search size={13} color={T.muted} /><TextInput dataSet={{ studySearchInput: true }} value={busquedaMazos} onChangeText={setBusquedaMazos} placeholder="Buscar asignaturas o proyectos" placeholderTextColor={T.muted} accessibilityLabel="Buscar mazos" style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 12, paddingVertical: 7, outlineStyle: 'none' }} />{busquedaMazos ? <Pressable onPress={() => setBusquedaMazos('')} accessibilityRole="button" accessibilityLabel="Limpiar búsqueda de mazos" style={{ padding: 2 }}><X size={12} color={T.muted} /></Pressable> : null}</View>
+        <View style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, borderRadius: 9, backgroundColor: T.input }}><Search size={13} color={T.muted} /><TextInput dataSet={{ studySearchInput: true }} value={busquedaMazos} onChangeText={setBusquedaMazos} placeholder={tr('Buscar asignaturas o proyectos')} placeholderTextColor={T.muted} accessibilityLabel={tr('Buscar mazos')} style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 12, paddingVertical: 7, outlineStyle: 'none' }} />{busquedaMazos ? <Pressable onPress={() => setBusquedaMazos('')} accessibilityRole="button" accessibilityLabel={tr('Limpiar búsqueda de mazos')} style={{ padding: 2 }}><X size={12} color={T.muted} /></Pressable> : null}</View>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
+          <Text style={{ flex: 1, color: T.muted, fontSize: 11, fontWeight: '700' }}>{tr('Mazo')}</Text>
+          {[[tr('Nuevas'), tr('Nuevas hoy'), T.accentText], [tr('Apren.'), tr('Aprender'), T.orangeText], [tr('Repaso'), tr('Por repasar'), T.accent2Text]].map(([corto, largo, color]) => <Text key={corto} title={largo} numberOfLines={1} style={{ width: ANCHO_CONTEO, textAlign: 'right', color, fontSize: 11, fontWeight: '700' }}>{corto}</Text>)}
+        </View>
         <ScrollView dataSet={{ studyDeckSidebar: true }} contentContainerStyle={{ gap: 2, paddingBottom: 4 }}>
           {(() => {
             const universidadAbierta = gruposMazosAbiertos.universidad !== false || Boolean(consultaMazos);
@@ -243,21 +251,21 @@ export function VentanaEstudioActivo() {
               const meta = leerMetaDiariaMazo(item.id, typeof window !== 'undefined' ? window.localStorage : null);
               const cuota = resumirCuotaNuevasDiaria(contexto.historialRepasos, item.id, fechaHoy, meta);
               const nuevasDisponiblesHoy = Math.min(cantidad?.nuevas || 0, cuota.restantes);
+              const activo = seccion === 'mazo' && asignaturaId === item.id;
               const conteos = [
-                { etiqueta: 'Nuevas hoy', valor: nuevasDisponiblesHoy, color: T.accentText },
-                { etiqueta: 'Aprender', valor: cantidad?.aprender || 0, color: T.orangeText || '#ef9a45' },
-                { etiqueta: 'Programadas', valor: cantidad?.programadas || 0, color: T.accent2Text }
+                { etiqueta: tr('Nuevas hoy'), valor: nuevasDisponiblesHoy, color: T.accentText },
+                { etiqueta: tr('Aprender'), valor: cantidad?.aprender || 0, color: T.orangeText },
+                { etiqueta: tr('Por repasar'), valor: cantidad?.vencidas || 0, color: T.accent2Text }
               ];
-              return <View key={item.id} style={{ paddingVertical: 2 }}>
-                {botonNav(item.nombre, Layers3, seccion === 'mazo' && asignaturaId === item.id, () => seleccionarAsignatura(item.id), null, item.id)}
-                <View accessibilityRole="text" accessibilityLabel={conteos.map(conteo => `${conteo.etiqueta} ${conteo.valor}`).join(', ')} style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 30, paddingHorizontal: 1, paddingBottom: 3, gap: 8 }}>
-                  {conteos.map(conteo => <Text key={conteo.etiqueta} accessibilityLabel={`${conteo.etiqueta}: ${conteo.valor}`} title={`${conteo.etiqueta}: ${conteo.valor}`} style={{ color: conteo.color, fontSize: 11, lineHeight: 11, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{conteo.etiqueta === 'Nuevas hoy' ? 'N' : conteo.etiqueta[0]} {conteo.valor}</Text>)}
-                </View>
-              </View>;
+              const descripcion = `${item.nombre}. ${conteos.map(conteo => `${conteo.etiqueta}: ${conteo.valor}`).join(', ')}`;
+              return <Pressable key={item.id} dataSet={{ studyListRow: true }} onPress={() => seleccionarAsignatura(item.id)} accessibilityRole="button" accessibilityLabel={descripcion} accessibilityState={{ selected: activo }} title={descripcion} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10, backgroundColor: activo ? T.accent + '20' : 'transparent', borderWidth: 0, borderColor: 'transparent' }}>
+                <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 12, lineHeight: 15, fontWeight: activo ? '800' : '600' }}>{item.nombre}</Text>
+                {conteos.map(conteo => <Text key={conteo.etiqueta} style={{ width: ANCHO_CONTEO, textAlign: 'right', color: conteo.valor ? conteo.color : T.muted, fontSize: 12, fontWeight: conteo.valor ? '800' : '500', fontVariant: ['tabular-nums'] }}>{conteo.valor}</Text>)}
+              </Pressable>;
             };
-            const encabezadoGrupo = (clave, titulo, total, abierto, alternar, nivel = 0) => <Pressable key={clave} dataSet={{ studyDeckGroupHeading: true }} onPress={alternar} accessibilityRole="button" accessibilityState={{ expanded: abierto }} style={{ minHeight: nivel ? 29 : 31, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: nivel ? 0 : 5, paddingHorizontal: 5 + nivel * 8, borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}><ChevronDown size={11} color={T.muted} style={{ transform: [{ rotate: abierto ? '0deg' : '-90deg' }] }} /><Text style={{ flex: 1, color: T.muted, fontSize: nivel ? 9 : 10, fontWeight: '800', letterSpacing: 0.5 }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{total}</Text></Pressable>;
+            const encabezadoGrupo = (clave, titulo, total, abierto, alternar, nivel = 0) => <Pressable key={clave} dataSet={{ studyDeckGroupHeading: true }} onPress={alternar} accessibilityRole="button" accessibilityState={{ expanded: abierto }} style={{ minHeight: nivel ? 29 : 31, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: nivel ? 0 : 5, paddingHorizontal: 5 + nivel * 8, borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}><ChevronDown size={11} color={T.muted} style={{ transform: [{ rotate: abierto ? '0deg' : '-90deg' }] }} /><Text style={{ flex: 1, color: T.muted, fontSize: nivel ? 11 : 12, fontWeight: '800', letterSpacing: 0.5 }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{total}</Text></Pressable>;
             return <>
-              {encabezadoGrupo('universidad', 'UNIVERSIDAD', gruposSemestre.reduce((suma, grupo) => suma + grupo.items.length, 0), universidadAbierta, () => cambiarGrupoMazo('universidad', !universidadAbierta))}
+              {encabezadoGrupo('universidad', tr('UNIVERSIDAD'), gruposSemestre.reduce((suma, grupo) => suma + grupo.items.length, 0), universidadAbierta, () => cambiarGrupoMazo('universidad', !universidadAbierta))}
               {universidadAbierta && gruposSemestre.map((grupo, indice) => {
                 const items = grupo.items.filter(item => !consultaMazos || String(item.nombre || '').toLocaleLowerCase('es').includes(consultaMazos));
                 const contieneSeleccion = grupo.items.some(item => item.id === asignaturaId);
@@ -265,68 +273,68 @@ export function VentanaEstudioActivo() {
                 return <View key={grupo.id} style={{ gap: 3 }}>
                   {encabezadoGrupo(`semestre:${grupo.id}`, grupo.nombre, `${items.length}${consultaMazos ? `/${grupo.items.length}` : ''}`, abierto, () => cambiarGrupoMazo(`semestre:${grupo.id}`, !abierto), 1)}
                   {abierto && items.map(renderMazo)}
-                  {abierto && consultaMazos && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>Sin coincidencias.</Text>}
+                  {abierto && consultaMazos && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>{tr('Sin coincidencias.')}</Text>}
                 </View>;
               })}
-              {encabezadoGrupo('proyectos', 'PROYECTOS', `${activos.length + archivados.length}`, proyectosAbiertos, () => cambiarGrupoMazo('proyectos', !proyectosAbiertos))}
+              {encabezadoGrupo('proyectos', tr('PROYECTOS'), `${activos.length + archivados.length}`, proyectosAbiertos, () => cambiarGrupoMazo('proyectos', !proyectosAbiertos))}
               {proyectosAbiertos && [
-                { id: 'proyectos-activos', titulo: 'Activos', lista: activos, predeterminado: true },
-                { id: 'proyectos-archivados', titulo: 'Archivados', lista: archivados, predeterminado: false }
+                { id: 'proyectos-activos', titulo: tr('Activos'), lista: activos, predeterminado: true },
+                { id: 'proyectos-archivados', titulo: tr('Archivados'), lista: archivados, predeterminado: false }
               ].map(grupo => {
                 const items = grupo.lista.filter(item => !consultaMazos || String(item.nombre || '').toLocaleLowerCase('es').includes(consultaMazos));
                 const abierto = grupoAbierto(grupo.id, grupo.predeterminado, grupo.lista.some(item => item.id === asignaturaId));
                 return <View key={grupo.id} style={{ gap: 3 }}>
                   {encabezadoGrupo(grupo.id, grupo.titulo, `${items.length}${consultaMazos ? `/${grupo.lista.length}` : ''}`, abierto, () => cambiarGrupoMazo(grupo.id, !abierto), 1)}
                   {abierto && items.map(renderMazo)}
-                  {abierto && consultaMazos && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>Sin coincidencias.</Text>}
+                  {abierto && consultaMazos && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>{tr('Sin coincidencias.')}</Text>}
                 </View>;
               })}
               {mazosSinVinculo.length > 0 && <>
-                {encabezadoGrupo('sin-vinculo', 'SIN VINCULAR', mazosSinVinculo.length, grupoAbierto('sin-vinculo', true), () => cambiarGrupoMazo('sin-vinculo', !grupoAbierto('sin-vinculo', true)))}
+                {encabezadoGrupo('sin-vinculo', tr('SIN VINCULAR'), mazosSinVinculo.length, grupoAbierto('sin-vinculo', true), () => cambiarGrupoMazo('sin-vinculo', !grupoAbierto('sin-vinculo', true)))}
                 {grupoAbierto('sin-vinculo', true) && mazosSinVinculo.filter(item => !consultaMazos || String(item.nombre || '').toLocaleLowerCase('es').includes(consultaMazos)).map(renderMazo)}
               </>}
             </>;
           })()}
-          {!contexto.asignaturas.length && <Text style={{ color: T.muted, fontSize: 12, padding: 8 }}>Crea tu primer mazo con +.</Text>}
-          {pendientesMigracion.length > 0 && <>{<View style={{ height: 1, backgroundColor: T.line, marginVertical: 8 }} />}{botonNav('Asignar materias', ListChecks, seccion === 'pendientes', elegirPendientes, `${pendientesMigracion.length} tarjetas heredadas`)}</>}
+          {!contexto.asignaturas.length && <Text style={{ color: T.muted, fontSize: 12, padding: 8 }}>{tr('Crea tu primer mazo con +.')}</Text>}
+          {pendientesMigracion.length > 0 && <>{<View style={{ height: 1, backgroundColor: T.line, marginVertical: 8 }} />}{botonNav(tr('Asignar materias'), ListChecks, seccion === 'pendientes', elegirPendientes, tr('{0} tarjetas heredadas', pendientesMigracion.length))}</>}
         </ScrollView>
         </View>
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderColor: T.line }}>
-          <Pressable onPress={() => window.electronAPI?.returnToMainWindow?.().catch(e => { console.error('No se pudo volver a Study On.', e?.name || 'Error'); setError('No se pudo volver a Study On. Tus cambios de tarjetas se conservan; inténtalo de nuevo.'); })} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><ArrowLeft size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>Volver a Study On</Text></Pressable>
+          <Pressable onPress={() => window.electronAPI?.returnToMainWindow?.().catch(e => { console.error('No se pudo volver a Study On.', e?.name || 'Error'); setError(tr('No se pudo volver a Study On. Tus cambios de tarjetas se conservan; inténtalo de nuevo.')); })} accessibilityRole="button" style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10, borderRadius: 9, backgroundColor: T.panel }}><ArrowLeft size={14} color={T.muted} /><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{tr('Volver a Study On')}</Text></Pressable>
         </View>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 12 }}>
         {seccion === 'mazo' && asignaturaActual && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>{asignaturaActual.nombre}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{cantidades.find(item => item.id === asignaturaId)?.total || 0} {cantidades.find(item => item.id === asignaturaId)?.total === 1 ? 'tarjeta' : 'tarjetas'}</Text></View>
-          <Pressable onPress={() => setSolicitudCrearTarjeta(actual => actual + 1)} accessibilityRole="button" accessibilityLabel="Crear tarjeta" title="Crear tarjeta" style={{ minWidth: 118, minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 9, backgroundColor: T.accent }}><Plus size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>Crear tarjeta</Text></Pressable>
+          <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>{asignaturaActual.nombre}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{cantidades.find(item => item.id === asignaturaId)?.total || 0} {cantidades.find(item => item.id === asignaturaId)?.total === 1 ? tr('tarjeta') : tr('tarjetas')}</Text></View>
+          <Pressable onPress={() => setSolicitudCrearTarjeta(actual => actual + 1)} accessibilityRole="button" accessibilityLabel={tr('Crear tarjeta')} title={tr('Crear tarjeta')} style={{ minWidth: 118, minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 9, backgroundColor: T.accent }}><Plus size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Crear tarjeta')}</Text></Pressable>
         </View>}
-        {seccion === 'mazo' && asignaturaActual && <View style={{ flexDirection: 'row', gap: 16, borderBottomWidth: 1, borderColor: T.line }}>
+        {seccion === 'mazo' && asignaturaActual && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, borderBottomWidth: 1, borderColor: T.line }}>
           {[
-            { id: 'repasar', label: 'Repasar', value: cantidades.find(item => item.id === asignaturaId)?.porRepasar || 0, icon: RotateCcw },
-            { id: 'explorar', label: 'Explorar', value: cantidades.find(item => item.id === asignaturaId)?.total || 0, icon: ListChecks },
-            { id: 'importar', label: 'Importar', value: null, icon: Layers3 }
-          ].map(item => { const Icono = item.icon; const activo = vista === item.id; return <Pressable key={item.id} onPress={() => setVista(item.id)} accessibilityRole="tab" accessibilityState={{ selected: activo }} style={estiloPestana(T, activo)}><Icono size={14} color={activo ? T.accent : T.muted} /><Text style={{ color: activo ? T.text : T.muted, fontSize: 12, fontWeight: activo ? '800' : '600' }}>{item.label}</Text>{item.value !== null && <Text style={{ color: activo ? T.accentText : T.muted, fontSize: 12, fontWeight: '800' }}>{item.value}</Text>}</Pressable>; })}
+            { id: 'repasar', label: tr('Repasar'), value: cantidades.find(item => item.id === asignaturaId)?.porRepasar || 0, icon: RotateCcw },
+            { id: 'explorar', label: tr('Explorar'), value: cantidades.find(item => item.id === asignaturaId)?.total || 0, icon: ListChecks },
+            { id: 'importar', label: tr('Importar'), value: null, icon: Layers3 }
+          ].map(item => { const Icono = item.icon; const activo = vista === item.id; return <Pressable key={item.id} onPress={() => { setError(''); setVista(item.id); }} accessibilityRole="tab" accessibilityState={{ selected: activo }} style={estiloPestana(T, activo)}><Icono size={14} color={activo ? T.accent : T.muted} /><Text style={{ color: activo ? T.text : T.muted, fontSize: 12, fontWeight: activo ? '800' : '600' }}>{item.label}</Text>{item.value !== null && <Text style={{ color: activo ? T.accentText : T.muted, fontSize: 12, fontWeight: '800' }}>{item.value}</Text>}</Pressable>; })}
         </View>}
         {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
-        {cargando ? <Text style={{ color: T.muted, fontSize: 12, padding: 16 }}>Cargando tus mazos…</Text>
+        {cargando ? <Text style={{ color: T.muted, fontSize: 12, padding: 16 }}>{tr('Cargando tus mazos…')}</Text>
           : seccion === 'pendientes'
-            ? <PanelEstudioActivo key="migracion" T={T} C={C} preguntas={contexto.preguntas} asignaturas={contexto.asignaturas} historialRepasos={contexto.historialRepasos} modoMigracion vista={vista} solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alImportar={alImportar} />
+            ? <PanelEstudioActivo key="migracion" T={T} C={C} preguntas={contexto.preguntas} asignaturas={contexto.asignaturas} historialRepasos={contexto.historialRepasos} modoMigracion vista={vista} solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} />
             : asignaturaActual
-              ? <PanelEstudioActivo key={asignaturaId} T={T} C={C} preguntas={preguntasMazo} asignaturas={[asignaturaActual]} historialRepasos={contexto.historialRepasos} vista={vista} ocultarAsignatura solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alImportar={alImportar} />
-              : <View style={[C.panel, { padding: 24, alignItems: 'center', gap: 8 }]}><Layers3 size={22} color={T.accent} /><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>Selecciona un mazo</Text><Text style={{ color: T.muted, fontSize: 12, textAlign: 'center' }}>Elige uno en la lista o crea el primero con +.</Text></View>}
+              ? <PanelEstudioActivo key={asignaturaId} T={T} C={C} preguntas={preguntasMazo} asignaturas={[asignaturaActual]} historialRepasos={contexto.historialRepasos} vista={vista} ocultarAsignatura solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} />
+              : <View style={[C.panel, { padding: 24, alignItems: 'center', gap: 8 }]}><Layers3 size={22} color={T.accent} /><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Selecciona un mazo')}</Text><Text style={{ color: T.muted, fontSize: 12, textAlign: 'center' }}>{tr('Elige uno en la lista o crea el primero con +.')}</Text></View>}
         {(asignaturaActual || seccion === 'pendientes') && <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={cambiarAnioMapa} soloRepasos />}
       </ScrollView>
     </View>
     <Modal transparent animationType="fade" visible={dialogoCrearMazo} onRequestClose={cerrarDialogoMazo}>
       <Pressable onPress={cerrarDialogoMazo} style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ alignSelf: 'center', width: '100%', maxWidth: 460, padding: 20, gap: 13, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><Layers3 size={18} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>Crear mazo</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>Elige un nombre y, si quieres, vincúlalo a una materia o proyecto.</Text></View><Pressable onPress={cerrarDialogoMazo} disabled={guardandoMazo} accessibilityRole="button" accessibilityLabel="Cerrar creación de mazo" style={{ padding: 5 }}><X size={16} color={T.muted} /></Pressable></View>
-          <TextInput autoFocus value={nombreMazoNuevo} onChangeText={valor => { setNombreMazoNuevo(valor); setErrorCrearMazo(''); }} onSubmitEditing={guardarMazoNuevo} maxLength={200} placeholder="Nombre del mazo" placeholderTextColor={T.muted} accessibilityLabel="Nombre del mazo" style={[C.input, { fontSize: 13 }]} />
-          <View style={{ gap: 6 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>Vincular a</Text><select aria-label="Vincular mazo a" value={tipoVinculoMazo} onChange={evento => { setTipoVinculoMazo(evento.target.value); setIdVinculoMazo(''); setErrorCrearMazo(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="ninguno">Sin vínculo</option><option value="asignatura">Materia</option><option value="proyecto">Proyecto</option></select></View>
-          {tipoVinculoMazo !== 'ninguno' && <select aria-label={tipoVinculoMazo === 'asignatura' ? 'Materia para vincular' : 'Proyecto para vincular'} value={idVinculoMazo} onChange={evento => { setIdVinculoMazo(evento.target.value); setErrorCrearMazo(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="">Selecciona {tipoVinculoMazo === 'asignatura' ? 'una materia' : 'un proyecto'}</option>{(tipoVinculoMazo === 'asignatura' ? contexto.materias : contexto.proyectos).map(item => <option key={item.id} value={item.id}>{item.nombre}{item.semestreNombre ? ` · ${item.semestreNombre}` : ''}{item.archivado ? ' · Archivado' : ''}</option>)}</select>}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><Layers3 size={18} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>{tr('Crear mazo')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>{tr('Elige un nombre y, si quieres, vincúlalo a una materia o proyecto.')}</Text></View><Pressable onPress={cerrarDialogoMazo} disabled={guardandoMazo} accessibilityRole="button" accessibilityLabel={tr('Cerrar creación de mazo')} style={{ padding: 5 }}><X size={16} color={T.muted} /></Pressable></View>
+          <TextInput autoFocus value={nombreMazoNuevo} onChangeText={valor => { setNombreMazoNuevo(valor); setErrorCrearMazo(''); }} onSubmitEditing={guardarMazoNuevo} maxLength={200} placeholder={tr('Nombre del mazo')} placeholderTextColor={T.muted} accessibilityLabel={tr('Nombre del mazo')} style={[C.input, { fontSize: 13 }]} />
+          <View style={{ gap: 6 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{tr('Vincular a')}</Text><select aria-label={tr('Vincular mazo a')} value={tipoVinculoMazo} onChange={evento => { setTipoVinculoMazo(evento.target.value); setIdVinculoMazo(''); setErrorCrearMazo(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="ninguno">{tr('Sin vínculo')}</option><option value="asignatura">{tr('Materia')}</option><option value="proyecto">{tr('Proyecto')}</option></select></View>
+          {tipoVinculoMazo !== 'ninguno' && <select aria-label={tipoVinculoMazo === 'asignatura' ? tr('Materia para vincular') : tr('Proyecto para vincular')} value={idVinculoMazo} onChange={evento => { setIdVinculoMazo(evento.target.value); setErrorCrearMazo(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="">{tr('Selecciona') + ' '}{tipoVinculoMazo === 'asignatura' ? tr('una materia') : tr('un proyecto')}</option>{(tipoVinculoMazo === 'asignatura' ? contexto.materias : contexto.proyectos).map(item => <option key={item.id} value={item.id}>{item.nombre}{item.semestreNombre ? ` · ${item.semestreNombre}` : ''}{item.archivado ? tr(' · Archivado') : ''}</option>)}</select>}
           {errorCrearMazo ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{errorCrearMazo}</Text> : null}
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}><Pressable onPress={cerrarDialogoMazo} disabled={guardandoMazo} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Cancelar</Text></Pressable><Pressable onPress={guardarMazoNuevo} disabled={guardandoMazo} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 9, backgroundColor: T.accent, opacity: guardandoMazo ? .65 : 1 }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{guardandoMazo ? 'Creando…' : 'Crear mazo'}</Text></Pressable></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}><Pressable onPress={cerrarDialogoMazo} disabled={guardandoMazo} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Cancelar')}</Text></Pressable><Pressable onPress={guardarMazoNuevo} disabled={guardandoMazo} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 9, backgroundColor: T.accent, opacity: guardandoMazo ? .65 : 1 }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{guardandoMazo ? tr('Creando…') : tr('Crear mazo')}</Text></Pressable></View>
         </Pressable>
       </Pressable>
     </Modal>

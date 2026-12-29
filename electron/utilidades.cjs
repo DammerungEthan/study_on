@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 const path = require('node:path');
 
 function crearOpcionesDialogoGuardar(opciones = {}, carpetaDocumentos) {
@@ -6,7 +7,7 @@ function crearOpcionesDialogoGuardar(opciones = {}, carpetaDocumentos) {
     .map(filtro => ({ name: filtro.name.slice(0, 80), extensions: filtro.extensions.filter(ext => /^[a-z0-9]{1,8}$/i.test(ext)).slice(0, 10) }))
     .filter(filtro => filtro.extensions.length) : [];
   const defaultPath = typeof opciones.defaultPath === 'string' ? path.basename(opciones.defaultPath) : 'Study On';
-  return { title: 'Guardar archivo', defaultPath: path.join(carpetaDocumentos, defaultPath), filters: filtros };
+  return { title: tr('Guardar archivo'), defaultPath: path.join(carpetaDocumentos, defaultPath), filters: filtros };
 }
 
 function resolverRutaProtocolo(carpetaWeb, rutaSolicitada) {

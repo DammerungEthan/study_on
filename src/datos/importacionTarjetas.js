@@ -1,11 +1,12 @@
+import { tr } from '../i18n';
 export const LIMITE_ARCHIVO_IMPORTACION_TARJETAS = 2 * 1024 * 1024;
 export const LIMITE_FILAS_IMPORTACION_TARJETAS = 5000;
 export const SEPARADORES_IMPORTACION = [',', ';', '\t', '|'];
 const TIPOS_EJERCICIO = ['recordar', 'explicar', 'comparar', 'resolver', 'aplicar'];
 
 export function parsearTextoTabular(contenido, separador = ',') {
-  if (typeof contenido !== 'string') throw new Error('El archivo no contiene texto UTF-8 válido.');
-  if (typeof separador !== 'string' || separador.length !== 1 || ['"', '\r', '\n'].includes(separador)) throw new Error('El separador debe ser un carácter.');
+  if (typeof contenido !== 'string') throw new Error(tr('El archivo no contiene texto UTF-8 válido.'));
+  if (typeof separador !== 'string' || separador.length !== 1 || ['"', '\r', '\n'].includes(separador)) throw new Error(tr('El separador debe ser un carácter.'));
   const texto = contenido.replace(/^\uFEFF/, '');
   const filas = [];
   let fila = [];
@@ -18,9 +19,9 @@ export function parsearTextoTabular(contenido, separador = ',') {
     const vacia = fila.every(valor => !valor.trim());
     const comentario = (fila[0] || '').trimStart().startsWith('#');
     if (!vacia && !comentario) {
-      if (fila.length > 40) throw new Error('Una fila supera el límite de 40 columnas.');
+      if (fila.length > 40) throw new Error(tr('Una fila supera el límite de 40 columnas.'));
       filas.push(fila);
-      if (filas.length > LIMITE_FILAS_IMPORTACION_TARJETAS) throw new Error('El archivo supera el límite de 5.000 filas.');
+      if (filas.length > LIMITE_FILAS_IMPORTACION_TARJETAS) throw new Error(tr('El archivo supera el límite de 5.000 filas.'));
     }
     fila = [];
   };
@@ -37,18 +38,18 @@ export function parsearTextoTabular(contenido, separador = ',') {
       else if (caracter === '\n' || caracter === '\r') {
         if (caracter === '\r' && texto[indice + 1] === '\n') indice += 1;
         guardarFila();
-      } else if (!/\s/.test(caracter)) throw new Error('Hay texto inesperado después de cerrar comillas.');
+      } else if (!/\s/.test(caracter)) throw new Error(tr('Hay texto inesperado después de cerrar comillas.'));
       continue;
     }
     if (caracter === '"' && campo.length === 0) dentroComillas = true;
-    else if (caracter === '"' ) throw new Error('Hay comillas dentro de un campo sin escapar.');
+    else if (caracter === '"' ) throw new Error(tr('Hay comillas dentro de un campo sin escapar.'));
     else if (caracter === separador) guardarCampo();
     else if (caracter === '\n' || caracter === '\r') {
       if (caracter === '\r' && texto[indice + 1] === '\n') indice += 1;
       guardarFila();
     } else campo += caracter;
   }
-  if (dentroComillas) throw new Error('El archivo termina dentro de un campo entrecomillado.');
+  if (dentroComillas) throw new Error(tr('El archivo termina dentro de un campo entrecomillado.'));
   if (campo.length || fila.length || comillaCerrada) guardarFila();
   return filas;
 }
@@ -77,12 +78,12 @@ const normalizarDuplicado = texto => String(texto || '').normalize('NFKC').trim(
 export function previsualizarImportacionTarjetas({
   filas, encabezado = false, columnas = {}, asignatura, notas = [], preguntasExistentes = [], politica = 'ignorar'
 }) {
-  if (!Array.isArray(filas) || !asignatura?.id) throw new Error('Selecciona una asignatura antes de previsualizar la importación.');
-  if (!['ignorar', 'actualizar', 'nueva'].includes(politica)) throw new Error('La política de duplicados no es válida.');
+  if (!Array.isArray(filas) || !asignatura?.id) throw new Error(tr('Selecciona una asignatura antes de previsualizar la importación.'));
+  if (!['ignorar', 'actualizar', 'nueva'].includes(politica)) throw new Error(tr('La política de duplicados no es válida.'));
   const inicio = encabezado ? 1 : 0;
   const indicePregunta = Number(columnas.pregunta);
   const indiceRespuesta = Number(columnas.respuesta);
-  if (!Number.isInteger(indicePregunta) || !Number.isInteger(indiceRespuesta) || indicePregunta === indiceRespuesta) throw new Error('Selecciona columnas distintas para pregunta y respuesta.');
+  if (!Number.isInteger(indicePregunta) || !Number.isInteger(indiceRespuesta) || indicePregunta === indiceRespuesta) throw new Error(tr('Selecciona columnas distintas para pregunta y respuesta.'));
   const notaIndice = columnas.nota === '' || columnas.nota === null || columnas.nota === undefined ? null : Number(columnas.nota);
   const indiceTema = columnas.tema === '' || columnas.tema === null || columnas.tema === undefined ? null : Number(columnas.tema);
   const indicePista = columnas.pista === '' || columnas.pista === null || columnas.pista === undefined ? null : Number(columnas.pista);
@@ -107,15 +108,15 @@ export function previsualizarImportacionTarjetas({
     const tipoEjercicio = valorTipo || 'recordar';
     let nota = null;
     let problema = '';
-    if (!textoPregunta || !textoRespuesta) problema = 'Falta pregunta o respuesta.';
-    else if (textoPregunta.length > 10000 || textoRespuesta.length > 20000) problema = 'Pregunta o respuesta supera el límite de texto.';
-    else if (indiceTema !== null && String(fila[indiceTema] || '').trim().length > 200) problema = 'El tema supera 200 caracteres.';
-    else if (pista.length > 1000) problema = 'La pista supera 1.000 caracteres.';
-    else if (!TIPOS_EJERCICIO.includes(tipoEjercicio)) problema = 'El tipo de ejercicio no es válido; usa recordar, explicar, comparar, resolver o aplicar.';
+    if (!textoPregunta || !textoRespuesta) problema = tr('Falta pregunta o respuesta.');
+    else if (textoPregunta.length > 10000 || textoRespuesta.length > 20000) problema = tr('Pregunta o respuesta supera el límite de texto.');
+    else if (indiceTema !== null && String(fila[indiceTema] || '').trim().length > 200) problema = tr('El tema supera 200 caracteres.');
+    else if (pista.length > 1000) problema = tr('La pista supera 1.000 caracteres.');
+    else if (!TIPOS_EJERCICIO.includes(tipoEjercicio)) problema = tr('El tipo de ejercicio no es válido; usa recordar, explicar, comparar, resolver o aplicar.');
     if (!problema && notaIndice !== null && String(fila[notaIndice] || '').trim()) {
       const valorNota = String(fila[notaIndice]).trim();
       const candidatas = notas.filter(item => item.id === valorNota || item.titulo.trim().toLocaleLowerCase() === valorNota.toLocaleLowerCase());
-      if (candidatas.length !== 1) problema = 'La nota no existe o el título es ambiguo en esta asignatura.';
+      if (candidatas.length !== 1) problema = tr('La nota no existe o el título es ambiguo en esta asignatura.');
       else nota = candidatas[0];
     }
     const registro = {
@@ -131,7 +132,7 @@ export function previsualizarImportacionTarjetas({
     const operacion = { tipo: existente ? 'actualizar' : 'crear', preguntaId: existente?.id, asignaturaId: asignatura.id, notaId: nota?.id || null, tema: registro.tema, pista, tipoEjercicio, pregunta: textoPregunta, respuesta: textoRespuesta };
     const duplicadoNuevo = clavesNuevas.get(clave);
     registro.duplicado = Boolean(existente || duplicadoNuevo);
-    registro.accionDuplicado = !registro.duplicado ? '' : politica === 'ignorar' ? 'Se ignorará' : politica === 'actualizar' ? 'Se actualizará conservando el progreso' : 'Se añadirá como tarjeta nueva';
+    registro.accionDuplicado = !registro.duplicado ? '' : politica === 'ignorar' ? tr('Se ignorará') : politica === 'actualizar' ? tr('Se actualizará conservando el progreso') : tr('Se añadirá como tarjeta nueva');
     const claveOperacion = existente ? 'existente:' + existente.id : duplicadoNuevo || 'nueva:' + numeroFila;
     if ((existente || duplicadoNuevo) && politica === 'ignorar') { ignoradas += 1; continue; }
     if ((existente || duplicadoNuevo) && politica === 'actualizar') {

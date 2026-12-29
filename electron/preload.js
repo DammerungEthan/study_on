@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// El proceso de escritorio usa el mismo idioma que la interfaz.
+try { ipcRenderer.send('idioma:interfaz', window.localStorage.getItem('study-on-idioma')); } catch { /* sin almacenamiento: español */ }
+
 contextBridge.exposeInMainWorld('electronAPI', {
   // La sincronización con GitHub es experimental: solo se muestra si se pide.
   githubSyncVisible: process.env.STUDY_ON_GITHUB_SYNC === '1',

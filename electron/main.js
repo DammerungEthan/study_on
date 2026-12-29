@@ -1,3 +1,4 @@
+const { tr, fijarIdioma } = require('./i18n.cjs');
 const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session, Notification, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -7,7 +8,7 @@ const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const { crearOpcionesDialogoGuardar, resolverRutaProtocolo, esOrigenApp, clasificarErrorEscritura, mostrarVentanaPantallaCompleta } = require('./utilidades.cjs');
 const { destinoRespaldo, sincronizarRespaldo } = require('./sincronizar-respaldo.cjs');
-const { exportarHtmlPdf } = require('./exportar-pdf.cjs');
+const { exportarHtmlPdf, limpiarTemporalesPdf } = require('./exportar-pdf.cjs');
 const { importarApkg, MAX_BYTES_APKG } = require('./importar-apkg.cjs');
 const { observarCambios } = require('./vigilancia.cjs');
 const { instalarCierreSeguro } = require('./cierre-seguro.cjs');
@@ -58,7 +59,7 @@ function instalarEventosMarco(ventana) {
 function obtenerVentanaControlada(evento) {
   comprobarEmisorApp(evento);
   const ventana = BrowserWindow.fromWebContents(evento.sender);
-  if (!ventana || ![ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion, ventanaNotasProyecto].includes(ventana)) throw new Error('Ventana no autorizada para controlar su marco.');
+  if (!ventana || ![ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion, ventanaNotasProyecto].includes(ventana)) throw new Error(tr('Ventana no autorizada para controlar su marco.'));
   return ventana;
 }
 const ARCHIVO_TOKEN_GITHUB = () => path.join(app.getPath('userData'), 'github-token.enc');
@@ -87,7 +88,7 @@ async function asegurarAlmacenamientoPrivadoLinux() {
   for (const archivo of [ARCHIVO_TOKEN_GITHUB(), ARCHIVO_CONFIG_GITHUB()]) {
     try {
       const informacion = await fs.promises.lstat(archivo);
-      if (!informacion.isFile()) throw new Error(`El archivo de configuración ${path.basename(archivo)} no es un archivo regular.`);
+      if (!informacion.isFile()) throw new Error(tr('El archivo de configuración {0} no es un archivo regular.', path.basename(archivo)));
       await fs.promises.chmod(archivo, 0o600);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
@@ -111,15 +112,16 @@ const POLITICA_CSP = [
   "form-action 'self'"
 ].join('; ');
 
+ipcMain.on('idioma:interfaz', (_evento, valor) => fijarIdioma(valor));
 ipcMain.handle('enlace:externo', async (evento, entrada) => {
   comprobarEmisorApp(evento);
   if (ventanaPrincipal && evento.sender !== ventanaPrincipal.webContents && evento.sender !== ventanaEstudioActivo?.webContents && evento.sender !== ventanaConfiguracion?.webContents && evento.sender !== ventanaNotasProyecto?.webContents) {
-    throw new Error('Ventana no autorizada para abrir enlaces.');
+    throw new Error(tr('Ventana no autorizada para abrir enlaces.'));
   }
-  if (typeof entrada !== 'string' || entrada.length > 2048) throw new Error('Enlace no válido.');
+  if (typeof entrada !== 'string' || entrada.length > 2048) throw new Error(tr('Enlace no válido.'));
   let destino;
-  try { destino = new URL(entrada); } catch { throw new Error('Enlace no válido.'); }
-  if (!['http:', 'https:', 'mailto:'].includes(destino.protocol) || (destino.protocol !== 'mailto:' && !destino.hostname)) throw new Error('Tipo de enlace no permitido.');
+  try { destino = new URL(entrada); } catch { throw new Error(tr('Enlace no válido.')); }
+  if (!['http:', 'https:', 'mailto:'].includes(destino.protocol) || (destino.protocol !== 'mailto:' && !destino.hostname)) throw new Error(tr('Tipo de enlace no permitido.'));
   await shell.openExternal(destino.href);
   return true;
 });
@@ -129,7 +131,7 @@ ipcMain.handle('ventana:control', (evento, accion) => {
   if (accion === 'minimizar') ventana.minimize();
   else if (accion === 'maximizar') ventana.isMaximized() ? ventana.unmaximize() : ventana.maximize();
   else if (accion === 'cerrar') ventana.close();
-  else throw new Error('Control de ventana no válido.');
+  else throw new Error(tr('Control de ventana no válido.'));
   return { maximizada: ventana.isMaximized() };
 });
 ipcMain.handle('ventana:estado', evento => {
@@ -138,30 +140,30 @@ ipcMain.handle('ventana:estado', evento => {
 
 function comprobarEmisorApp(evento) {
   if (!evento.senderFrame || !evento.sender.mainFrame || evento.senderFrame !== evento.sender.mainFrame) {
-    throw new Error('La solicitud IPC debe originarse en el documento principal de Study On.');
+    throw new Error(tr('La solicitud IPC debe originarse en el documento principal de Study On.'));
   }
   if (!esOrigenApp(evento.senderFrame.url)) {
-    throw new Error('Origen no autorizado para esta operación.');
+    throw new Error(tr('Origen no autorizado para esta operación.'));
   }
 }
 
 function comprobarEmisorVentanaEstudio(evento) {
   comprobarEmisorApp(evento);
   if (!ventanaEstudioActivo || evento.sender !== ventanaEstudioActivo.webContents) {
-    throw new Error('Esta operación solo está disponible desde la ventana de Estudio activo.');
+    throw new Error(tr('Esta operación solo está disponible desde la ventana de Estudio activo.'));
   }
 }
 
 function comprobarEmisorVentanaConfiguracion(evento) {
   comprobarEmisorApp(evento);
   if (!ventanaConfiguracion || evento.sender !== ventanaConfiguracion.webContents) {
-    throw new Error('Esta operación solo está disponible desde Configuración.');
+    throw new Error(tr('Esta operación solo está disponible desde Configuración.'));
   }
 }
 
 function comprobarEmisorVentanaNotasProyecto(evento) {
   comprobarEmisorApp(evento);
-  if (!ventanaNotasProyecto || evento.sender !== ventanaNotasProyecto.webContents) throw new Error('Esta operación solo está disponible desde la ventana de apuntes del proyecto.');
+  if (!ventanaNotasProyecto || evento.sender !== ventanaNotasProyecto.webContents) throw new Error(tr('Esta operación solo está disponible desde la ventana de apuntes del proyecto.'));
 }
 
 function aplicarEscalaInterfaz() {
@@ -196,7 +198,7 @@ function abrirVentanaConfiguracion(entrada) {
     height: 840,
     minWidth: 760,
     minHeight: 620,
-    title: 'Configuración · Study On',
+    title: tr('Configuración · Study On'),
     frame: false,
     center: true,
     parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
@@ -235,7 +237,7 @@ function abrirVentanaConfiguracion(entrada) {
 
 ipcMain.handle('configuracion:abrir', (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede abrir Configuración.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede abrir Configuración.'));
   return Boolean(abrirVentanaConfiguracion(entrada));
 });
 
@@ -246,25 +248,25 @@ ipcMain.handle('configuracion:contexto', evento => {
 
 ipcMain.handle('configuracion:actualizar', (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede actualizar Configuración.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede actualizar Configuración.'));
   return actualizarContextoConfiguracion(entrada);
 });
 
 ipcMain.handle('configuracion:accion', async (evento, entrada) => {
   comprobarEmisorVentanaConfiguracion(evento);
-  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error('La ventana principal ya no está disponible.');
+  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error(tr('La ventana principal ya no está disponible.'));
   const accion = normalizarAccionConfiguracion(entrada);
   const confirmaciones = {
-    desconectar: { message: '¿Desconectar GitHub?', detail: 'Se eliminará el token guardado de forma segura. La copia remota permanece en el repositorio.' },
-    restaurar: { message: '¿Restaurar desde GitHub?', detail: 'Los datos locales actuales serán reemplazados por la copia del repositorio privado.' },
-    reemplazar: { message: '¿Reemplazar el respaldo remoto?', detail: 'La copia actual de este equipo reemplazará la versión remota. GitHub conservará las versiones previas en el historial.' },
-    importar: { message: '¿Importar este respaldo?', detail: 'Los datos locales actuales se reemplazarán por el contenido del archivo seleccionado.' },
-    restablecer: { message: '¿Restaurar las preferencias predeterminadas?', detail: 'Se restablecerán apariencia, pestaña inicial, temporizador, música, accesibilidad, métricas y sincronización. Los datos académicos y archivos musicales no se modificarán.' }
+    desconectar: { message: tr('¿Desconectar GitHub?'), detail: tr('Se eliminará el token guardado de forma segura. La copia remota permanece en el repositorio.') },
+    restaurar: { message: tr('¿Restaurar desde GitHub?'), detail: tr('Los datos locales actuales serán reemplazados por la copia del repositorio privado.') },
+    reemplazar: { message: tr('¿Reemplazar el respaldo remoto?'), detail: tr('La copia actual de este equipo reemplazará la versión remota. GitHub conservará las versiones previas en el historial.') },
+    importar: { message: tr('¿Importar este respaldo?'), detail: tr('Los datos locales actuales se reemplazarán por el contenido del archivo seleccionado.') },
+    restablecer: { message: tr('¿Restaurar las preferencias predeterminadas?'), detail: tr('Se restablecerán apariencia, pestaña inicial, temporizador, música, accesibilidad, métricas y sincronización. Los datos académicos y archivos musicales no se modificarán.') }
   };
   if (confirmaciones[accion.tipo]) {
     const resultado = await dialog.showMessageBox(ventanaConfiguracion, {
-      type: 'warning', title: 'Confirmar acción', ...confirmaciones[accion.tipo],
-      buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true
+      type: 'warning', title: tr('Confirmar acción'), ...confirmaciones[accion.tipo],
+      buttons: [tr('Cancelar'), tr('Continuar')], defaultId: 0, cancelId: 0, noLink: true
     });
     if (resultado.response !== 1) return { enviada: false, cancelada: true };
     accion.tipo = `${accion.tipo}Confirmado`;
@@ -277,8 +279,8 @@ ipcMain.handle('configuracion:accion', async (evento, entrada) => {
 
 ipcMain.handle('configuracion:responder-accion', (evento, respuesta) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede confirmar una acción de Configuración.');
-  if (!respuesta || typeof respuesta.solicitudId !== 'string' || respuesta.solicitudId.length > 80) throw new Error('La confirmación de Configuración no es válida.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede confirmar una acción de Configuración.'));
+  if (!respuesta || typeof respuesta.solicitudId !== 'string' || respuesta.solicitudId.length > 80) throw new Error(tr('La confirmación de Configuración no es válida.'));
   return { recibida: solicitudesConfiguracionPendientes.resolver(respuesta.solicitudId, respuesta) };
 });
 
@@ -324,7 +326,7 @@ function abrirVentanaEstudioActivo(entrada) {
     height: 820,
     minWidth: 760,
     minHeight: 560,
-    title: 'Estudio activo · Study On',
+    title: tr('Estudio activo · Study On'),
     frame: false,
     parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
     show: false,
@@ -372,7 +374,7 @@ function abrirVentanaNotasProyecto(entrada) {
   }
   const ventana = new BrowserWindow({
     width: 1120, height: 820, minWidth: 700, minHeight: 520,
-    title: `Apuntes · ${contextoNotasProyecto.proyecto?.nombre || 'Proyecto'} · Study On`,
+    title: tr('Apuntes · {0} · Study On', contextoNotasProyecto.proyecto?.nombre || 'Proyecto'),
     frame: false,
     parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
     show: false, backgroundColor: '#12121D', autoHideMenuBar: true,
@@ -405,12 +407,12 @@ function abrirVentanaNotasProyecto(entrada) {
 
 ipcMain.handle('notas-proyecto:abrir', (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo Study On puede abrir los apuntes del proyecto.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo Study On puede abrir los apuntes del proyecto.'));
   return Boolean(abrirVentanaNotasProyecto(entrada));
 });
 ipcMain.handle('notas-proyecto:actualizar', (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo Study On puede actualizar el contexto de apuntes.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo Study On puede actualizar el contexto de apuntes.'));
   contextoNotasProyecto = normalizarContextoNotasProyecto(entrada);
   if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed()) ventanaNotasProyecto.setTitle(`Apuntes · ${contextoNotasProyecto.proyecto.nombre} · Study On`);
   if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed() && !ventanaNotasProyecto.webContents.isLoading()) ventanaNotasProyecto.webContents.send('notas-proyecto:actualizar', contextoNotasProyecto);
@@ -430,7 +432,7 @@ function solicitarGuardadoYCierreNotasProyecto(volver) {
 }
 ipcMain.handle('notas-proyecto:cerrar', evento => {
   comprobarEmisorApp(evento);
-  if (!ventanaNotasProyecto || evento.sender !== ventanaNotasProyecto.webContents && evento.sender !== ventanaPrincipal?.webContents) throw new Error('Ventana no autorizada para cerrar el apunte.');
+  if (!ventanaNotasProyecto || evento.sender !== ventanaNotasProyecto.webContents && evento.sender !== ventanaPrincipal?.webContents) throw new Error(tr('Ventana no autorizada para cerrar el apunte.'));
   return solicitarGuardadoYCierreNotasProyecto(false);
 });
 ipcMain.handle('notas-proyecto:volver', evento => {
@@ -444,7 +446,7 @@ ipcMain.handle('notas-proyecto:confirmar-cierre', (evento, respuesta) => {
   solicitudCierreNotasProyectoPendiente = false;
   const recibida = solicitudesNotasProyectoPendientes.resolver(solicitudId, {
     ok: respuesta.ok === true,
-    error: typeof respuesta.error === 'string' ? respuesta.error.slice(0, 300) : 'No se pudo guardar el apunte.'
+    error: typeof respuesta.error === 'string' ? respuesta.error.slice(0, 300) : tr('No se pudo guardar el apunte.')
   });
   if (!recibida || respuesta.ok !== true || !ventanaNotasProyecto || ventanaNotasProyecto.isDestroyed()) return false;
   cierreNotasProyectoSolicitado = true;
@@ -467,14 +469,14 @@ ipcMain.on('notas-proyecto:color', (evento, entrada) => {
     comprobarEmisorVentanaNotasProyecto(evento);
     const colores = new Set(['blanco', 'marfil', 'gris', 'azul', 'arena', 'salvia', 'noche', 'azulNoche', 'bosque']);
     const nota = contextoNotasProyecto.proyecto.notas.find(item => item.id === entrada?.notaId);
-    if (!nota || !colores.has(entrada.colorHoja)) throw new Error('El color del apunte no es válido.');
+    if (!nota || !colores.has(entrada.colorHoja)) throw new Error(tr('El color del apunte no es válido.'));
     if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) ventanaPrincipal.webContents.send('notas-proyecto:color', { proyectoId: contextoNotasProyecto.proyecto.id, notaId: nota.id, colorHoja: entrada.colorHoja });
   } catch (error) { console.warn('Se descartó un cambio de color no válido para el apunte.', error?.name || 'Error'); }
 });
 
 ipcMain.handle('estudio:abrir', (evento, contexto) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede abrir un mazo.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede abrir un mazo.'));
   return Boolean(abrirVentanaEstudioActivo(contexto));
 });
 
@@ -486,49 +488,49 @@ ipcMain.handle('estudio:contexto', evento => {
 ipcMain.handle('estudio:importar-apkg', async evento => {
   comprobarEmisorVentanaEstudio(evento);
   const resultado = await dialog.showOpenDialog(ventanaEstudioActivo, {
-    title: 'Importar mazo Anki',
+    title: tr('Importar mazo Anki'),
     properties: ['openFile'],
-    filters: [{ name: 'Mazos Anki', extensions: ['apkg'] }]
+    filters: [{ name: tr('Mazos Anki'), extensions: ['apkg'] }]
   });
   if (resultado.canceled || !resultado.filePaths?.[0]) return { cancelado: true };
   const archivo = resultado.filePaths[0];
   const metadata = await fs.promises.stat(archivo);
-  if (!metadata.isFile() || metadata.size > MAX_BYTES_APKG) throw new Error('El archivo .apkg supera el límite de 75 MB.');
+  if (!metadata.isFile() || metadata.size > MAX_BYTES_APKG) throw new Error(tr('El archivo .apkg supera el límite de 75 MB.'));
   const contenido = await fs.promises.readFile(archivo);
   return importarApkg(contenido);
 });
 
 ipcMain.handle('estudio:actualizar', (evento, contexto) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede actualizar los mazos.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede actualizar los mazos.'));
   return actualizarContextoEstudioActivo(contexto);
 });
 
 ipcMain.handle('estudio:accion', (evento, entrada) => {
   comprobarEmisorVentanaEstudio(evento);
-  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error('La ventana principal ya no está disponible.');
+  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error(tr('La ventana principal ya no está disponible.'));
   const accion = normalizarAccionEstudio(entrada);
   const preguntaActual = contextoEstudioActivo.preguntas.find(item => item.id === accion.preguntaId);
   if (accion.tipo === 'crear-mazo') {
-    if (contextoEstudioActivo.asignaturas.some(item => item.id === accion.mazo.id)) throw new Error('Ya existe un mazo con este identificador.');
-    if (accion.mazo.vinculoTipo === 'asignatura' && !contextoEstudioActivo.materias.some(item => item.id === accion.mazo.vinculoId)) throw new Error('La materia seleccionada ya no está disponible.');
-    if (accion.mazo.vinculoTipo === 'proyecto' && !contextoEstudioActivo.proyectos.some(item => item.id === accion.mazo.vinculoId)) throw new Error('El proyecto seleccionado ya no está disponible.');
+    if (contextoEstudioActivo.asignaturas.some(item => item.id === accion.mazo.id)) throw new Error(tr('Ya existe un mazo con este identificador.'));
+    if (accion.mazo.vinculoTipo === 'asignatura' && !contextoEstudioActivo.materias.some(item => item.id === accion.mazo.vinculoId)) throw new Error(tr('La materia seleccionada ya no está disponible.'));
+    if (accion.mazo.vinculoTipo === 'proyecto' && !contextoEstudioActivo.proyectos.some(item => item.id === accion.mazo.vinculoId)) throw new Error(tr('El proyecto seleccionado ya no está disponible.'));
   } else if (accion.tipo === 'importar') {
     const asignatura = contextoEstudioActivo.asignaturas.find(item => item.id === accion.asignaturaId);
-    if (!asignatura) throw new Error('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.');
-    if (accion.operaciones.some(item => item.notaId && !asignatura.notas.some(nota => nota.id === item.notaId))) throw new Error('Una nota importada no pertenece a esta asignatura.');
-    if (accion.operaciones.filter(item => item.tipo === 'crear').length + contextoEstudioActivo.preguntas.length > 5000) throw new Error('El lote supera el límite de 5.000 tarjetas.');
+    if (!asignatura) throw new Error(tr('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.'));
+    if (accion.operaciones.some(item => item.notaId && !asignatura.notas.some(nota => nota.id === item.notaId))) throw new Error(tr('Una nota importada no pertenece a esta asignatura.'));
+    if (accion.operaciones.filter(item => item.tipo === 'crear').length + contextoEstudioActivo.preguntas.length > 5000) throw new Error(tr('El lote supera el límite de 5.000 tarjetas.'));
     for (const item of accion.operaciones.filter(item => item.tipo === 'actualizar')) {
       const existente = contextoEstudioActivo.preguntas.find(pregunta => pregunta.id === item.preguntaId);
-      if (!existente || existente.asignaturaId !== accion.asignaturaId) throw new Error('Una tarjeta duplicada cambió antes de importar. Actualiza la vista previa.');
+      if (!existente || existente.asignaturaId !== accion.asignaturaId) throw new Error(tr('Una tarjeta duplicada cambió antes de importar. Actualiza la vista previa.'));
     }
   } else if (accion.tipo === 'crear' || accion.tipo === 'editar') {
-    if (!contextoEstudioActivo.asignaturas.some(item => item.id === accion.asignaturaId)) throw new Error('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.');
+    if (!contextoEstudioActivo.asignaturas.some(item => item.id === accion.asignaturaId)) throw new Error(tr('La asignatura ya no está disponible. Actualiza la ventana e inténtalo de nuevo.'));
     const asignatura = contextoEstudioActivo.asignaturas.find(item => item.id === accion.asignaturaId);
-    if (accion.notaId && !asignatura.notas.some(nota => nota.id === accion.notaId)) throw new Error('La nota no pertenece a esta asignatura.');
-    if (accion.tipo === 'crear' && contextoEstudioActivo.preguntas.length >= 5000) throw new Error('Has alcanzado el límite de 5000 tarjetas.');
-    if (accion.tipo === 'editar' && !preguntaActual) throw new Error('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.');
-  } else if (!preguntaActual) throw new Error('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.');
+    if (accion.notaId && !asignatura.notas.some(nota => nota.id === accion.notaId)) throw new Error(tr('La nota no pertenece a esta asignatura.'));
+    if (accion.tipo === 'crear' && contextoEstudioActivo.preguntas.length >= 5000) throw new Error(tr('Has alcanzado el límite de 5000 tarjetas.'));
+    if (accion.tipo === 'editar' && !preguntaActual) throw new Error(tr('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.'));
+  } else if (!preguntaActual) throw new Error(tr('La tarjeta ya no existe. Actualiza la ventana e inténtalo de nuevo.'));
   const solicitudId = crypto.randomUUID();
   return solicitudesEstudioPendientes.crear(solicitudId, 15000, () => {
     ventanaPrincipal.webContents.send('estudio:accion', { ...accion, solicitudId });
@@ -537,19 +539,19 @@ ipcMain.handle('estudio:accion', (evento, entrada) => {
 
 ipcMain.handle('estudio:responder-accion', (evento, respuesta) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede confirmar un cambio de tarjetas.');
-  if (!respuesta || typeof respuesta.solicitudId !== 'string' || respuesta.solicitudId.length > 80) throw new Error('La confirmación del cambio no es válida.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede confirmar un cambio de tarjetas.'));
+  if (!respuesta || typeof respuesta.solicitudId !== 'string' || respuesta.solicitudId.length > 80) throw new Error(tr('La confirmación del cambio no es válida.'));
   return { recibida: solicitudesEstudioPendientes.resolver(respuesta.solicitudId, respuesta) };
 });
 
 ipcMain.handle('temporizador:actualizar', (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede actualizar el temporizador.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede actualizar el temporizador.'));
   if (entrada && entrada.mode === 'countdown' && entrada.running === true && (typeof entrada.sessionId !== 'string' || !entrada.sessionId || entrada.sessionId.length > 100
     || !Number.isInteger(entrada.durationSec) || entrada.durationSec < 60 || entrada.durationSec > 86400
     || !Number.isFinite(entrada.inicioTramo) || entrada.inicioTramo <= 0
     || !Number.isFinite(entrada.tiempoAcumuladoMs) || entrada.tiempoAcumuladoMs < 0)) {
-    throw new Error('El estado del temporizador no es válido.');
+    throw new Error(tr('El estado del temporizador no es válido.'));
   }
   if (temporizadorSistema) clearTimeout(temporizadorSistema);
   temporizadorSistema = null;
@@ -568,7 +570,7 @@ ipcMain.handle('temporizador:actualizar', (evento, entrada) => {
     let notificacionNativa = false;
     try {
       if (Notification.isSupported()) {
-        new Notification({ title: 'Study On', body: 'Terminó el temporizador. Vuelve a la app para revisar tu sesión.', silent: true }).show();
+        new Notification({ title: 'Study On', body: tr('Terminó el temporizador. Vuelve a la app para revisar tu sesión.'), silent: true }).show();
         notificacionNativa = true;
       }
     } catch (error) { console.warn('No se pudo mostrar la notificación del temporizador.', error?.name || 'Error'); }
@@ -590,10 +592,10 @@ ipcMain.handle('musica:listar', async evento => {
 
 ipcMain.handle('musica:playlist', async (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede organizar la biblioteca musical.');
-  if (!entrada || typeof entrada.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(entrada.id)) throw new Error('La playlist solicitada no es válida.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede organizar la biblioteca musical.'));
+  if (!entrada || typeof entrada.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(entrada.id)) throw new Error(tr('La playlist solicitada no es válida.'));
   const biblioteca = await leerBibliotecaMusica();
-  if (!biblioteca.pistas.some(pista => pista.id === entrada.id)) throw new Error('La pista ya no está en la biblioteca.');
+  if (!biblioteca.pistas.some(pista => pista.id === entrada.id)) throw new Error(tr('La pista ya no está en la biblioteca.'));
   const actualizada = { ...biblioteca, playlists: alternarPistaEnPlaylist(biblioteca.playlists, entrada.id, entrada.playlist) };
   await guardarBibliotecaMusica(actualizada);
   return actualizada;
@@ -601,23 +603,23 @@ ipcMain.handle('musica:playlist', async (evento, entrada) => {
 
 ipcMain.handle('musica:importar', async evento => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede importar música.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede importar música.'));
   const seleccion = await dialog.showOpenDialog(ventanaPrincipal, {
-    title: 'Importar música local', properties: ['openFile'],
-    filters: [{ name: 'Audio compatible', extensions: ['mp3', 'wav', 'ogg'] }]
+    title: tr('Importar música local'), properties: ['openFile'],
+    filters: [{ name: tr('Audio compatible'), extensions: ['mp3', 'wav', 'ogg'] }]
   });
   if (seleccion.canceled || !seleccion.filePaths?.[0]) return { cancelada: true };
   const origen = seleccion.filePaths[0];
   const extension = path.extname(origen).toLowerCase();
-  if (!EXTENSIONES_AUDIO.has(extension)) throw new Error('Formato no compatible. Selecciona MP3, WAV u OGG.');
+  if (!EXTENSIONES_AUDIO.has(extension)) throw new Error(tr('Formato no compatible. Selecciona MP3, WAV u OGG.'));
   const informacion = await fs.promises.stat(origen);
-  if (!informacion.isFile() || informacion.size < 16) throw new Error('El archivo no parece ser una pista de audio válida.');
-  if (informacion.size > MAX_BYTES_PISTA_MUSICA) throw new Error('La pista supera el límite de 100 MB.');
+  if (!informacion.isFile() || informacion.size < 16) throw new Error(tr('El archivo no parece ser una pista de audio válida.'));
+  if (informacion.size > MAX_BYTES_PISTA_MUSICA) throw new Error(tr('La pista supera el límite de 100 MB.'));
   const archivo = await fs.promises.open(origen, 'r');
   const cabecera = Buffer.alloc(16);
   try { await archivo.read(cabecera, 0, cabecera.length, 0); }
   finally { await archivo.close(); }
-  if (!detectarTipoAudio(extension, cabecera)) throw new Error('La extensión no coincide con el contenido de audio admitido.');
+  if (!detectarTipoAudio(extension, cabecera)) throw new Error(tr('La extensión no coincide con el contenido de audio admitido.'));
   const idPista = crypto.randomUUID();
   const destino = path.join(CARPETA_MUSICA_LOCAL(), `${idPista}${extension}`);
   await crearDirectorioPrivadoLinux(CARPETA_MUSICA_LOCAL());
@@ -632,9 +634,9 @@ ipcMain.handle('musica:importar', async evento => {
 
 ipcMain.handle('musica:importar-carpeta', async evento => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede importar música.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede importar música.'));
   const seleccion = await dialog.showOpenDialog(ventanaPrincipal, {
-    title: 'Importar carpeta de música', properties: ['openDirectory']
+    title: tr('Importar carpeta de música'), properties: ['openDirectory']
   });
   if (seleccion.canceled || !seleccion.filePaths?.[0]) return { cancelada: true };
   const exploracion = await listarArchivosAudio(seleccion.filePaths[0], EXTENSIONES_AUDIO, { maxEntradas: 5000, maxPistas: 100 });
@@ -680,17 +682,17 @@ ipcMain.handle('musica:importar-carpeta', async evento => {
     }
   } catch {
     await Promise.all(archivosCopiados.map(archivo => fs.promises.unlink(archivo).catch(() => {})));
-    throw new Error('No se pudo guardar la biblioteca musical. Revisa el espacio disponible y los permisos.');
+    throw new Error(tr('No se pudo guardar la biblioteca musical. Revisa el espacio disponible y los permisos.'));
   }
   return { pistas: nuevas, omitidas: Object.values(razones).reduce((total, cantidad) => total + cantidad, 0), razones, limiteAlcanzado: exploracion.limiteAlcanzado };
 });
 
 ipcMain.handle('musica:eliminar', async (evento, idPista) => {
   comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error('Solo la ventana principal puede administrar la biblioteca musical.');
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede administrar la biblioteca musical.'));
   const biblioteca = await leerBibliotecaMusica();
   const entrada = biblioteca.pistas.find(item => item.id === idPista);
-  if (!entrada) throw new Error('La pista ya no está en la biblioteca.');
+  if (!entrada) throw new Error(tr('La pista ya no está en la biblioteca.'));
   await fs.promises.unlink(path.join(CARPETA_MUSICA_LOCAL(), `${entrada.id}${entrada.extension}`)).catch(error => { if (error.code !== 'ENOENT') throw error; });
   await guardarBibliotecaMusica({
     pistas: biblioteca.pistas.filter(item => item.id !== entrada.id),
@@ -925,16 +927,16 @@ ipcMain.handle('github:status', async evento => {
 ipcMain.handle('github:conectar', async (evento, tokenEntrada) => {
   comprobarEmisorApp(evento);
   const token = String(tokenEntrada || '').trim();
-  if (token.length < 20) throw new Error('Pega un token personal de acceso de GitHub válido.');
+  if (token.length < 20) throw new Error(tr('Pega un token personal de acceso de GitHub válido.'));
   if (typeof safeStorage.isAsyncEncryptionAvailable !== 'function' || !await safeStorage.isAsyncEncryptionAvailable()) {
-    throw new Error('No hay una bóveda segura del sistema disponible para guardar el token.');
+    throw new Error(tr('No hay una bóveda segura del sistema disponible para guardar el token.'));
   }
   if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text') {
-    throw new Error('Linux no tiene una bóveda de contraseñas activa. Configura GNOME Keyring, KWallet o Secret Service y vuelve a intentarlo.');
+    throw new Error(tr('Linux no tiene una bóveda de contraseñas activa. Configura GNOME Keyring, KWallet o Secret Service y vuelve a intentarlo.'));
   }
 
   const repo = await solicitudGithub(`/repos/${REPOSITORIO_GITHUB.owner}/${REPOSITORIO_GITHUB.repo}`, token);
-  if (repo.private !== true) throw new Error('El repositorio configurado no es privado; no se guardó el token.');
+  if (repo.private !== true) throw new Error(tr('El repositorio configurado no es privado; no se guardó el token.'));
   const branch = repo.default_branch || 'main';
   const cifrado = await safeStorage.encryptStringAsync(token);
   await crearDirectorioPrivadoLinux(app.getPath('userData'));
@@ -956,14 +958,14 @@ ipcMain.handle('github:desconectar', async evento => {
 ipcMain.handle('github:sincronizar', async (evento, { contenido, forzar = false } = {}) => {
   comprobarEmisorApp(evento);
   const token = await leerTokenGithub();
-  if (!token) throw new Error('Conecta primero tu cuenta/token de GitHub.');
-  if (typeof contenido !== 'string' || !contenido) throw new Error('No hay datos de Study On para sincronizar.');
-  if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error('El respaldo supera el máximo de 50 MB para esta sincronización. Reduce o exporta aparte las imágenes grandes.');
+  if (!token) throw new Error(tr('Conecta primero tu cuenta/token de GitHub.'));
+  if (typeof contenido !== 'string' || !contenido) throw new Error(tr('No hay datos de Study On para sincronizar.'));
+  if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error(tr('El respaldo supera el máximo de 50 MB para esta sincronización. Reduce o exporta aparte las imágenes grandes.'));
   let paquete;
-  try { paquete = JSON.parse(contenido); } catch { throw new Error('El respaldo de Study On no es un JSON válido.'); }
+  try { paquete = JSON.parse(contenido); } catch { throw new Error(tr('El respaldo de Study On no es un JSON válido.')); }
   if (paquete?.formato !== 'study-on-respaldo' || paquete.version !== 1
     || !paquete.datos || typeof paquete.datos !== 'object' || Array.isArray(paquete.datos)) {
-    throw new Error('El contenido no tiene el formato de respaldo de Study On.');
+    throw new Error(tr('El contenido no tiene el formato de respaldo de Study On.'));
   }
 
   const config = await leerConfigGithub();
@@ -978,26 +980,26 @@ ipcMain.handle('github:sincronizar', async (evento, { contenido, forzar = false 
 ipcMain.handle('github:descargar', async evento => {
   comprobarEmisorApp(evento);
   const token = await leerTokenGithub();
-  if (!token) throw new Error('Conecta primero tu cuenta/token de GitHub.');
+  if (!token) throw new Error(tr('Conecta primero tu cuenta/token de GitHub.'));
   const config = await leerConfigGithub();
   const branch = config.branch || 'main';
   const archivo = await obtenerArchivoGithub(token, branch);
-  if (!archivo) throw new Error('Todavía no hay un respaldo de Study On en GitHub.');
-  if (Number(archivo.size) > MAX_BYTES_RESPALDO) throw new Error('El respaldo de GitHub supera el límite de 50 MB.');
+  if (!archivo) throw new Error(tr('Todavía no hay un respaldo de Study On en GitHub.'));
+  if (Number(archivo.size) > MAX_BYTES_RESPALDO) throw new Error(tr('El respaldo de GitHub supera el límite de 50 MB.'));
   let contenido;
   if (archivo.content && archivo.encoding === 'base64') {
     const codificado = archivo.content.replace(/\s/g, '');
     if (codificado.length > Math.ceil(MAX_BYTES_RESPALDO / 3) * 4 + 4096) {
-      throw new Error('El respaldo codificado de GitHub supera el límite de 50 MB.');
+      throw new Error(tr('El respaldo codificado de GitHub supera el límite de 50 MB.'));
     }
     contenido = Buffer.from(codificado, 'base64').toString('utf8');
   } else {
     const urlRaw = `https://api.github.com/repos/${REPOSITORIO_GITHUB.owner}/${REPOSITORIO_GITHUB.repo}/contents/${RUTA_RESPALDO_GITHUB}?ref=${encodeURIComponent(branch)}`;
     const { respuesta, texto } = await solicitarTextoConTiempo(fetch, urlRaw, { headers: { Accept: 'application/vnd.github.raw+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Study-On-Desktop' } });
-    if (!respuesta.ok) throw new Error(`No se pudo descargar el respaldo (HTTP ${respuesta.status}).`);
+    if (!respuesta.ok) throw new Error(tr('No se pudo descargar el respaldo (HTTP {0}).', respuesta.status));
     contenido = texto;
   }
-  if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error('El respaldo de GitHub supera el límite de 50 MB.');
+  if (Buffer.byteLength(contenido, 'utf8') > MAX_BYTES_RESPALDO) throw new Error(tr('El respaldo de GitHub supera el límite de 50 MB.'));
   const hashContenido = crypto.createHash('sha256').update(contenido).digest('hex');
   await guardarConfigGithub({ ...config, destino: destinoRespaldo(REPOSITORIO_GITHUB, RUTA_RESPALDO_GITHUB), branch, lastSha: archivo.sha, lastPayloadHash: hashContenido, lastSyncedAt: new Date().toISOString() });
   return { contenido };
@@ -1482,6 +1484,7 @@ async function abrirVentana() {
 
 app.whenReady().then(async () => {
   await asegurarAlmacenamientoPrivadoLinux();
+  await limpiarTemporalesPdf(path.join(app.getPath('userData'), 'temp'));
   configurarPermisosSesion();
   registrarProtocoloLocal();
   await abrirVentana();
@@ -1498,7 +1501,9 @@ app.on('window-all-closed', () => app.quit());
 ipcMain.handle('save-file', async (event, { options, content } = {}) => {
   comprobarEmisorApp(event);
   if (typeof content !== 'string') return { success: false, errorCode: 'escritura' };
-  if (Buffer.byteLength(content, 'utf8') > MAX_BYTES_RESPALDO) return { success: false, errorCode: 'limite' };
+  // Cifrado y en base64, un respaldo de 50 MB ocupa un tercio más.
+  const limite = content.startsWith('{"formato":"study-on-cifrado"') ? Math.ceil(MAX_BYTES_RESPALDO / 3) * 4 + 1024 : MAX_BYTES_RESPALDO;
+  if (Buffer.byteLength(content, 'utf8') > limite) return { success: false, errorCode: 'limite' };
   try {
     const ventana = BrowserWindow.fromWebContents(event.sender);
     const resultado = ventana
@@ -1562,7 +1567,7 @@ ipcMain.handle('katex-css', async evento => {
 ipcMain.handle('export-pdf', async (event, { html, options } = {}) => {
   comprobarEmisorApp(event);
   if (typeof html !== 'string' || Buffer.byteLength(html, 'utf8') > 50 * 1024 * 1024) {
-    throw new Error('El contenido PDF no es válido o supera el límite de 50 MB.');
+    throw new Error(tr('El contenido PDF no es válido o supera el límite de 50 MB.'));
   }
   const ventanaPadre = BrowserWindow.fromWebContents(event.sender);
   const resultado = ventanaPadre

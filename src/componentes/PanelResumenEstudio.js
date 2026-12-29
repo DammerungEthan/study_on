@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { formatearAcumulado } from '../datos/normalizacion';
@@ -17,11 +18,11 @@ const TarjetaEstadistica = memo(function TarjetaEstadistica({ titulo, valor, Ico
 });
 
 const DEFINICION_METRICA = {
-  anio: 'Suma las sesiones registradas entre el 1 de enero y el 31 de diciembre del año actual. Incluye el tramo activo del temporizador; las pausas no suman.',
-  mes: 'Suma las sesiones registradas desde el primer día del mes actual. Incluye el tramo activo del temporizador; las pausas no suman.',
-  semana: 'Suma las sesiones registradas de lunes a domingo de esta semana. Incluye el tramo activo del temporizador; las pausas no suman.',
-  dia: 'Suma las sesiones registradas hoy. Incluye el tramo activo del temporizador; las pausas no suman.',
-  racha: 'Días consecutivos con al menos una sesión registrada; la racha empieza hoy o ayer.'
+  anio: tr('Suma las sesiones registradas entre el 1 de enero y el 31 de diciembre del año actual. Incluye el tramo activo del temporizador; las pausas no suman.'),
+  mes: tr('Suma las sesiones registradas desde el primer día del mes actual. Incluye el tramo activo del temporizador; las pausas no suman.'),
+  semana: tr('Suma las sesiones registradas de lunes a domingo de esta semana. Incluye el tramo activo del temporizador; las pausas no suman.'),
+  dia: tr('Suma las sesiones registradas hoy. Incluye el tramo activo del temporizador; las pausas no suman.'),
+  racha: tr('Días consecutivos con al menos una sesión registrada; la racha empieza hoy o ayer.')
 };
 
 export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, rangos, temporizador, racha, T, C, compacto, iconos, preferenciasMetricas }) {
@@ -40,11 +41,11 @@ export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, ra
     return [periodo, segundos];
   })), [registros, rangos, temporizador?.target?.fecha, segundosEnCurso]);
   const definiciones = {
-    anio: ['Este año', formatearAcumulado(acumulados.anio), iconos.anio, T.accent],
-    mes: ['Este mes', formatearAcumulado(acumulados.mes), iconos.mes, T.accent2],
-    semana: ['Esta semana', formatearAcumulado(acumulados.semana), iconos.semana, T.orange],
-    dia: ['Hoy', formatearAcumulado(acumulados.dia), iconos.dia, T.pink],
-    racha: ['Racha', `${racha} ${racha === 1 ? 'día' : 'días'}`, iconos.racha, T.accent2]
+    anio: [tr('Este año'), formatearAcumulado(acumulados.anio), iconos.anio, T.accent],
+    mes: [tr('Este mes'), formatearAcumulado(acumulados.mes), iconos.mes, T.accent2],
+    semana: [tr('Esta semana'), formatearAcumulado(acumulados.semana), iconos.semana, T.orange],
+    dia: [tr('Hoy'), formatearAcumulado(acumulados.dia), iconos.dia, T.pink],
+    racha: [tr('Racha'), `${racha} ${racha === 1 ? tr('día') : tr('días')}`, iconos.racha, T.accent2]
   };
   const visibles = preferenciasMetricas?.visibles || Object.keys(definiciones);
   const orden = preferenciasMetricas?.orden || Object.keys(definiciones);
@@ -133,13 +134,13 @@ export function PanelResumenEstudio({
   const elementosVisibles = elementos.map(elemento => {
     if (elemento.tipo === 'masTiempo' && asignaturasOrdenadas) return {
       ...elemento,
-      valor: masAtencion?.nombre || 'Sin datos',
-      detalle: masAtencion?.segundos ? `Histórico · ${formatearAcumulado(masAtencion.segundos)}` : 'Sin tiempo registrado'
+      valor: masAtencion?.nombre || tr('Sin datos'),
+      detalle: masAtencion?.segundos ? tr('Histórico · {0}', formatearAcumulado(masAtencion.segundos)) : tr('Sin tiempo registrado')
     };
     if (elemento.tipo === 'menosTiempo' && asignaturasOrdenadas) return {
       ...elemento,
-      valor: menosAtencion?.nombre || 'Sin asignaturas',
-      detalle: menosAtencion?.segundos ? `Histórico · ${formatearAcumulado(menosAtencion.segundos)}` : 'Sin sesiones aún'
+      valor: menosAtencion?.nombre || tr('Sin asignaturas'),
+      detalle: menosAtencion?.segundos ? tr('Histórico · {0}', formatearAcumulado(menosAtencion.segundos)) : tr('Sin sesiones aún')
     };
     return elemento;
   });

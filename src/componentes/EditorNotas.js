@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { AlignCenter, AlignLeft, AlignRight, Bold, FileDown, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, PaintBucket, Palette, Redo2, Sigma, Table2, Trash2, Type, Underline, Undo2 } from 'lucide-react-native';
@@ -37,10 +38,10 @@ class LimiteErroresEditor extends React.Component {
         color: this.props.T.text,
         fontSize: 14,
         fontWeight: '800'
-      }}>No se pudo abrir esta nota</Text><Text style={{
+      }}>{tr('No se pudo abrir esta nota')}</Text><Text style={{
         color: this.props.T.muted,
         fontSize: 12
-      }}>Ocurrió un error al mostrar el editor. Reintenta; el contenido guardado no se elimina.</Text><Pressable accessibilityRole="button" onPress={() => this.setState({
+      }}>{tr('Ocurrió un error al mostrar el editor. Reintenta; el contenido guardado no se elimina.')}</Text><Pressable accessibilityRole="button" onPress={() => this.setState({
         error: null
       })} style={{
         alignSelf: 'flex-start',
@@ -52,67 +53,67 @@ class LimiteErroresEditor extends React.Component {
           color: 'white',
           fontSize: 12,
           fontWeight: '700'
-        }}>Reintentar</Text></Pressable></View>;
+        }}>{tr('Reintentar')}</Text></Pressable></View>;
   }
 }
 export const COLORES_HOJA = [{
   id: 'blanco',
-  nombre: 'Blanco ejecutivo',
+  nombre: tr('Blanco ejecutivo'),
   fondo: '#ffffff',
   tinta: '#202838',
   borde: '#d5dbe5'
 }, {
   id: 'marfil',
-  nombre: 'Marfil clásico',
+  nombre: tr('Marfil clásico'),
   fondo: '#faf7ef',
   tinta: '#39352e',
   borde: '#e2ddd1'
 }, {
   id: 'gris',
-  nombre: 'Gris niebla',
+  nombre: tr('Gris niebla'),
   fondo: '#f1f3f5',
   tinta: '#29313b',
   borde: '#d7dce2'
 }, {
   id: 'azul',
-  nombre: 'Azul institucional',
+  nombre: tr('Azul institucional'),
   fondo: '#edf3f8',
   tinta: '#23364a',
   borde: '#d2dce7'
 }, {
   id: 'arena',
-  nombre: 'Arena',
+  nombre: tr('Arena'),
   fondo: '#f5f0e8',
   tinta: '#3a332b',
   borde: '#e0d6c8'
 }, {
   id: 'salvia',
-  nombre: 'Verde salvia',
+  nombre: tr('Verde salvia'),
   fondo: '#edf2ed',
   tinta: '#2b382f',
   borde: '#d4ded4'
 }, {
   id: 'noche',
-  nombre: 'Oscuro grafito',
+  nombre: tr('Oscuro grafito'),
   fondo: '#202329',
   tinta: '#edf0f5',
   borde: '#3c424b'
 }, {
   id: 'azulNoche',
-  nombre: 'Azul noche',
+  nombre: tr('Azul noche'),
   fondo: '#172333',
   tinta: '#e8eef7',
   borde: '#35465d'
 }, {
   id: 'bosque',
-  nombre: 'Verde bosque oscuro',
+  nombre: tr('Verde bosque oscuro'),
   fondo: '#1c2924',
   tinta: '#e7f0ea',
   borde: '#3a5045'
 }];
 function ContenidoEditorNotas({
   notaId,
-  titulo = 'Apuntes',
+  titulo = tr('Apuntes'),
   valor,
   esHtml,
   colorHoja = 'blanco',
@@ -270,13 +271,13 @@ function ContenidoEditorNotas({
         imagen.src = url;
       }
       if (imagenesNoDisponibles && !cancelado) {
-        setAvisoExportar(`${imagenesNoDisponibles} imagen(es) de este apunte no están disponibles. El resto del contenido sigue editable.`);
+        setAvisoExportar(tr('{0} imagen(es) de este apunte no están disponibles. El resto del contenido sigue editable.', imagenesNoDisponibles));
         setTimeout(() => setAvisoExportar(''), 8000);
       }
     };
     cargarImagenes().catch(() => {
       if (!cancelado) {
-        setAvisoExportar('No se pudieron cargar algunas imágenes. El resto del apunte sigue editable.');
+        setAvisoExportar(tr('No se pudieron cargar algunas imágenes. El resto del apunte sigue editable.'));
         setTimeout(() => setAvisoExportar(''), 8000);
       }
     });
@@ -439,12 +440,12 @@ function ContenidoEditorNotas({
   const insertarImagen = archivo => {
     if (!archivo || !editorRef.current) return;
     if (!String(archivo.type || '').startsWith('image/')) {
-      setAvisoExportar('Selecciona un archivo de imagen compatible.');
+      setAvisoExportar(tr('Selecciona un archivo de imagen compatible.'));
       setTimeout(() => setAvisoExportar(''), 7000);
       return;
     }
     if (archivo.size > 20 * 1024 * 1024) {
-      setAvisoExportar('La imagen supera el límite de 20 MB. Elige una más pequeña.');
+      setAvisoExportar(tr('La imagen supera el límite de 20 MB. Elige una más pequeña.'));
       setTimeout(() => setAvisoExportar(''), 7000);
       return;
     }
@@ -467,7 +468,7 @@ function ContenidoEditorNotas({
         const rango = seleccion?.rangeCount ? seleccion.getRangeAt(0) : null;
         const insertarBlob = async blob => {
           const nuevaImagen = document.createElement('img');
-          nuevaImagen.alt = 'Imagen de apuntes';
+          nuevaImagen.alt = tr('Imagen de apuntes');
           nuevaImagen.style.cssText = 'display:block;width:75%;max-width:100%;height:auto;margin:14px auto;border-radius:5px;cursor:pointer';
           let imagenGuardada = false;
           if (blob) {
@@ -486,32 +487,32 @@ function ContenidoEditorNotas({
           seleccionarImagen(nuevaImagen);
           guardarContenidoEditor();
           if (!imagenGuardada) {
-            setAvisoExportar('La imagen se insertó en el apunte, pero no se guardó por separado. Guarda y exporta un respaldo para conservarla.');
+            setAvisoExportar(tr('La imagen se insertó en el apunte, pero no se guardó por separado. Guarda y exporta un respaldo para conservarla.'));
             setTimeout(() => setAvisoExportar(''), 8000);
           }
         };
         if (typeof lienzo.toBlob === 'function') {
           lienzo.toBlob(blob => insertarBlob(blob).catch(() => {
-            setAvisoExportar('No se pudo insertar la imagen. El texto del apunte sigue intacto; comprueba el espacio disponible.');
+            setAvisoExportar(tr('No se pudo insertar la imagen. El texto del apunte sigue intacto; comprueba el espacio disponible.'));
             setTimeout(() => setAvisoExportar(''), 8000);
           }), 'image/jpeg', 0.82);
         } else insertarBlob(null).catch(() => {
-          setAvisoExportar('No se pudo insertar la imagen. El texto del apunte sigue intacto; comprueba el espacio disponible.');
+          setAvisoExportar(tr('No se pudo insertar la imagen. El texto del apunte sigue intacto; comprueba el espacio disponible.'));
           setTimeout(() => setAvisoExportar(''), 8000);
         });
         } catch {
-          setAvisoExportar('No se pudo preparar esta imagen. Prueba con otro archivo de imagen.');
+          setAvisoExportar(tr('No se pudo preparar esta imagen. Prueba con otro archivo de imagen.'));
           setTimeout(() => setAvisoExportar(''), 8000);
         }
       };
       imagen.onerror = () => {
-        setAvisoExportar('No se pudo leer esta imagen. Comprueba el archivo e inténtalo de nuevo.');
+        setAvisoExportar(tr('No se pudo leer esta imagen. Comprueba el archivo e inténtalo de nuevo.'));
         setTimeout(() => setAvisoExportar(''), 8000);
       };
       imagen.src = String(lector.result);
     };
     lector.onerror = () => {
-      setAvisoExportar('No se pudo leer el archivo de imagen. Comprueba el acceso al archivo e inténtalo de nuevo.');
+      setAvisoExportar(tr('No se pudo leer el archivo de imagen. Comprueba el acceso al archivo e inténtalo de nuevo.'));
       setTimeout(() => setAvisoExportar(''), 8000);
     };
     lector.readAsDataURL(archivo);
@@ -678,7 +679,7 @@ function ContenidoEditorNotas({
     if (!bloque) return;
     formulaArrastradaRef.current = bloque;
     evento.dataTransfer.effectAllowed = 'move';
-    evento.dataTransfer.setData('text/plain', bloque.getAttribute('data-latex') || 'Fórmula matemática');
+    evento.dataTransfer.setData('text/plain', bloque.getAttribute('data-latex') || tr('Fórmula matemática'));
   };
   const moverFormula = evento => {
     const bloque = formulaArrastradaRef.current;
@@ -761,12 +762,12 @@ function ContenidoEditorNotas({
           if (guardado && guardado.success === false) {
             throw new Error('fallo-exportacion');
           }
-          setAvisoExportar(`Nota exportada: ${guardado.filePath || nombreSugerido}${formulaSinEstilos ? '. No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.' : ''}`);
+          setAvisoExportar(tr('Nota exportada: {0}{1}', guardado.filePath || nombreSugerido, formulaSinEstilos ? '. No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.' : ''));
           setTimeout(() => setAvisoExportar(''), 5000);
           return;
         } catch (electronError) {
           console.error('Falló la exportación de la nota en Electron.');
-          setAvisoExportar('No se pudo guardar el apunte. Vuelve a intentarlo o revisa el espacio y los permisos de la carpeta elegida.');
+          setAvisoExportar(tr('No se pudo guardar el apunte. Vuelve a intentarlo o revisa el espacio y los permisos de la carpeta elegida.'));
           setTimeout(() => setAvisoExportar(''), 7000);
           return;
         }
@@ -774,11 +775,11 @@ function ContenidoEditorNotas({
 
       // Fallback web: descarga directa del navegador.
       descargarArchivo(contenido, mimeType, nombreArchivoNota(titulo, extension));
-      setAvisoExportar(`Nota exportada mediante descarga del navegador.${formulaSinEstilos ? ' No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.' : ''}`);
+      setAvisoExportar(tr('Nota exportada mediante descarga del navegador.{0}', formulaSinEstilos ? tr(' No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.') : ''));
       setTimeout(() => setAvisoExportar(''), 5000);
     } catch (error) {
       console.error('No se pudo preparar la exportación del apunte.');
-      setAvisoExportar('No se pudo preparar la exportación del apunte. Comprueba su contenido y vuelve a intentarlo.');
+      setAvisoExportar(tr('No se pudo preparar la exportación del apunte. Comprueba su contenido y vuelve a intentarlo.'));
       setTimeout(() => setAvisoExportar(''), 7000);
     }
   };
@@ -816,7 +817,7 @@ function ContenidoEditorNotas({
     overflow: 'visible',
     backgroundColor: 'transparent'
   }}>
-    <View accessibilityRole="toolbar" accessibilityLabel="Formato del apunte" style={{
+    <View accessibilityRole="toolbar" accessibilityLabel={tr('Formato del apunte')} style={{
       flexShrink: 0,
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -827,16 +828,16 @@ function ContenidoEditorNotas({
       borderBottomWidth: 1,
       borderBottomColor: T.line
     }}>
-        {boton('Deshacer', Undo2, () => ejecutar('undo'))}{boton('Rehacer', Redo2, () => ejecutar('redo'))}
+        {boton(tr('Deshacer'), Undo2, () => ejecutar('undo'))}{boton(tr('Rehacer'), Redo2, () => ejecutar('redo'))}
         <View style={{
           width: 1,
           height: 20,
           backgroundColor: T.line,
           marginHorizontal: 1
         }} />
-        {boton('Negrita', Bold, () => ejecutar('bold'))}{boton('Cursiva', Italic, () => ejecutar('italic'))}{boton('Subrayado', Underline, () => ejecutar('underline'))}
-        {boton('Encabezado', Heading2, () => ejecutar('formatBlock', 'h2'))}
-        {boton('Tamaño de texto', Type, () => {
+        {boton(tr('Negrita'), Bold, () => ejecutar('bold'))}{boton(tr('Cursiva'), Italic, () => ejecutar('italic'))}{boton(tr('Subrayado'), Underline, () => ejecutar('underline'))}
+        {boton(tr('Encabezado'), Heading2, () => ejecutar('formatBlock', 'h2'))}
+        {boton(tr('Tamaño de texto'), Type, () => {
           guardarSeleccion();
           setMenuTamano(v => !v);
         })}
@@ -844,7 +845,7 @@ function ContenidoEditorNotas({
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6
-        }}><input type="range" min="8" max="48" step="1" value={tamanoTexto} aria-label="Tamaño de texto en píxeles" title="Tamaño de texto" onChange={evento => aplicarTamano(evento.target.value)} onMouseDown={guardarSeleccion} style={{
+        }}><input type="range" min="8" max="48" step="1" value={tamanoTexto} aria-label={tr('Tamaño de texto en píxeles')} title={tr('Tamaño de texto')} onChange={evento => aplicarTamano(evento.target.value)} onMouseDown={guardarSeleccion} style={{
             width: 76,
             height: 20,
             boxSizing: 'border-box',
@@ -856,21 +857,21 @@ function ContenidoEditorNotas({
           }} /><Text style={{
             color: T.muted,
             fontSize: 12
-          }}>{tamanoTexto} px</Text></View>}
-        {boton('Lista con viñetas', List, () => ejecutar('insertUnorderedList'))}{boton('Lista numerada', ListOrdered, () => ejecutar('insertOrderedList'))}
-        {boton('Alineación del párrafo', AlignLeft, () => setMenuAlineacion(true))}
-        {botonTexto('Espaciado entre líneas', espaciadoParrafo, () => setMenuEspaciado(true))}
+          }}>{tamanoTexto}{' ' + tr('px')}</Text></View>}
+        {boton(tr('Lista con viñetas'), List, () => ejecutar('insertUnorderedList'))}{boton(tr('Lista numerada'), ListOrdered, () => ejecutar('insertOrderedList'))}
+        {boton(tr('Alineación del párrafo'), AlignLeft, () => setMenuAlineacion(true))}
+        {botonTexto(tr('Espaciado entre líneas'), espaciadoParrafo, () => setMenuEspaciado(true))}
         <View style={{
           width: 1,
           height: 20,
           backgroundColor: T.line,
           marginHorizontal: 1
         }} />
-        {boton('Insertar enlace', Link2, abrirEnlace)}{boton('Insertar fórmula matemática', Sigma, abrirDialogoFormula)}{boton('Insertar tabla', Table2, abrirDialogoTabla)}{boton('Insertar imagen', ImagePlus, abrirSelectorImagen)}
-        <View style={{ position: 'relative' }}>{boton('Colores de texto', Palette, () => setMenuColoresTexto(actual => !actual))}{menuColoresTexto && <View style={{ position: 'absolute', zIndex: 30, top: 34, left: 0, flexDirection: 'row', flexWrap: 'wrap', width: 156, gap: 5, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, boxShadow: '0 5px 18px #0006' }}>{['#202838', '#B42318', '#C2410C', '#A16207', '#15803D', '#0E7490', '#1D4ED8', '#7E22CE', '#BE185D'].map(color => <Pressable key={color} onPress={() => { aplicarColorTexto(color); setMenuColoresTexto(false); }} accessibilityRole="button" accessibilityLabel={`Aplicar color ${color}`} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: color === '#202838' ? 2 : 1, borderColor: T.line }} />)}<Pressable onPress={() => { setMenuColoresTexto(false); abrirSelectorColor(); }} accessibilityRole="button" accessibilityLabel="Elegir color personalizado" style={{ paddingHorizontal: 7, justifyContent: 'center', borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>Personalizado…</Text></Pressable></View>}</View>
-        <input ref={entradaColorRef} type="color" value={colorTexto} onChange={aplicarColorTexto} aria-label="Elegir color del texto" title="Color del texto" style={{ display: 'none' }} />
-        {boton('Color de la hoja', PaintBucket, () => setMenuColorHoja(true))}
-        {boton('Exportar nota', FileDown, () => setMenuExportar(v => !v))}
+        {boton(tr('Insertar enlace'), Link2, abrirEnlace)}{boton(tr('Insertar fórmula matemática'), Sigma, abrirDialogoFormula)}{boton(tr('Insertar tabla'), Table2, abrirDialogoTabla)}{boton(tr('Insertar imagen'), ImagePlus, abrirSelectorImagen)}
+        <View style={{ position: 'relative' }}>{boton(tr('Colores de texto'), Palette, () => setMenuColoresTexto(actual => !actual))}{menuColoresTexto && <View style={{ position: 'absolute', zIndex: 30, top: 34, left: 0, flexDirection: 'row', flexWrap: 'wrap', width: 156, gap: 5, padding: 8, borderRadius: 9, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, boxShadow: '0 5px 18px #0006' }}>{['#202838', '#B42318', '#C2410C', '#A16207', '#15803D', '#0E7490', '#1D4ED8', '#7E22CE', '#BE185D'].map(color => <Pressable key={color} onPress={() => { aplicarColorTexto(color); setMenuColoresTexto(false); }} accessibilityRole="button" accessibilityLabel={tr('Aplicar color {0}', color)} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: color === '#202838' ? 2 : 1, borderColor: T.line }} />)}<Pressable onPress={() => { setMenuColoresTexto(false); abrirSelectorColor(); }} accessibilityRole="button" accessibilityLabel={tr('Elegir color personalizado')} style={{ paddingHorizontal: 7, justifyContent: 'center', borderRadius: 6, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{tr('Personalizado…')}</Text></Pressable></View>}</View>
+        <input ref={entradaColorRef} type="color" value={colorTexto} onChange={aplicarColorTexto} aria-label={tr('Elegir color del texto')} title={tr('Color del texto')} style={{ display: 'none' }} />
+        {boton(tr('Color de la hoja'), PaintBucket, () => setMenuColorHoja(true))}
+        {boton(tr('Exportar nota'), FileDown, () => setMenuExportar(v => !v))}
       <input ref={entradaImagenRef} type="file" accept="image/*" style={{
         display: 'none'
       }} onChange={evento => {
@@ -898,11 +899,11 @@ function ContenidoEditorNotas({
           color: T.muted,
           fontSize: 12,
           fontWeight: '700'
-        }}>Imagen</Text><Text style={{
+        }}>{tr('Imagen')}</Text><Text style={{
           color: T.text,
           fontSize: 12,
           width: 31
-        }}>{anchoImagen}%</Text><input type="range" min="10" max="100" value={anchoImagen} aria-label="Cambiar tamaño de imagen" title="Cambiar tamaño de imagen" onChange={evento => cambiarAnchoImagen(evento.target.value)} style={{
+        }}>{anchoImagen}%</Text><input type="range" min="10" max="100" value={anchoImagen} aria-label={tr('Cambiar tamaño de imagen')} title={tr('Cambiar tamaño de imagen')} onChange={evento => cambiarAnchoImagen(evento.target.value)} style={{
           width: 120,
           accentColor: T.accent,
           cursor: 'pointer'
@@ -911,14 +912,14 @@ function ContenidoEditorNotas({
           height: 20,
           backgroundColor: T.line,
           marginHorizontal: 2
-        }} />{[[AlignLeft, 'left', 'Alinear imagen a la izquierda'], [AlignCenter, 'center', 'Centrar imagen'], [AlignRight, 'right', 'Alinear imagen a la derecha']].map(([Icono, alineacion, etiqueta]) => <Pressable key={alineacion} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onMouseDown={evento => evento.preventDefault()} onPress={() => alinearImagen(alineacion)} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} style={{
+        }} />{[[AlignLeft, 'left', tr('Alinear imagen a la izquierda')], [AlignCenter, 'center', tr('Centrar imagen')], [AlignRight, 'right', tr('Alinear imagen a la derecha')]].map(([Icono, alineacion, etiqueta]) => <Pressable key={alineacion} onMouseEnter={evento => mostrarTooltip(etiqueta, evento)} onMouseLeave={ocultarTooltip} onMouseDown={evento => evento.preventDefault()} onPress={() => alinearImagen(alineacion)} accessibilityRole="button" accessibilityLabel={etiqueta} title={etiqueta} style={{
           width: 28,
           height: 27,
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 6,
           backgroundColor: alineacionImagen === alineacion ? T.accent + '28' : 'transparent'
-        }}><Icono size={14} color={alineacionImagen === alineacion ? T.accent : T.text} /></Pressable>)}<Pressable onMouseEnter={evento => mostrarTooltip('Eliminar imagen', evento)} onMouseLeave={ocultarTooltip} onMouseDown={evento => evento.preventDefault()} onPress={() => { if (window.confirm('¿Quitar esta imagen de la nota? Puedes deshacerlo con Deshacer.')) eliminarImagen(); }} accessibilityRole="button" accessibilityLabel="Eliminar imagen" title="Eliminar imagen" style={{
+        }}><Icono size={14} color={alineacionImagen === alineacion ? T.accent : T.text} /></Pressable>)}<Pressable onMouseEnter={evento => mostrarTooltip(tr('Eliminar imagen'), evento)} onMouseLeave={ocultarTooltip} onMouseDown={evento => evento.preventDefault()} onPress={() => { if (window.confirm(tr('¿Quitar esta imagen de la nota? Puedes deshacerlo con Deshacer.'))) eliminarImagen(); }} accessibilityRole="button" accessibilityLabel={tr('Eliminar imagen')} title={tr('Eliminar imagen')} style={{
           width: 28,
           height: 27,
           alignItems: 'center',
@@ -976,7 +977,7 @@ function ContenidoEditorNotas({
           },
           elevation: 5
         }}>
-        <div ref={editorRef} contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-label="Editor de apuntes" onClick={evento => {
+        <div ref={editorRef} contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-label={tr('Editor de apuntes')} onClick={evento => {
             manejarClicFormula(evento);
             const enlace = evento.target.closest?.('a[href]');
             if (enlace && editorRef.current?.contains(enlace) && !window.getSelection()?.toString()) { evento.preventDefault(); const href = enlace.href; try { const destino = new URL(href); if (['http:', 'https:', 'mailto:'].includes(destino.protocol) && (destino.protocol === 'mailto:' || destino.hostname)) setEnlacePendiente(destino.href); } catch { /* El enlace guardado no es válido; permanece editable en la nota. */ } }
@@ -1007,23 +1008,23 @@ function ContenidoEditorNotas({
             left: margenPagina + 2,
             color: '#98a1af',
             fontSize: 13
-          }}>Empieza a escribir en tu página…</Text>}
+          }}>{tr('Empieza a escribir en tu página…')}</Text>}
       </View>
     </ScrollView>
     </View>
     <Modal transparent animationType="fade" visible={menuAlineacion} onRequestClose={() => setMenuAlineacion(false)}>
       <Pressable onPress={() => setMenuAlineacion(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
-          <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Alineación del párrafo</Text>
-          {[['left', 'Alinear a la izquierda', 'justifyLeft'], ['center', 'Centrar', 'justifyCenter'], ['right', 'Alinear a la derecha', 'justifyRight'], ['justify', 'Justificar', 'justifyFull']].map(([idOpcion, etiqueta, comando]) => <Pressable key={idOpcion} onPress={() => { ejecutar(comando); setMenuAlineacion(false); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{etiqueta}</Text></Pressable>)}
+          <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>{tr('Alineación del párrafo')}</Text>
+          {[['left', tr('Alinear a la izquierda'), 'justifyLeft'], ['center', tr('Centrar'), 'justifyCenter'], ['right', tr('Alinear a la derecha'), 'justifyRight'], ['justify', tr('Justificar'), 'justifyFull']].map(([idOpcion, etiqueta, comando]) => <Pressable key={idOpcion} onPress={() => { ejecutar(comando); setMenuAlineacion(false); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{etiqueta}</Text></Pressable>)}
         </Pressable>
       </Pressable>
     </Modal>
     <Modal transparent animationType="fade" visible={menuEspaciado} onRequestClose={() => setMenuEspaciado(false)}>
       <Pressable onPress={() => setMenuEspaciado(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
-          <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>Espaciado entre líneas</Text>
-          {[['1.25', 'Compacto · 1,25'], ['1.5', 'Normal · 1,5'], ['1.75', 'Amplio · 1,75'], ['2', 'Doble · 2']].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Actual</Text> : null}</Pressable>)}
+          <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>{tr('Espaciado entre líneas')}</Text>
+          {[['1.25', tr('Compacto · 1,25')], ['1.5', tr('Normal · 1,5')], ['1.75', tr('Amplio · 1,75')], ['2', tr('Doble · 2')]].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Actual')}</Text> : null}</Pressable>)}
         </Pressable>
       </Pressable>
     </Modal>
@@ -1046,14 +1047,14 @@ function ContenidoEditorNotas({
           borderColor: T.line
         }}>
           <View>
-            <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>Color de la hoja</Text>
-            <Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>Elige un tono para esta nota.</Text>
+            <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>{tr('Color de la hoja')}</Text>
+            <Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>{tr('Elige un tono para esta nota.')}</Text>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {COLORES_HOJA.map(color => <Pressable key={color.id} onPress={() => {
               onColorHojaChange?.(color.id);
               setMenuColorHoja(false);
-            }} accessibilityRole="button" accessibilityLabel={`Color de hoja: ${color.nombre}`} title={color.nombre} style={{
+            }} accessibilityRole="button" accessibilityLabel={tr('Color de hoja: {0}', color.nombre)} title={color.nombre} style={{
               width: 94,
               minHeight: 58,
               padding: 7,
@@ -1066,7 +1067,7 @@ function ContenidoEditorNotas({
               borderColor: colorHoja === color.id ? T.accent : T.line
             }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: color.fondo, borderWidth: 1, borderColor: color.borde }} /><Text numberOfLines={1} style={{ color: T.text, fontSize: 12 }}>{color.nombre}</Text></Pressable>)}
           </View>
-          <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setMenuColorHoja(false)} style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>Cerrar</Text></Pressable>
+          <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setMenuColorHoja(false)} style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Cerrar')}</Text></Pressable>
         </Pressable>
       </Pressable>
     </Modal>
@@ -1074,11 +1075,11 @@ function ContenidoEditorNotas({
     <Modal transparent animationType="fade" visible={Boolean(enlacePendiente)} onRequestClose={() => setEnlacePendiente('')}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <View style={{ width: '100%', maxWidth: 420, padding: 18, gap: 12, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
-          <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>¿Abrir este enlace?</Text>
+          <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>{tr('¿Abrir este enlace?')}</Text>
           <Text selectable style={{ color: T.muted, fontSize: 12 }}>{enlacePendiente}</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-            <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setEnlacePendiente('')} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>Cancelar</Text></Pressable>
-            <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (!href) return; if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>Abrir enlace</Text></Pressable>
+            <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setEnlacePendiente('')} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{tr('Cancelar')}</Text></Pressable>
+            <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (!href) return; if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Abrir enlace')}</Text></Pressable>
           </View>
         </View>
       </View>

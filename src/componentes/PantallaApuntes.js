@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { estiloPestana } from './ElementosBase';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -68,7 +69,7 @@ export function PantallaApuntes(props) {
               color: T.accentText,
               fontWeight: '700',
               fontSize: 12
-            }}>Atrás</Text></Pressable>
+            }}>{tr('Atrás')}</Text></Pressable>
         <View><Text style={{
               color: T.text,
               fontSize: 17,
@@ -77,7 +78,7 @@ export function PantallaApuntes(props) {
               color: T.muted,
               fontSize: 12,
               marginTop: 2
-            }}>{asignaturaEnVista.semestre.nombre} · Apuntes</Text></View>
+            }}>{asignaturaEnVista.semestre.nombre}{' ' + tr('· Apuntes')}</Text></View>
       <View style={{
             flex: 1,
             minHeight: 120,
@@ -96,17 +97,17 @@ export function PantallaApuntes(props) {
                 color: T.text,
                 fontSize: 12,
                 fontWeight: '800'
-              }}>{asignaturaAbierta?.carpetaId ? carpetasAsignatura.find(c => c.id === asignaturaAbierta.carpetaId)?.nombre || 'Carpeta' : 'Apuntes'}</Text><View style={{
+              }}>{asignaturaAbierta?.carpetaId ? carpetasAsignatura.find(c => c.id === asignaturaAbierta.carpetaId)?.nombre || tr('Carpeta') : tr('Apuntes')}</Text><View style={{
                 flexDirection: 'row',
                 gap: 5
-              }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={crearCarpetaAsignatura} accessibilityLabel="Crear carpeta" style={{
+              }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={crearCarpetaAsignatura} accessibilityLabel={tr('Crear carpeta')} style={{
                   width: 26,
                   height: 26,
                   borderRadius: 8,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: 'transparent'
-                }}><FolderPlus size={14} color={T.accent} /></Pressable><Pressable onPress={() => abrirFormularioNota()} accessibilityRole="button" accessibilityLabel="Crear nota" style={{
+                }}><FolderPlus size={14} color={T.accent} /></Pressable><Pressable onPress={() => abrirFormularioNota()} accessibilityRole="button" accessibilityLabel={tr('Crear nota')} style={{
                   width: 26,
                   height: 26,
                   borderRadius: 8,
@@ -118,12 +119,12 @@ export function PantallaApuntes(props) {
                 flexDirection: 'row',
                 flexWrap: 'wrap',
                 gap: 4
-              }}>{[['manual', 'Manual'], ['recientes', 'Recientes'], ['antiguas', 'Antiguas'], ['az', 'A–Z']].map(([valor, texto]) => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={valor} onPress={() => guardarOrdenArbol(valor)} style={[estiloPestana(T, ordenArbol === valor), { paddingHorizontal: 2 }]}><Text style={{
+              }}>{[['manual', tr('Manual')], ['recientes', tr('Recientes')], ['antiguas', tr('Antiguas')], ['az', 'A–Z']].map(([valor, texto]) => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={valor} onPress={() => guardarOrdenArbol(valor)} style={[estiloPestana(T, ordenArbol === valor), { paddingHorizontal: 2 }]}><Text style={{
                     color: ordenArbol === valor ? T.text : T.muted,
                     fontSize: 12,
                     fontWeight: '700'
                   }}>{texto}</Text></Pressable>)}</View>
-        {notasAsignatura.length > 5 && <TextInput value={filtro} onChangeText={setFiltro} accessibilityLabel="Filtrar notas por título" placeholder="Filtrar por título" placeholderTextColor={T.muted} style={{ minHeight: 30, paddingHorizontal: 9, borderRadius: 8, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2, color: T.text, fontSize: 12 }} />}
+        {notasAsignatura.length > 5 && <TextInput value={filtro} onChangeText={setFiltro} accessibilityLabel={tr('Filtrar notas por título')} placeholder={tr('Filtrar por título')} placeholderTextColor={T.muted} style={{ minHeight: 30, paddingHorizontal: 9, borderRadius: 8, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2, color: T.text, fontSize: 12 }} />}
         <ScrollView style={{
               flex: 1
             }} contentContainerStyle={{
@@ -151,7 +152,7 @@ export function PantallaApuntes(props) {
                   color: T.text,
                   fontSize: 12,
                   fontWeight: notaActiva?.id === n.id ? '800' : '600'
-                }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
+                }}>{n.titulo || tr('Sin título')}</Text></Pressable>)}
           {carpetasOrdenadas.map(carpeta => {
                 const abierta = Boolean(buscado) || carpetasAbiertas[carpeta.id] !== false;
                 const notasCarpeta = notasEnArbol.filter(n => n.carpetaId === carpeta.id);
@@ -199,10 +200,10 @@ export function PantallaApuntes(props) {
                         color: T.muted,
                         fontSize: 12
                       }}>{notasCarpeta.length}</Text></Pressable>
-                <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => abrirFormularioNota(carpeta.id)} accessibilityLabel="Crear nota en carpeta" style={{
+                <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => abrirFormularioNota(carpeta.id)} accessibilityLabel={tr('Crear nota en carpeta')} style={{
                       padding: 6
                     }}><Plus size={12} color={T.accent} /></Pressable>
-                <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => eliminarCarpetaAsignatura(carpeta.id)} accessibilityLabel="Eliminar carpeta" style={{
+                <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => eliminarCarpetaAsignatura(carpeta.id)} accessibilityLabel={tr('Eliminar carpeta')} style={{
                       paddingHorizontal: 6,
                       paddingVertical: 6
                     }}><X size={11} color={T.muted} /></Pressable>
@@ -230,14 +231,14 @@ export function PantallaApuntes(props) {
                       color: T.text,
                       fontSize: 12,
                       fontWeight: notaActiva?.id === n.id ? '800' : '500'
-                    }}>{n.titulo || 'Sin título'}</Text></Pressable>)}
+                    }}>{n.titulo || tr('Sin título')}</Text></Pressable>)}
             </View>;
               })}
           {!notasAsignatura.length && !carpetasAsignatura.length && <Text style={{
                 color: T.muted,
                 fontSize: 12,
                 padding: 5
-              }}>Crea una nota o carpeta para empezar.</Text>}
+              }}>{tr('Crea una nota o carpeta para empezar.')}</Text>}
         </ScrollView>
 
       </View>
@@ -253,7 +254,7 @@ export function PantallaApuntes(props) {
             gap: 8
           }}><TextInput value={notaActiva.titulo} onChangeText={titulo => actualizarNotaActiva({
               titulo
-            })} accessibilityLabel="Título de la nota" placeholder="Título de la nota" placeholderTextColor={T.muted} style={{
+            })} accessibilityLabel={tr('Título de la nota')} placeholder={tr('Título de la nota')} placeholderTextColor={T.muted} style={{
               flex: 1,
               color: T.text,
               fontSize: 18,
@@ -261,7 +262,7 @@ export function PantallaApuntes(props) {
               backgroundColor: 'transparent',
               paddingHorizontal: 2,
               paddingVertical: 6
-            }} /><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={eliminarNotaActiva} accessibilityLabel="Eliminar nota" style={{
+            }} /><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={eliminarNotaActiva} accessibilityLabel={tr('Eliminar nota')} style={{
               padding: 7
             }}><Trash2 size={15} color={T.danger} /></Pressable></View><EditorNotas notaId={notaActiva.id} titulo={notaActiva.titulo} valor={notaActiva.contenido || ''} esHtml={esNotaHtml(notaActiva)} onChange={actualizarContenidoNota} colorHoja={notaActiva.colorHoja || 'blanco'} onColorHojaChange={colorHoja => actualizarNotaActiva({
             colorHoja
@@ -276,7 +277,7 @@ export function PantallaApuntes(props) {
         }}><BookOpen size={20} color={T.accent} /><Text style={{
             color: T.muted,
             fontSize: 12
-          }}>Selecciona una nota o crea una nueva.</Text></View>}
+          }}>{tr('Selecciona una nota o crea una nueva.')}</Text></View>}
     </View>
   </View></View>;
 }

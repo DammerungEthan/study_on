@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ImagePlus, ListChecks, Pencil, Plus, RotateCcw, Save, Trash2, X, Sigma } from 'lucide-react-native';
@@ -11,9 +12,11 @@ import katex from 'katex';
 import { MAX_BYTES_IMAGEN_TARJETA, MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
 import { ModalRepasoTarjetas } from './ModalRepasoTarjetas';
 
-const etiquetas = { otra_vez: 'No la recordé', dificil: 'Difícil', bien: 'Bien', facil: 'Fácil' };
-const tiposEjercicio = { recordar: 'Recordar', explicar: 'Explicar', comparar: 'Comparar', resolver: 'Resolver', aplicar: 'Aplicar' };
-export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], historialRepasos = [], alCrear, alEditar, alEliminar, alCalificar, alImportar, vista = 'completo', solicitudCrearTarjeta = 0, modoMigracion = false, ocultarAsignatura = false, onCambiarVista }) {
+const etiquetas = { otra_vez: tr('No la recordé'), dificil: tr('Difícil'), bien: tr('Bien'), facil: tr('Fácil') };
+const tiposEjercicio = { recordar: tr('Recordar'), explicar: tr('Explicar'), comparar: tr('Comparar'), resolver: tr('Resolver'), aplicar: tr('Aplicar') };
+const tipoPendiente = tarjeta => tarjeta.aprendizajeHasta ? 'aprender' : Number(tarjeta.intentos) > 0 ? 'repaso' : 'nueva';
+
+export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], historialRepasos = [], alCrear, alEditar, alEliminar, alCalificar, alDeshacer, alImportar, vista = 'completo', solicitudCrearTarjeta = 0, modoMigracion = false, ocultarAsignatura = false, onCambiarVista }) {
   const idsAsignaturas = useMemo(() => new Set(asignaturas.map(item => item.id)), [asignaturas]);
   const preguntasValidas = useMemo(() => preguntas.filter(item => idsAsignaturas.has(item.asignaturaId)), [preguntas, idsAsignaturas]);
   const pendientesMigracion = preguntas.filter(item => !idsAsignaturas.has(item.asignaturaId));
@@ -87,14 +90,16 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     setModalTarjetaVisible(true);
   }, [solicitudCrearTarjeta]);
   const nuevasHoy = useMemo(() => obtenerPreguntasNuevas(preguntasValidas).slice(0, cuotaDiaria.restantes), [preguntasValidas, cuotaDiaria.restantes]);
+  // Primero lo que ya toca y después las nuevas que permite el límite de hoy.
+  const paraEstudiar = [...vencidas, ...nuevasHoy];
   const guardarMetaDiaria = () => {
     const valor = Number(metaDiariaEntrada);
     if (!/^\d+$/.test(metaDiariaEntrada.trim()) || !Number.isInteger(valor) || valor < MIN_META_REPASOS_DIARIA || valor > MAX_META_REPASOS_DIARIA) {
-      setErrorMetaDiaria(`Escribe un número entero entre ${MIN_META_REPASOS_DIARIA} y ${MAX_META_REPASOS_DIARIA}.`);
+      setErrorMetaDiaria(tr('Escribe un número entero entre {0} y {1}.', MIN_META_REPASOS_DIARIA, MAX_META_REPASOS_DIARIA));
       return;
     }
     if (!guardarMetaDiariaMazo(idMazoActual, valor, typeof window !== 'undefined' ? window.localStorage : null)) {
-      setErrorMetaDiaria('No se pudo guardar la meta en este dispositivo. Comprueba el almacenamiento y vuelve a intentarlo.');
+      setErrorMetaDiaria(tr('No se pudo guardar la meta en este dispositivo. Comprueba el almacenamiento y vuelve a intentarlo.'));
       return;
     }
     setMetaDiaria(valor);
@@ -114,7 +119,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const actual = repasando ? preguntasValidas.find(item => item.id === colaRepasoIds[0]) : null;
   const actualizarSesionRepaso = siguiente => {
     const persistida = guardarSesionRepaso(idMazoActual, siguiente, typeof window !== 'undefined' ? window.localStorage : null);
-    if (!persistida) setError('La calificación se guarda, pero no se pudo guardar el punto para reanudar esta sesión en este dispositivo.');
+    if (!persistida) setError(tr('La calificación se guarda, pero no se pudo guardar el punto para reanudar esta sesión en este dispositivo.'));
     setSesionRepaso(siguiente?.cola?.length ? siguiente : { cola: [], total: 0, completadas: 0, intentosPorId: {} });
   };
   useEffect(() => {
@@ -152,14 +157,14 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const datosImportacion = useMemo(() => {
     if (!archivoImportacion) return { filas: [], error: '' };
     try { return { filas: parsearTextoTabular(archivoImportacion.contenido, separadorActual), error: '' }; }
-    catch (e) { return { filas: [], error: e.message || 'No se pudo leer el archivo.' }; }
+    catch (e) { return { filas: [], error: e.message || tr('No se pudo leer el archivo.') }; }
   }, [archivoImportacion, separadorActual]);
   const cantidadColumnasImportacion = useMemo(() => Math.max(0, ...datosImportacion.filas.map(fila => fila.length)), [datosImportacion.filas]);
   const opcionesColumnas = Array.from({ length: cantidadColumnasImportacion }, (_, indice) => ({
     id: String(indice),
     nombre: encabezadoImportacion && datosImportacion.filas[0]?.[indice]?.trim()
       ? datosImportacion.filas[0][indice].trim().slice(0, 50)
-      : 'Columna ' + (indice + 1)
+      : tr('Columna ') + (indice + 1)
   }));
   const planImportacion = useMemo(() => {
     if (!archivoImportacion || datosImportacion.error || !asignaturas[0]) return null;
@@ -170,7 +175,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
         asignatura: asignaturas[0], notas: asignaturas[0].notas || [],
         preguntasExistentes: preguntasValidas, politica: politicaDuplicados
       });
-    } catch (e) { return { error: e.message || 'No se pudo preparar la vista previa.' }; }
+    } catch (e) { return { error: e.message || tr('No se pudo preparar la vista previa.') }; }
   }, [archivoImportacion, datosImportacion, encabezadoImportacion, columnaPregunta, columnaRespuesta, columnaTema, columnaNota, columnaPista, columnaTipoEjercicio, asignaturas, preguntasValidas, politicaDuplicados]);
   const preguntasCoincidentes = useMemo(() => {
     const texto = filtro.trim().toLocaleLowerCase();
@@ -196,7 +201,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
       setTema(''); setPista(''); setTipoEjercicio('recordar'); setPregunta(''); setRespuesta(''); setImagenesPregunta([]); setImagenesRespuesta([]); setNotaId(''); setEditandoId(null);
       setModalTarjetaVisible(false);
       if (modoMigracion) onCambiarVista?.('explorar');
-    } catch { setError('No se guardó la pregunta. Revisa que tenga asignatura, pregunta y respuesta, y vuelve a intentarlo. Tu borrador sigue disponible.'); }
+    } catch { setError(tr('No se guardó la pregunta. Revisa que tenga asignatura, pregunta y respuesta, y vuelve a intentarlo. Tu borrador sigue disponible.')); }
     finally { setGuardandoTarjeta(false); }
   };
   const editar = item => {
@@ -207,18 +212,18 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const agregarImagen = async (archivo, lado) => {
     setErrorImagen('');
     if (!archivo) return;
-    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(archivo.type) || archivo.size > MAX_BYTES_IMAGEN_TARJETA) { setErrorImagen('Usa PNG, JPEG, GIF o WebP de hasta 2 MB.'); return; }
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(archivo.type) || archivo.size > MAX_BYTES_IMAGEN_TARJETA) { setErrorImagen(tr('Usa PNG, JPEG, GIF o WebP de hasta 2 MB.')); return; }
     const actuales = lado === 'pregunta' ? imagenesPregunta : imagenesRespuesta;
-    if (actuales.length >= MAX_IMAGENES_POR_LADO_TARJETA) { setErrorImagen('Cada lado admite hasta 4 imágenes.'); return; }
+    if (actuales.length >= MAX_IMAGENES_POR_LADO_TARJETA) { setErrorImagen(tr('Cada lado admite hasta 4 imágenes.')); return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const siguiente = [...actuales, String(reader.result)];
         validarImagenesTarjeta(lado === 'pregunta' ? siguiente : imagenesPregunta, lado === 'respuesta' ? siguiente : imagenesRespuesta);
         (lado === 'pregunta' ? setImagenesPregunta : setImagenesRespuesta)(siguiente);
-      } catch (e) { setErrorImagen(e.message || 'No se pudo adjuntar la imagen.'); }
+      } catch (e) { setErrorImagen(e.message || tr('No se pudo adjuntar la imagen.')); }
     };
-    reader.onerror = () => setErrorImagen('No se pudo leer la imagen.');
+    reader.onerror = () => setErrorImagen(tr('No se pudo leer la imagen.'));
     reader.readAsDataURL(archivo);
   };
   const insertarFormula = () => {
@@ -234,10 +239,10 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     try {
       const resultado = await window.electronAPI.importApkg();
       if (resultado?.cancelado) return;
-      if (!resultado?.tarjetas?.length) { setErrorImportacion('El mazo no contiene tarjetas compatibles para importar.'); return; }
+      if (!resultado?.tarjetas?.length) { setErrorImportacion(tr('El mazo no contiene tarjetas compatibles para importar.')); return; }
       const operaciones = resultado.tarjetas.slice(0, 5000).map(item => ({ tipo: 'crear', asignaturaId: asignaturas[0].id, notaId: null, tema: item.tema || resultado.nombreMazo || '', pista: '', tipoEjercicio: 'recordar', pregunta: item.pregunta, respuesta: item.respuesta, imagenesPregunta: item.imagenesPregunta || [], imagenesRespuesta: item.imagenesRespuesta || [], oclusionesPregunta: item.oclusionesPregunta || [] }));
-      setPrevisualizacionApkg({ operaciones, nombre: resultado.nombreMazo || 'Mazo Anki', omitidas: (resultado.notasOmitidas || 0) + (resultado.mediosOmitidos || []).length + Math.max(0, resultado.tarjetas.length - operaciones.length) });
-    } catch { setErrorImportacion('No se pudo importar el mazo .apkg. Comprueba el archivo e inténtalo de nuevo.'); }
+      setPrevisualizacionApkg({ operaciones, nombre: resultado.nombreMazo || tr('Mazo Anki'), omitidas: (resultado.notasOmitidas || 0) + (resultado.mediosOmitidos || []).length + Math.max(0, resultado.tarjetas.length - operaciones.length) });
+    } catch { setErrorImportacion(tr('No se pudo importar el mazo .apkg. Comprueba el archivo e inténtalo de nuevo.')); }
     finally { setImportandoApkg(false); }
   };
   const confirmarApkg = async () => {
@@ -245,47 +250,64 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     setImportandoApkg(true);
     try {
       await alImportar(asignaturas[0].id, previsualizacionApkg.operaciones);
-      setMensajeImportacion(`Importadas ${previsualizacionApkg.operaciones.length} tarjetas de «${previsualizacionApkg.nombre}»${previsualizacionApkg.omitidas ? `; ${previsualizacionApkg.omitidas} notas o medios omitidos por formato/límites` : ''}.`);
+      setMensajeImportacion(tr('Importadas {0} tarjetas de «{1}»{2}.', previsualizacionApkg.operaciones.length, previsualizacionApkg.nombre, previsualizacionApkg.omitidas ? tr('; {0} notas o medios omitidos por formato/límites', previsualizacionApkg.omitidas) : ''));
       setPrevisualizacionApkg(null);
-    } catch { setErrorImportacion('No se guardó el mazo. Conservamos la vista previa para que puedas volver a intentarlo.'); }
+    } catch { setErrorImportacion(tr('No se guardó el mazo. Conservamos la vista previa para que puedas volver a intentarlo.')); }
     finally { setImportandoApkg(false); }
   };
   const bloqueTexto = (valor, lado) => <View style={{ flex: 1, flexBasis: 300, minWidth: 250, gap: 8 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-      <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{lado === 'pregunta' ? 'Pregunta' : 'Respuesta'}</Text>
+      <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{lado === 'pregunta' ? tr('Pregunta') : tr('Respuesta')}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Pressable onPress={() => setEditorFormula({ visible: true, lado, valor: '' })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }}><Sigma size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>Fórmula</Text></Pressable>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, paddingVertical: 5, color: T.accentText, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}><ImagePlus size={13} /> Imagen<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={e => { agregarImagen(e.target.files?.[0], lado); e.target.value = ''; }} /></label>
+        <Pressable onPress={() => setEditorFormula({ visible: true, lado, valor: '' })} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5 }}><Sigma size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Fórmula')}</Text></Pressable>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, paddingVertical: 5, color: T.accentText, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}><ImagePlus size={13} />{' ' + tr('Imagen')}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={e => { agregarImagen(e.target.files?.[0], lado); e.target.value = ''; }} /></label>
       </View>
     </View>
-    {campo(valor, lado === 'pregunta' ? setPregunta : setRespuesta, lado === 'pregunta' ? 'Pregunta o concepto que debes recordar' : 'Respuesta o explicación', true, lado === 'pregunta' ? 10000 : 20000, true)}
-    {(lado === 'pregunta' ? imagenesPregunta : imagenesRespuesta).map((src, i) => <View key={`${lado}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, borderBottomWidth: 1, borderColor: T.line }}><Image source={{ uri: src }} style={{ width: 56, height: 44, resizeMode: 'contain' }} /><Text style={{ flex: 1, color: T.muted, fontSize: 12 }}>Imagen {i + 1}</Text><Pressable onPress={() => { if (!window.confirm('¿Quitar esta imagen de la tarjeta? Se aplicará al guardar los cambios.')) return; (lado === 'pregunta' ? setImagenesPregunta : setImagenesRespuesta)(lista => lista.filter((_, indice) => indice !== i)); }} accessibilityRole="button" accessibilityLabel="Quitar imagen"><X size={13} color={T.danger} /></Pressable></View>)}
+    {campo(valor, lado === 'pregunta' ? setPregunta : setRespuesta, lado === 'pregunta' ? tr('Pregunta o concepto que debes recordar') : tr('Respuesta o explicación'), true, lado === 'pregunta' ? 10000 : 20000, true)}
+    {(lado === 'pregunta' ? imagenesPregunta : imagenesRespuesta).map((src, i) => <View key={`${lado}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, borderBottomWidth: 1, borderColor: T.line }}><Image source={{ uri: src }} style={{ width: 56, height: 44, resizeMode: 'contain' }} /><Text style={{ flex: 1, color: T.muted, fontSize: 12 }}>{tr('Imagen') + ' '}{i + 1}</Text><Pressable onPress={() => { if (!window.confirm(tr('¿Quitar esta imagen de la tarjeta? Se aplicará al guardar los cambios.'))) return; (lado === 'pregunta' ? setImagenesPregunta : setImagenesRespuesta)(lista => lista.filter((_, indice) => indice !== i)); }} accessibilityRole="button" accessibilityLabel={tr('Quitar imagen')}><X size={13} color={T.danger} /></Pressable></View>)}
     {valor.includes('$') || valor.includes('\\(') ? <div style={{ color: T.text, fontSize: 12, overflowX: 'auto', paddingTop: 4 }} dangerouslySetInnerHTML={{ __html: renderizarContenidoTarjeta(valor) }} /> : null}
   </View>;
   const cerrarFormularioTarjeta = () => { if (guardandoTarjeta) return; setModalTarjetaVisible(false); };
   const formularioTarjeta = <View style={{ gap: 16, padding: 22 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderColor: T.line }}><View style={{ flex: 1, gap: 3 }}><Text style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>{editandoId ? 'Editar tarjeta' : 'Crear tarjeta'}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{asignaturas[0]?.nombre || 'Mazo actual'}</Text></View><Pressable onPress={cerrarFormularioTarjeta} accessibilityRole="button" accessibilityLabel="Cerrar formulario de tarjeta" style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><X size={17} color={T.muted} /></Pressable></View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderColor: T.line }}><View style={{ flex: 1, gap: 3 }}><Text style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>{editandoId ? tr('Editar tarjeta') : tr('Crear tarjeta')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{asignaturas[0]?.nombre || tr('Mazo actual')}</Text></View><Pressable onPress={cerrarFormularioTarjeta} accessibilityRole="button" accessibilityLabel={tr('Cerrar formulario de tarjeta')} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><X size={17} color={T.muted} /></Pressable></View>
     {(!ocultarAsignatura || notas.length > 0) && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 10, paddingBottom: 12, borderBottomWidth: 1, borderColor: T.line }}>
-      {!ocultarAsignatura && (asignaturas.length > 0 ? <View style={{ flex: 1, flexBasis: 280, minWidth: 230, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Mazo</Text><select aria-label="Asignatura de la pregunta" value={asignaturaId} onChange={e => { setAsignaturaId(e.target.value); setNotaId(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="">Selecciona un mazo</option>{asignaturas.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}</select></View> : <Text style={{ color: T.muted, fontSize: 12 }}>Crea un mazo antes de guardar preguntas de estudio.</Text>)}
-      {notas.length > 0 && <View style={{ flex: 1, flexBasis: 240, minWidth: 210, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Nota relacionada</Text><select aria-label="Nota relacionada" value={notaId} onChange={e => setNotaId(e.target.value)} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="">Sin nota relacionada</option>{notas.map(item => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select></View>}
+      {!ocultarAsignatura && (asignaturas.length > 0 ? <View style={{ flex: 1, flexBasis: 280, minWidth: 230, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Mazo')}</Text><select aria-label={tr('Asignatura de la pregunta')} value={asignaturaId} onChange={e => { setAsignaturaId(e.target.value); setNotaId(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="">{tr('Selecciona un mazo')}</option>{asignaturas.map(item => <option key={item.id} value={item.id}>{item.nombre}</option>)}</select></View> : <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Crea un mazo antes de guardar preguntas de estudio.')}</Text>)}
+      {notas.length > 0 && <View style={{ flex: 1, flexBasis: 240, minWidth: 210, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Nota relacionada')}</Text><select aria-label={tr('Nota relacionada')} value={notaId} onChange={e => setNotaId(e.target.value)} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}><option value="">{tr('Sin nota relacionada')}</option>{notas.map(item => <option key={item.id} value={item.id}>{item.titulo}</option>)}</select></View>}
     </View>}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 10 }}>
-      <View style={{ flex: 1, flexBasis: 250, minWidth: 210, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Tema opcional</Text>{campo(tema, setTema, 'Añade un tema', false, 200, true)}</View>
-      <View style={{ flex: 1, flexBasis: 210, minWidth: 180, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Tipo de ejercicio</Text><select aria-label="Tipo de ejercicio" value={tipoEjercicio} onChange={evento => setTipoEjercicio(evento.target.value)} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}>{Object.entries(tiposEjercicio).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}</select></View>
+      <View style={{ flex: 1, flexBasis: 250, minWidth: 210, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Tema opcional')}</Text>{campo(tema, setTema, tr('Añade un tema'), false, 200, true)}</View>
+      <View style={{ flex: 1, flexBasis: 210, minWidth: 180, gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Tipo de ejercicio')}</Text><select aria-label={tr('Tipo de ejercicio')} value={tipoEjercicio} onChange={evento => setTipoEjercicio(evento.target.value)} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input, color: T.text, fontSize: 12 }}>{Object.entries(tiposEjercicio).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}</select></View>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap', paddingTop: 2 }}>{bloqueTexto(pregunta, 'pregunta')}{bloqueTexto(respuesta, 'respuesta')}</View>
-    <View style={{ gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Pista opcional</Text>{campo(pista, setPista, 'Añade una pista (máximo 1.000 caracteres)', true, 1000, true)}</View>
+    <View style={{ gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Pista opcional')}</Text>{campo(pista, setPista, tr('Añade una pista (máximo 1.000 caracteres)'), true, 1000, true)}</View>
     {errorImagen ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{errorImagen}</Text> : null}
     <DialogoFormula visible={editorFormula.visible} formula={editorFormula.valor} onChange={valor => setEditorFormula(actual => ({ ...actual, valor: typeof valor === 'function' ? valor(actual.valor) : valor }))} editando={false} alCerrar={() => setEditorFormula(actual => ({ ...actual, visible: false }))} alInsertar={insertarFormula} T={T} temaHoja={{ fondo: T.panel2, borde: T.line, tinta: T.text }} renderizarFormula={latex => katex.renderToString(latex, { displayMode: true, throwOnError: false, trust: false })} />
     {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
-    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={cerrarFormularioTarjeta} disabled={guardandoTarjeta} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, opacity: guardandoTarjeta ? .5 : 1 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Cancelar</Text></Pressable><Pressable onPress={guardar} disabled={!asignaturas.length || guardandoTarjeta} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 9, backgroundColor: T.accent, opacity: !asignaturas.length || guardandoTarjeta ? .5 : 1 }}>{editandoId ? <Save size={14} color={T.onAccent} /> : <Plus size={14} color={T.onAccent} />}<Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{guardandoTarjeta ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Guardar tarjeta'}</Text></Pressable></View>
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={cerrarFormularioTarjeta} disabled={guardandoTarjeta} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, opacity: guardandoTarjeta ? .5 : 1 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Cancelar')}</Text></Pressable><Pressable onPress={guardar} disabled={!asignaturas.length || guardandoTarjeta} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 9, backgroundColor: T.accent, opacity: !asignaturas.length || guardandoTarjeta ? .5 : 1 }}>{editandoId ? <Save size={14} color={T.onAccent} /> : <Plus size={14} color={T.onAccent} />}<Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{guardandoTarjeta ? tr('Guardando…') : editandoId ? tr('Guardar cambios') : tr('Guardar tarjeta')}</Text></Pressable></View>
   </View>;
+  const [deshacible, setDeshacible] = useState(null);
+  const deshacer = async () => {
+    if (!deshacible || calificacionEnCursoRef.current) return;
+    calificacionEnCursoRef.current = true;
+    setCalificando(true);
+    try {
+      setError('');
+      await alDeshacer(deshacible.preguntaId);
+      actualizarSesionRepaso(deshacible.sesion);
+      setSesionCompletada(false);
+      setModalEstudioVisible(true);
+      setVuelta(valor => valor + 1);
+      setDeshacible(null);
+    } catch { setError(tr('No se pudo deshacer la calificación. Se conserva como estaba.')); }
+    finally { calificacionEnCursoRef.current = false; setCalificando(false); }
+  };
   const calificar = async resultado => {
     if (!actual || calificacionEnCursoRef.current) return;
     calificacionEnCursoRef.current = true;
     setCalificando(true);
     try {
       await alCalificar(actual.id, resultado);
+      setDeshacible({ preguntaId: actual.id, sesion: sesionRepaso });
       const siguiente = avanzarSesionRepaso(sesionRepaso, actual.id, resultado, actual.intentos);
       if (siguiente) actualizarSesionRepaso(siguiente);
       else {
@@ -294,14 +316,14 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
         setSesionCompletada(true);
       }
       setVuelta(valor => valor + 1);
-    } catch { setError('No se guardó la calificación. Mantuvimos la tarjeta en la sesión para que puedas volver a intentarlo.'); }
+    } catch { setError(tr('No se guardó la calificación. Mantuvimos la tarjeta en la sesión para que puedas volver a intentarlo.')); }
     finally { calificacionEnCursoRef.current = false; setCalificando(false); }
   };
   const iniciarRepaso = (lista, modo = 'repaso') => {
     const preguntas = [...new Map(lista.filter(item => preguntasValidas.some(valida => valida.id === item.id)).map(item => [item.id, item])).values()];
     const ordenadas = ordenSesion === 'aleatorio' ? [...preguntas].sort(() => Math.random() - 0.5) : preguntas;
     const ids = ordenadas.map(item => item.id);
-    setError(''); setSesionCompletada(false); setTotalSesionCompletada(0);
+    setError(''); setDeshacible(null); setSesionCompletada(false); setTotalSesionCompletada(0);
     actualizarSesionRepaso({ cola: ids, total: ids.length, completadas: 0, intentosPorId: Object.fromEntries(preguntas.map(item => [item.id, Number(item.intentos) || 0])), modo });
     setModalEstudioVisible(ids.length > 0);
   };
@@ -312,9 +334,9 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const elegirArchivoImportacion = async archivo => {
     setErrorImportacion(''); setMensajeImportacion('');
     if (!archivo) return;
-    if (!/\.(csv|txt)$/i.test(archivo.name || '')) { setErrorImportacion('Selecciona un archivo .csv o .txt.'); return; }
+    if (!/\.(csv|txt)$/i.test(archivo.name || '')) { setErrorImportacion(tr('Selecciona un archivo .csv o .txt.')); return; }
     if (archivo.size > LIMITE_ARCHIVO_IMPORTACION_TARJETAS) {
-      setArchivoImportacion(null); setErrorImportacion('El archivo supera el límite de 2 MB.'); return;
+      setArchivoImportacion(null); setErrorImportacion(tr('El archivo supera el límite de 2 MB.')); return;
     }
     try {
       const bytes = await archivo.arrayBuffer();
@@ -339,7 +361,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
       setColumnaPista(indicePista >= 0 ? String(indicePista) : '');
       setColumnaTipoEjercicio(indiceTipo >= 0 ? String(indiceTipo) : '');
     } catch {
-      setArchivoImportacion(null); setErrorImportacion('No se pudo leer el archivo. Comprueba que sea un CSV/TXT accesible y vuelve a seleccionarlo.');
+      setArchivoImportacion(null); setErrorImportacion(tr('No se pudo leer el archivo. Comprueba que sea un CSV/TXT accesible y vuelve a seleccionarlo.'));
     } finally {
       if (inputImportacionRef.current) inputImportacionRef.current.value = '';
     }
@@ -351,46 +373,43 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     try {
       await alImportar(asignaturas[0].id, planImportacion.operaciones);
       const conteo = planImportacion.conteo;
-      setMensajeImportacion('Importadas: ' + conteo.crear + ' nuevas, ' + conteo.actualizar + ' actualizadas, ' + conteo.ignorar + ' ignoradas; ' + conteo.errores + ' filas con error.');
+      setMensajeImportacion(tr('Importadas: ') + conteo.crear + ' nuevas, ' + conteo.actualizar + ' actualizadas, ' + conteo.ignorar + ' ignoradas; ' + conteo.errores + tr(' filas con error.'));
       setArchivoImportacion(null);
       if (inputImportacionRef.current) inputImportacionRef.current.value = '';
-    } catch { setErrorImportacion('No se guardó la importación. Conservamos el archivo y la vista previa para que puedas corregirla o volver a intentarlo.'); }
+    } catch { setErrorImportacion(tr('No se guardó la importación. Conservamos el archivo y la vista previa para que puedas corregirla o volver a intentarlo.')); }
     finally { setImportando(false); }
   };
   const selectorColumna = (valor, cambiar, etiqueta, opcional = false) => <select data-study-line-field="true" aria-label={etiqueta} value={valor} onChange={evento => cambiar(evento.target.value)} style={{ minHeight: 34, minWidth: 112, padding: '4px 2px', border: 0, borderBottom: '1px solid ' + T.line, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}>
-    {opcional && <option value="">No importar</option>}
+    {opcional && <option value="">{tr('No importar')}</option>}
     {opcionesColumnas.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
   </select>;
   return <View style={[C.panel, { padding: 0, gap: 10, paddingBottom: 12 }, vista === 'importar' ? { backgroundColor: 'transparent', borderRadius: 0, borderWidth: 0 } : null]}>
-    {pendientesMigracion.length > 0 && !modoMigracion && <View style={[C.subtle, { padding: 9, gap: 5 }]}><Text style={{ color: T.orangeText || T.accentText, fontSize: 12, fontWeight: '800' }}>{pendientesMigracion.length} {pendientesMigracion.length === 1 ? 'pregunta necesita' : 'preguntas necesitan'} asignatura</Text><Text style={{ color: T.muted, fontSize: 12 }}>No se borraron ni vincularon automáticamente. Asígnales una materia desde el banco para volver a incluirlas en el repaso.</Text><Pressable onPress={() => { setSoloPendientesMigracion(true); setBibliotecaAbierta(true); onCambiarVista?.('explorar'); }} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Asignar materias</Text></Pressable></View>}
+    {pendientesMigracion.length > 0 && !modoMigracion && <View style={[C.subtle, { padding: 9, gap: 5 }]}><Text style={{ color: T.orangeText || T.accentText, fontSize: 12, fontWeight: '800' }}>{pendientesMigracion.length} {pendientesMigracion.length === 1 ? tr('pregunta necesita') : tr('preguntas necesitan')}{' ' + tr('asignatura')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{tr('No se borraron ni vincularon automáticamente. Asígnales una materia desde el banco para volver a incluirlas en el repaso.')}</Text><Pressable onPress={() => { setSoloPendientesMigracion(true); setBibliotecaAbierta(true); onCambiarVista?.('explorar'); }} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Asignar materias')}</Text></Pressable></View>}
     {['completo', 'repasar'].includes(vista) && <>
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[
-            { label: 'Nuevas hoy', count: nuevasHoy.length, color: T.accentText },
-            { label: 'Aprender', count: resumenMazo.aprender.length, color: T.orangeText },
-            { label: 'Programadas', count: resumenMazo.vencidas.length + resumenMazo.programadas, color: T.accent2Text }
+            { label: tr('Nuevas hoy'), count: nuevasHoy.length, color: T.accentText },
+            { label: tr('Aprender'), count: resumenMazo.aprender.length, color: T.orangeText },
+            { label: tr('Por repasar'), count: resumenMazo.vencidas.length, color: T.accent2Text }
           ].map(stat => <View key={stat.label} style={{ flex: 1, minWidth: 0, paddingHorizontal: 10, paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line, gap: 4 }}><Text numberOfLines={1} style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{stat.label}</Text><Text style={{ color: stat.color, fontSize: 15, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{stat.count}</Text></View>)}
         </View>
-        {repasando && actual ? <Pressable onPress={() => { setSesionCompletada(false); setModalEstudioVisible(true); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, backgroundColor: T.accent }}><RotateCcw size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>Continuar repaso · {colaRepasoIds.length} pendientes</Text></Pressable>
+        {repasando && actual ? <Pressable onPress={() => { setSesionCompletada(false); setModalEstudioVisible(true); }} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 9, backgroundColor: T.accent }}><RotateCcw size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Continuar repaso ·') + ' '}{colaRepasoIds.length}{' ' + tr('pendientes')}</Text></Pressable>
           : <>
-            <select data-study-line-field="true" aria-label="Orden de las tarjetas en la sesión" value={ordenSesion} onChange={evento => setOrdenSesion(evento.target.value)} style={{ alignSelf: 'flex-start', minHeight: 34, minWidth: 190, padding: '4px 2px', border: 0, borderBottom: `1px solid ${T.line}`, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}><option value="vencimiento">Orden: vencimiento</option><option value="aleatorio">Orden: aleatorio</option></select>
-            <View style={{ flexDirection: 'row', gap: 7 }}>
-              <Pressable onPress={() => iniciarRepaso(vencidas, 'repaso')} disabled={!vencidas.length} accessibilityRole="button" style={{ flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9, borderRadius: 9, backgroundColor: vencidas.length ? T.accent : T.panel2, opacity: vencidas.length ? 1 : 0.55 }}><RotateCcw size={14} color={vencidas.length ? T.onAccent : T.muted} /><Text style={{ color: vencidas.length ? T.onAccent : T.muted, fontSize: 12, fontWeight: '800' }}>Repasar · {vencidas.length}</Text></Pressable>
-              <Pressable onPress={() => iniciarRepaso(nuevasHoy, 'diario')} disabled={!nuevasHoy.length} accessibilityRole="button" style={{ flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 9, borderRadius: 9, backgroundColor: T.panel2, opacity: nuevasHoy.length ? 1 : 0.55 }}><Plus size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Nuevas hoy · {nuevasHoy.length}</Text></Pressable>
-            </View>
-            <Pressable onPress={() => iniciarRepaso(preguntasValidas, 'todo')} disabled={!preguntasValidas.length} accessibilityRole="button" style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'transparent', opacity: preguntasValidas.length ? 1 : 0.5 }}><ListChecks size={13} color={T.muted} /><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>Practicar todo el mazo · {preguntasValidas.length}</Text></Pressable>
+            <select data-study-line-field="true" aria-label={tr('Orden de las tarjetas en la sesión')} value={ordenSesion} onChange={evento => setOrdenSesion(evento.target.value)} style={{ alignSelf: 'flex-start', minHeight: 34, minWidth: 190, padding: '4px 2px', border: 0, borderBottom: `1px solid ${T.line}`, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}><option value="vencimiento">{tr('Orden: vencimiento')}</option><option value="aleatorio">{tr('Orden: aleatorio')}</option></select>
+            <Pressable onPress={() => iniciarRepaso(paraEstudiar, 'diario')} disabled={!paraEstudiar.length} accessibilityRole="button" accessibilityState={{ disabled: !paraEstudiar.length }} style={{ minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 9, backgroundColor: paraEstudiar.length ? T.accent : T.panel2 }}><RotateCcw size={16} color={paraEstudiar.length ? T.onAccent : T.muted} /><Text style={{ color: paraEstudiar.length ? T.onAccent : T.muted, fontSize: 14, fontWeight: '800' }}>{tr('Estudiar ahora ·') + ' '}{paraEstudiar.length}</Text></Pressable>
+            <Pressable onPress={() => iniciarRepaso(preguntasValidas, 'todo')} disabled={!preguntasValidas.length} accessibilityRole="button" style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'transparent', opacity: preguntasValidas.length ? 1 : 0.5 }}><ListChecks size={13} color={T.muted} /><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Practicar todo el mazo ·') + ' '}{preguntasValidas.length}</Text></Pressable>
           </>}
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }}>
-          <Text style={{ color: T.muted, fontSize: 12 }}>{cuotaDiaria.alcanzada ? `Límite de nuevas alcanzado (${cuotaDiaria.realizados}/${cuotaDiaria.limite}) ·` : `Nuevas hoy ${cuotaDiaria.realizados}/${cuotaDiaria.limite} ·`} límite diario del mazo</Text>
-          <TextInput value={metaDiariaEntrada} onChangeText={valor => { setMetaDiariaEntrada(valor); setErrorMetaDiaria(''); }} onSubmitEditing={guardarMetaDiaria} accessibilityLabel="Meta diaria de tarjetas de este mazo" keyboardType="number-pad" selectTextOnFocus style={{ width: 58, minHeight: 30, paddingHorizontal: 7, paddingVertical: 4, borderWidth: 0, borderRadius: 7, backgroundColor: T.input, color: T.text, fontSize: 12, textAlign: 'center', outlineStyle: 'none' }} />
-          <Pressable onPress={guardarMetaDiaria} accessibilityRole="button" style={{ minHeight: 30, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 7, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Guardar</Text></Pressable>
-          <Text style={{ color: T.muted, fontSize: 12 }}>Las repasadas vencidas y «Practicar todo» siguen disponibles.</Text>
+          <Text style={{ color: T.muted, fontSize: 12 }}>{cuotaDiaria.alcanzada ? tr('Límite de nuevas alcanzado ({0}/{1}) ·', cuotaDiaria.realizados, cuotaDiaria.limite) : tr('Nuevas hoy {0}/{1} ·', cuotaDiaria.realizados, cuotaDiaria.limite)}{' ' + tr('límite diario del mazo')}</Text>
+          <TextInput value={metaDiariaEntrada} onChangeText={valor => { setMetaDiariaEntrada(valor); setErrorMetaDiaria(''); }} onSubmitEditing={guardarMetaDiaria} accessibilityLabel={tr('Meta diaria de tarjetas de este mazo')} keyboardType="number-pad" selectTextOnFocus style={{ width: 58, minHeight: 30, paddingHorizontal: 7, paddingVertical: 4, borderWidth: 0, borderRadius: 7, backgroundColor: T.input, color: T.text, fontSize: 12, textAlign: 'center', outlineStyle: 'none' }} />
+          <Pressable onPress={guardarMetaDiaria} accessibilityRole="button" style={{ minHeight: 30, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 7, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Guardar')}</Text></Pressable>
+          <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Las repasadas vencidas y «Practicar todo» siguen disponibles.')}</Text>
           {errorMetaDiaria ? <Text accessibilityRole="alert" style={{ flexBasis: '100%', color: T.red || T.orangeText || T.accentText, fontSize: 12 }}>{errorMetaDiaria}</Text> : null}
         </View>
-        {!vencidas.length && !nuevasHoy.length && !repasando && <Text style={{ width: '100%', color: T.muted, fontSize: 12 }}>{resumenMazo.total === 0 ? 'Este mazo todavía no tiene tarjetas. Crea o importa algunas para empezar.' : resumenMazo.nuevas > 0 ? 'Límite diario de nuevas alcanzado. Puedes practicar todo el mazo o continuar mañana.' : 'Todo al día. Las siguientes tarjetas aparecerán aquí cuando llegue su momento.'}</Text>}
+        {!paraEstudiar.length && !repasando && <Text style={{ width: '100%', color: T.muted, fontSize: 12 }}>{resumenMazo.total === 0 ? tr('Este mazo todavía no tiene tarjetas. Crea o importa algunas para empezar.') : resumenMazo.nuevas > 0 ? tr('Límite diario de nuevas alcanzado. Puedes practicar todo el mazo o continuar mañana.') : tr('Todo al día. Las siguientes tarjetas aparecerán aquí cuando llegue su momento.')}</Text>}
       </View>
-      <ModalRepasoTarjetas vuelta={vuelta} visible={modalEstudioVisible} tarjeta={actual} mazoNombre={asignaturas[0]?.nombre} posicion={sesionCompletada ? totalSesionCompletada : Math.min(sesionRepaso.completadas + 1, sesionRepaso.total)} total={sesionCompletada ? totalSesionCompletada : sesionRepaso.total} completadas={sesionRepaso.completadas} calificando={calificando} error={error} T={T} alCalificar={calificar} alCerrar={cerrarModalRepaso} completado={sesionCompletada} />
+      <ModalRepasoTarjetas restantes={colaRepasoIds.reduce((suma, id) => { const tarjeta = preguntasValidas.find(item => item.id === id); if (tarjeta) suma[tipoPendiente(tarjeta)] += 1; return suma; }, { nueva: 0, aprender: 0, repaso: 0 })} tipoActual={actual ? tipoPendiente(actual) : null} vuelta={vuelta} visible={modalEstudioVisible} tarjeta={actual} mazoNombre={asignaturas[0]?.nombre} posicion={sesionCompletada ? totalSesionCompletada : Math.min(sesionRepaso.completadas + 1, sesionRepaso.total)} total={sesionCompletada ? totalSesionCompletada : sesionRepaso.total} completadas={sesionRepaso.completadas} calificando={calificando} error={error} T={T} alCalificar={calificar} alDeshacer={deshacible && alDeshacer ? deshacer : null} alCerrar={cerrarModalRepaso} completado={sesionCompletada} />
     </>}
     <Modal transparent animationType="fade" visible={modalTarjetaVisible} onRequestClose={cerrarFormularioTarjeta}>
       <Pressable onPress={cerrarFormularioTarjeta} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: '#0009' }}>
@@ -400,41 +419,41 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
       </Pressable>
     </Modal>
     {['completo', 'explorar', 'importar'].includes(vista) && <>
-    {vista === 'completo' && <Pressable onPress={() => { setBibliotecaAbierta(abierta => !abierta); if (bibliotecaAbierta) setSoloPendientesMigracion(false); }} accessibilityRole="button" accessibilityState={{ expanded: bibliotecaAbierta }} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, borderRadius: 8, backgroundColor: T.panel2 }}><ListChecks size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{bibliotecaAbierta ? 'Ocultar banco de preguntas' : `Gestionar preguntas (${preguntasValidas.length})`}</Text></Pressable>}
+    {vista === 'completo' && <Pressable onPress={() => { setBibliotecaAbierta(abierta => !abierta); if (bibliotecaAbierta) setSoloPendientesMigracion(false); }} accessibilityRole="button" accessibilityState={{ expanded: bibliotecaAbierta }} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, borderRadius: 8, backgroundColor: T.panel2 }}><ListChecks size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{bibliotecaAbierta ? tr('Ocultar banco de preguntas') : tr('Gestionar preguntas ({0})', preguntasValidas.length)}</Text></Pressable>}
     {(bibliotecaAbierta || vista === 'explorar' || vista === 'importar') && <View style={{ gap: 9 }}>
       {vista === 'importar' && !modoMigracion && asignaturas.length === 1 && <View style={{ paddingVertical: 4, gap: 10, borderBottomWidth: 1, borderColor: T.line }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '800' }}>Importar tarjetas</Text><Pressable onPress={() => inputImportacionRef.current?.click()} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10, borderBottomWidth: 2, borderColor: T.accent }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>CSV/TXT</Text></Pressable><Pressable onPress={importarApkg} disabled={importandoApkg} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10, borderBottomWidth: 2, borderColor: T.accent2 || T.accent, opacity: importandoApkg ? .5 : 1 }}><Text style={{ color: T.accent2Text || T.accentText, fontSize: 12, fontWeight: '800' }}>{importandoApkg ? 'Leyendo…' : '.apkg Anki'}</Text></Pressable></View>
-        <Text style={{ color: T.muted, fontSize: 12 }}>UTF-8 · hasta 2 MB y 5.000 filas · pregunta y respuesta obligatorias · el archivo no cambia el resto de tus datos.</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Importar tarjetas')}</Text><Pressable onPress={() => inputImportacionRef.current?.click()} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10, borderBottomWidth: 2, borderColor: T.accent }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('CSV/TXT')}</Text></Pressable><Pressable onPress={importarApkg} disabled={importandoApkg} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10, borderBottomWidth: 2, borderColor: T.accent2 || T.accent, opacity: importandoApkg ? .5 : 1 }}><Text style={{ color: T.accent2Text || T.accentText, fontSize: 12, fontWeight: '800' }}>{importandoApkg ? tr('Leyendo…') : '.apkg Anki'}</Text></Pressable></View>
+        <Text style={{ color: T.muted, fontSize: 12 }}>{tr('UTF-8 · hasta 2 MB y 5.000 filas · pregunta y respuesta obligatorias · el archivo no cambia el resto de tus datos.')}</Text>
         <input ref={inputImportacionRef} type="file" accept=".csv,.txt,text/csv,text/plain" style={{ display: 'none' }} onChange={evento => elegirArchivoImportacion(evento.target.files?.[0])} />
         {errorImportacion ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{errorImportacion}</Text> : null}
         {mensajeImportacion ? <Text accessibilityLiveRegion="polite" style={{ color: T.accent2Text, fontSize: 12 }}>{mensajeImportacion}</Text> : null}
-        {previsualizacionApkg && <View style={{ gap: 7, paddingVertical: 9, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>Vista previa: {previsualizacionApkg.nombre} · {previsualizacionApkg.operaciones.length} tarjetas</Text>{previsualizacionApkg.omitidas > 0 && <Text style={{ color: T.orangeText || T.accentText, fontSize: 12 }}>{previsualizacionApkg.omitidas} notas/medios no compatibles u omitidos por límites. Se importan campos de pregunta, respuesta, etiquetas y hasta 4 imágenes por lado.</Text>}{previsualizacionApkg.operaciones.slice(0, 5).map((item, i) => <Text key={`apkg-${i}`} numberOfLines={2} style={{ color: T.muted, fontSize: 12, paddingVertical: 5, borderBottomWidth: i === Math.min(previsualizacionApkg.operaciones.length, 5) - 1 ? 0 : 1, borderColor: T.line }}>{item.pregunta} → {item.respuesta}</Text>)}<View style={{ flexDirection: 'row', gap: 12, paddingTop: 5 }}><Pressable onPress={confirmarApkg} disabled={importandoApkg} accessibilityRole="button" style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>Confirmar .apkg</Text></Pressable><Pressable onPress={() => setPrevisualizacionApkg(null)} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: T.muted, fontSize: 12 }}>Cancelar</Text></Pressable></View></View>}
+        {previsualizacionApkg && <View style={{ gap: 7, paddingVertical: 9, borderTopWidth: 1, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Vista previa:') + ' '}{previsualizacionApkg.nombre} · {previsualizacionApkg.operaciones.length}{' ' + tr('tarjetas')}</Text>{previsualizacionApkg.omitidas > 0 && <Text style={{ color: T.orangeText || T.accentText, fontSize: 12 }}>{previsualizacionApkg.omitidas}{' ' + tr('notas/medios no compatibles u omitidos por límites. Se importan campos de pregunta, respuesta, etiquetas y hasta 4 imágenes por lado.')}</Text>}{previsualizacionApkg.operaciones.slice(0, 5).map((item, i) => <Text key={`apkg-${i}`} numberOfLines={2} style={{ color: T.muted, fontSize: 12, paddingVertical: 5, borderBottomWidth: i === Math.min(previsualizacionApkg.operaciones.length, 5) - 1 ? 0 : 1, borderColor: T.line }}>{item.pregunta} → {item.respuesta}</Text>)}<View style={{ flexDirection: 'row', gap: 12, paddingTop: 5 }}><Pressable onPress={confirmarApkg} disabled={importandoApkg} accessibilityRole="button" style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Confirmar .apkg')}</Text></Pressable><Pressable onPress={() => setPrevisualizacionApkg(null)} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Cancelar')}</Text></Pressable></View></View>}
         {archivoImportacion && <View style={{ gap: 7, paddingTop: 5 }}>
-          <Text style={{ color: T.muted, fontSize: 12 }}>Archivo: {archivoImportacion.nombre}</Text>
-          {archivoImportacion.ambiguo && <Text style={{ color: T.orangeText || T.accentText, fontSize: 12 }}>No se pudo detectar un separador único; revisa o elige uno manualmente.</Text>}
+          <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Archivo:') + ' '}{archivoImportacion.nombre}</Text>
+          {archivoImportacion.ambiguo && <Text style={{ color: T.orangeText || T.accentText, fontSize: 12 }}>{tr('No se pudo detectar un separador único; revisa o elige uno manualmente.')}</Text>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-            <Text style={{ color: T.muted, fontSize: 12 }}>Separador</Text><select data-study-line-field="true" aria-label="Separador del archivo" value={separadorImportacion} onChange={e => setSeparadorImportacion(e.target.value)} style={{ minHeight: 34, minWidth: 112, padding: '4px 2px', border: 0, borderBottom: '1px solid ' + T.line, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}><option value=",">Coma</option><option value=";">Punto y coma</option><option value="\t">Tabulación</option><option value="|">Barra vertical</option><option value="otro">Otro</option></select>
-            {separadorImportacion === 'otro' && <TextInput value={separadorPersonalizado} onChangeText={setSeparadorPersonalizado} maxLength={1} accessibilityLabel="Separador personalizado" style={[C.input, { width: 42, minHeight: 30, padding: 5, fontSize: 12 }]} />}
-            <Pressable onPress={() => setEncabezadoImportacion(valor => !valor)} accessibilityRole="checkbox" accessibilityState={{ checked: encabezadoImportacion }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, padding: 5 }}><View style={{ width: 13, height: 13, borderRadius: 3, borderWidth: 1, borderColor: encabezadoImportacion ? T.accent : T.muted, backgroundColor: encabezadoImportacion ? T.accent : 'transparent' }} /> <Text style={{ color: T.text, fontSize: 12 }}>Primera fila son encabezados</Text></Pressable>
+            <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Separador')}</Text><select data-study-line-field="true" aria-label={tr('Separador del archivo')} value={separadorImportacion} onChange={e => setSeparadorImportacion(e.target.value)} style={{ minHeight: 34, minWidth: 112, padding: '4px 2px', border: 0, borderBottom: '1px solid ' + T.line, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}><option value=",">{tr('Coma')}</option><option value=";">{tr('Punto y coma')}</option><option value="\t">{tr('Tabulación')}</option><option value="|">{tr('Barra vertical')}</option><option value="otro">{tr('Otro')}</option></select>
+            {separadorImportacion === 'otro' && <TextInput value={separadorPersonalizado} onChangeText={setSeparadorPersonalizado} maxLength={1} accessibilityLabel={tr('Separador personalizado')} style={[C.input, { width: 42, minHeight: 30, padding: 5, fontSize: 12 }]} />}
+            <Pressable onPress={() => setEncabezadoImportacion(valor => !valor)} accessibilityRole="checkbox" accessibilityState={{ checked: encabezadoImportacion }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, padding: 5 }}><View style={{ width: 13, height: 13, borderRadius: 3, borderWidth: 1, borderColor: encabezadoImportacion ? T.accent : T.muted, backgroundColor: encabezadoImportacion ? T.accent : 'transparent' }} /> <Text style={{ color: T.text, fontSize: 12 }}>{tr('Primera fila son encabezados')}</Text></Pressable>
           </View>
           {datosImportacion.error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{datosImportacion.error}</Text> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
-            <Text style={{ color: T.muted, fontSize: 12 }}>Pregunta</Text>{selectorColumna(columnaPregunta, setColumnaPregunta, 'Columna de pregunta')}<Text style={{ color: T.muted, fontSize: 12 }}>Respuesta</Text>{selectorColumna(columnaRespuesta, setColumnaRespuesta, 'Columna de respuesta')}<Text style={{ color: T.muted, fontSize: 12 }}>Tema</Text>{selectorColumna(columnaTema, setColumnaTema, 'Columna de tema', true)}<Text style={{ color: T.muted, fontSize: 12 }}>Nota</Text>{selectorColumna(columnaNota, setColumnaNota, 'Columna de nota', true)}<Text style={{ color: T.muted, fontSize: 12 }}>Pista</Text>{selectorColumna(columnaPista, setColumnaPista, 'Columna de pista', true)}<Text style={{ color: T.muted, fontSize: 12 }}>Tipo</Text>{selectorColumna(columnaTipoEjercicio, setColumnaTipoEjercicio, 'Columna de tipo de ejercicio', true)}
+            <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Pregunta')}</Text>{selectorColumna(columnaPregunta, setColumnaPregunta, tr('Columna de pregunta'))}<Text style={{ color: T.muted, fontSize: 12 }}>{tr('Respuesta')}</Text>{selectorColumna(columnaRespuesta, setColumnaRespuesta, tr('Columna de respuesta'))}<Text style={{ color: T.muted, fontSize: 12 }}>{tr('Tema')}</Text>{selectorColumna(columnaTema, setColumnaTema, tr('Columna de tema'), true)}<Text style={{ color: T.muted, fontSize: 12 }}>{tr('Nota')}</Text>{selectorColumna(columnaNota, setColumnaNota, tr('Columna de nota'), true)}<Text style={{ color: T.muted, fontSize: 12 }}>{tr('Pista')}</Text>{selectorColumna(columnaPista, setColumnaPista, tr('Columna de pista'), true)}<Text style={{ color: T.muted, fontSize: 12 }}>{tr('Tipo')}</Text>{selectorColumna(columnaTipoEjercicio, setColumnaTipoEjercicio, tr('Columna de tipo de ejercicio'), true)}
           </View>}
-          {!datosImportacion.error && <><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}><Text style={{ color: T.muted, fontSize: 12 }}>Si hay duplicados:</Text><select data-study-line-field="true" aria-label="Política de duplicados" value={politicaDuplicados} onChange={e => setPoliticaDuplicados(e.target.value)} style={{ minHeight: 34, minWidth: 220, padding: '4px 2px', border: 0, borderBottom: '1px solid ' + T.line, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}><option value="ignorar">Ignorar repetidas</option><option value="actualizar">Actualizar contenido, conservar progreso</option><option value="nueva">Importar como tarjeta nueva</option></select></View>
-          {planImportacion?.error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{planImportacion.error}</Text> : planImportacion && <><Text style={{ color: T.text, fontSize: 12, fontWeight: '800', paddingVertical: 6, borderBottomWidth: 1, borderColor: T.line }}>Vista previa: {planImportacion.conteo.crear} nuevas · {planImportacion.conteo.actualizar} actualizarán · {planImportacion.conteo.ignorar} ignoradas · {planImportacion.conteo.errores} con error</Text>{planImportacion.muestra.map((fila, indice) => <View key={fila.numeroFila} style={{ paddingVertical: 7, borderBottomWidth: indice === planImportacion.muestra.length - 1 ? 0 : 1, borderColor: T.line }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 12 }}>Fila {fila.numeroFila}: {fila.pregunta || '—'} → {fila.respuesta || '—'}</Text>{fila.duplicado && <Text style={{ color: T.orangeText || T.accentText, fontSize: 12 }}>Duplicado: {fila.accionDuplicado}.</Text>}{fila.problema && <Text style={{ color: T.dangerText, fontSize: 12 }}>{fila.problema} Se omitirá.</Text>}</View>)}{planImportacion.errores.slice(0, 20).map(fila => <Text key={'error-' + fila.numeroFila} style={{ color: T.dangerText, fontSize: 12 }}>Fila {fila.numeroFila}: {fila.problema} Se omitirá.</Text>)}{planImportacion.errores.length > 20 && <Text style={{ color: T.muted, fontSize: 12 }}>Se muestran 20 de {planImportacion.errores.length} filas con error; todas se omiten.</Text>}</>}
-          <View style={{ flexDirection: 'row', gap: 10, paddingTop: 5 }}><Pressable disabled={!planImportacion?.operaciones?.length || importando} onPress={aplicarImportacion} accessibilityRole="button" style={{ minHeight: 34, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.accent, opacity: !planImportacion?.operaciones?.length || importando ? .5 : 1 }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{importando ? 'Importando…' : 'Confirmar importación'}</Text></Pressable><Pressable disabled={importando} onPress={cancelarImportacion} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10 }}><Text style={{ color: T.muted, fontSize: 12 }}>Cancelar</Text></Pressable></View></>}
+          {!datosImportacion.error && <><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Si hay duplicados:')}</Text><select data-study-line-field="true" aria-label={tr('Política de duplicados')} value={politicaDuplicados} onChange={e => setPoliticaDuplicados(e.target.value)} style={{ minHeight: 34, minWidth: 220, padding: '4px 2px', border: 0, borderBottom: '1px solid ' + T.line, borderRadius: 0, background: 'transparent', color: T.text, fontSize: 12 }}><option value="ignorar">{tr('Ignorar repetidas')}</option><option value="actualizar">{tr('Actualizar contenido, conservar progreso')}</option><option value="nueva">{tr('Importar como tarjeta nueva')}</option></select></View>
+          {planImportacion?.error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{planImportacion.error}</Text> : planImportacion && <><Text style={{ color: T.text, fontSize: 12, fontWeight: '800', paddingVertical: 6, borderBottomWidth: 1, borderColor: T.line }}>{tr('Vista previa:') + ' '}{planImportacion.conteo.crear}{' ' + tr('nuevas ·') + ' '}{planImportacion.conteo.actualizar}{' ' + tr('actualizarán ·') + ' '}{planImportacion.conteo.ignorar}{' ' + tr('ignoradas ·') + ' '}{planImportacion.conteo.errores}{' ' + tr('con error')}</Text>{planImportacion.muestra.map((fila, indice) => <View key={fila.numeroFila} style={{ paddingVertical: 7, borderBottomWidth: indice === planImportacion.muestra.length - 1 ? 0 : 1, borderColor: T.line }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 12 }}>{tr('Fila') + ' '}{fila.numeroFila}: {fila.pregunta || '—'} → {fila.respuesta || '—'}</Text>{fila.duplicado && <Text style={{ color: T.orangeText || T.accentText, fontSize: 12 }}>{tr('Duplicado:') + ' '}{fila.accionDuplicado}.</Text>}{fila.problema && <Text style={{ color: T.dangerText, fontSize: 12 }}>{fila.problema}{' ' + tr('Se omitirá.')}</Text>}</View>)}{planImportacion.errores.slice(0, 20).map(fila => <Text key={'error-' + fila.numeroFila} style={{ color: T.dangerText, fontSize: 12 }}>{tr('Fila') + ' '}{fila.numeroFila}: {fila.problema}{' ' + tr('Se omitirá.')}</Text>)}{planImportacion.errores.length > 20 && <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Se muestran 20 de') + ' '}{planImportacion.errores.length}{' ' + tr('filas con error; todas se omiten.')}</Text>}</>}
+          <View style={{ flexDirection: 'row', gap: 10, paddingTop: 5 }}><Pressable disabled={!planImportacion?.operaciones?.length || importando} onPress={aplicarImportacion} accessibilityRole="button" style={{ minHeight: 34, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: T.accent, opacity: !planImportacion?.operaciones?.length || importando ? .5 : 1 }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{importando ? tr('Importando…') : tr('Confirmar importación')}</Text></Pressable><Pressable disabled={importando} onPress={cancelarImportacion} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Cancelar')}</Text></Pressable></View></>}
         </View>}
       </View>}
       {vista !== 'importar' && <>
-      {soloPendientesMigracion && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.orangeText || T.accentText, fontSize: 12, fontWeight: '800' }}>Pendientes de asignar ({pendientesMigracion.length})</Text><Pressable onPress={() => setSoloPendientesMigracion(false)} accessibilityRole="button"><Text style={{ color: T.accentText, fontSize: 12 }}>Ver todas</Text></Pressable></View>}
-      {campo(filtro, setFiltro, 'Buscar pregunta, tema o asignatura')}
-      <Text style={{ color: T.muted, fontSize: 12 }}>{preguntasOrdenadas.length ? `Mostrando ${preguntasVisibles.length} de ${preguntasOrdenadas.length} ${preguntasOrdenadas.length === 1 ? 'tarjeta' : 'tarjetas'}` : 'No hay tarjetas que coincidan.'}</Text>
+      {soloPendientesMigracion && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: T.orangeText || T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Pendientes de asignar (')}{pendientesMigracion.length})</Text><Pressable onPress={() => setSoloPendientesMigracion(false)} accessibilityRole="button"><Text style={{ color: T.accentText, fontSize: 12 }}>{tr('Ver todas')}</Text></Pressable></View>}
+      {campo(filtro, setFiltro, tr('Buscar pregunta, tema o asignatura'))}
+      <Text style={{ color: T.muted, fontSize: 12 }}>{preguntasOrdenadas.length ? tr('Mostrando {0} de {1} {2}', preguntasVisibles.length, preguntasOrdenadas.length, preguntasOrdenadas.length === 1 ? tr('tarjeta') : tr('tarjetas')) : tr('No hay tarjetas que coincidan.')}</Text>
       <ScrollView nestedScrollEnabled style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 7, paddingBottom: 4 }}>
-      {preguntasVisibles.map((item, indice) => <View key={item.id} dataSet={{ studyListRow: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 60, borderBottomWidth: indice === preguntasVisibles.length - 1 ? 0 : 1, borderColor: T.line }}><View style={{ flex: 1, minWidth: 0, gap: 5 }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{item.pregunta}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{tiposEjercicio[item.tipoEjercicio] || 'Recordar'} · {item.tema || 'Sin tema'} · {item.intentos || 0} intentos · próxima {item.proximaRevision}</Text></View><Pressable onPress={() => editar(item)} accessibilityRole="button" accessibilityLabel="Editar pregunta" style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}><Pencil size={14} color={T.accent} /></Pressable><Pressable onPress={() => confirmarBorradoId === item.id ? (alEliminar(item.id), setConfirmarBorradoId(null)) : setConfirmarBorradoId(item.id)} accessibilityRole="button" accessibilityLabel={confirmarBorradoId === item.id ? 'Confirmar eliminación' : 'Eliminar pregunta'} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}><Trash2 size={14} color={confirmarBorradoId === item.id ? T.danger : T.muted} /></Pressable>{confirmarBorradoId === item.id && <Text style={{ position: 'absolute', right: 4, bottom: -15, color: T.dangerText, fontSize: 12 }}>Pulsa borrar de nuevo</Text>}</View>)}
-      {!preguntasVisibles.length && <Text style={{ color: T.muted, fontSize: 12 }}>{modoMigracion ? 'No quedan tarjetas por asignar.' : 'No hay coincidencias.'}</Text>}
-      {preguntasOrdenadas.length > preguntasVisibles.length && <Pressable onPress={() => setLimiteResultados(valor => valor + 50)} accessibilityRole="button" style={{ minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>Mostrar 50 más ({preguntasOrdenadas.length - preguntasVisibles.length} restantes)</Text></Pressable>}
+      {preguntasVisibles.map((item, indice) => <View key={item.id} dataSet={{ studyListRow: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 60, borderBottomWidth: indice === preguntasVisibles.length - 1 ? 0 : 1, borderColor: T.line }}><View style={{ flex: 1, minWidth: 0, gap: 5 }}><Text numberOfLines={2} style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{item.pregunta}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{tiposEjercicio[item.tipoEjercicio] || tr('Recordar')} · {item.tema || tr('Sin tema')} · {item.intentos || 0}{' ' + tr('intentos · próxima') + ' '}{item.proximaRevision}</Text></View><Pressable onPress={() => editar(item)} accessibilityRole="button" accessibilityLabel={tr('Editar pregunta')} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}><Pencil size={14} color={T.accent} /></Pressable><Pressable onPress={() => confirmarBorradoId === item.id ? (alEliminar(item.id), setConfirmarBorradoId(null)) : setConfirmarBorradoId(item.id)} accessibilityRole="button" accessibilityLabel={confirmarBorradoId === item.id ? tr('Confirmar eliminación') : tr('Eliminar pregunta')} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}><Trash2 size={14} color={confirmarBorradoId === item.id ? T.danger : T.muted} /></Pressable>{confirmarBorradoId === item.id && <Text style={{ position: 'absolute', right: 4, bottom: -15, color: T.dangerText, fontSize: 12 }}>{tr('Pulsa borrar de nuevo')}</Text>}</View>)}
+      {!preguntasVisibles.length && <Text style={{ color: T.muted, fontSize: 12 }}>{modoMigracion ? tr('No quedan tarjetas por asignar.') : tr('No hay coincidencias.')}</Text>}
+      {preguntasOrdenadas.length > preguntasVisibles.length && <Pressable onPress={() => setLimiteResultados(valor => valor + 50)} accessibilityRole="button" style={{ minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Mostrar 50 más (')}{preguntasOrdenadas.length - preguntasVisibles.length}{' ' + tr('restantes)')}</Text></Pressable>}
       </ScrollView>
-      <Text style={{ color: T.muted, fontSize: 12 }}>La autoevaluación resume tus respuestas marcadas como recordadas; no es una medición objetiva del dominio.</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>{tr('La autoevaluación resume tus respuestas marcadas como recordadas; no es una medición objetiva del dominio.')}</Text>
       </>}
     </View>}
     </>}

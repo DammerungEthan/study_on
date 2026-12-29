@@ -7,6 +7,14 @@ const { PALETAS } = cargarModulo('src/datos/constantes.js');
 const fs = require('node:fs');
 const codigoElectron = fs.readFileSync('electron/main.js', 'utf8');
 
+// Las pruebas miran la maquetación: leen el código sin las envolturas de traducción.
+const sinTraduccion = codigo => codigo
+  .replace(/=\{tr\('((?:[^'\\]|\\.)*)'\)\}/g, '="$1"')
+  .replace(/>\{tr\('((?:[^'\\]|\\.)*)'\)\}</g, '>$1<')
+  .replace(/\{(?:' ' \+ )?tr\('((?:[^'\\]|\\.)*)'\)(?: \+ ' ')?\}/g, (todo, texto) => `${todo.startsWith("{' '") ? ' ' : ''}${texto}${todo.endsWith("' '}") ? ' ' : ''}`)
+  .replace(/\btr\(('(?:[^'\\]|\\.)*')\)/g, '$1');
+const leerFuente = ruta => sinTraduccion(fs.readFileSync(ruta, 'utf8'));
+
 test('calcula seis tarjetas iguales usando el ancho real del panel', () => {
   assert.equal(calcularAnchoTarjetaUniversidad(1000), 160);
   assert.equal(calcularAnchoTarjetaUniversidad(800), 130);
@@ -69,7 +77,7 @@ test('las filas de listas sin tarjeta pueden conservar un separador fino', () =>
 });
 
 test('el editor de tarjetas sigue el lenguaje de fondo continuo y divisiones finas', () => {
-  const componente = fs.readFileSync('src/componentes/PanelEstudioActivo.js', 'utf8');
+  const componente = leerFuente('src/componentes/PanelEstudioActivo.js');
   assert.match(componente, /const bloqueTexto = \(valor, lado\) => <View style=\{\{ flex: 1, flexBasis: 300, minWidth: 250, gap: 8 \}\}>/);
   assert.match(componente, /<Text style=\{\{ color: T\.text, fontSize: 12, fontWeight: '800' \}\}>\{lado === 'pregunta' \? 'Pregunta' : 'Respuesta'\}<\/Text>/);
   assert.match(componente, /paddingVertical: 8/);
@@ -83,7 +91,7 @@ test('el smoke Electron usa un perfil aislado y selecciona la navegación latera
   assert.match(codigoElectron, /const carpetaSmoke = process\.env\.STUDY_ON_SMOKE === '1'[\s\S]{0,180}app\.setPath\('userData', path\.join\(carpetaSmoke, 'profile'\)\)/);
   assert.match(codigoElectron, /querySelectorAll\('\[data-study-list-row\]\[role="button"\]'\)/);
   assert.match(codigoElectron, /document\.querySelector\('\[data-study-active-page=/);
-  const inicio = fs.readFileSync('src/pantallas/Inicio.js', 'utf8');
+  const inicio = leerFuente('src/pantallas/Inicio.js');
   assert.match(inicio, /dataSet=\{\{ studyActivePage: paginaActiva \}\}/);
   assert.match(codigoElectron, /capturePage\(\)/);
   assert.match(codigoElectron, /compacto-\$\{pagina\.toLowerCase\(\)\}/);
@@ -92,10 +100,10 @@ test('el smoke Electron usa un perfil aislado y selecciona la navegación latera
 });
 
 test('las vistas compactas reordenan calendario, métricas y controles superiores', () => {
-  const barra = fs.readFileSync('src/componentes/BarraTituloVentana.js', 'utf8');
-  const musica = fs.readFileSync('src/componentes/ReproductorMusica.js', 'utf8');
-  const universidad = fs.readFileSync('src/componentes/PanelUniversidad.js', 'utf8');
-  const inicio = fs.readFileSync('src/pantallas/Inicio.js', 'utf8');
+  const barra = leerFuente('src/componentes/BarraTituloVentana.js');
+  const musica = leerFuente('src/componentes/ReproductorMusica.js');
+  const universidad = leerFuente('src/componentes/PanelUniversidad.js');
+  const inicio = leerFuente('src/pantallas/Inicio.js');
   assert.match(barra, /const compacto = width < 900/);
   assert.match(musica, /const compacto = anchoVentana < 900/);
   assert.match(universidad, /const columnasMetricas = compacto/);
@@ -110,7 +118,7 @@ test('las vistas compactas reordenan calendario, métricas y controles superiore
 });
 
 test('la importación de tarjetas y sus vistas previas usan separadores en vez de bloques rellenos', () => {
-  const componente = fs.readFileSync('src/componentes/PanelEstudioActivo.js', 'utf8');
+  const componente = leerFuente('src/componentes/PanelEstudioActivo.js');
   const css = crearEstilosGlobales(PALETAS.Lavanda, 'lato', 'moderno');
   assert.match(componente, /vista === 'importar' \? \{ backgroundColor: 'transparent', borderRadius: 0, borderWidth: 0 \}/);
   assert.match(componente, /paddingVertical: 4, gap: 10, borderBottomWidth: 1, borderColor: T\.line/);
@@ -124,7 +132,7 @@ test('la importación de tarjetas y sus vistas previas usan separadores en vez d
 });
 
 test('Configuración usa navegación subrayada y contenido sobre fondo continuo', () => {
-  const componente = fs.readFileSync('src/componentes/PanelConfiguracion.js', 'utf8');
+  const componente = leerFuente('src/componentes/PanelConfiguracion.js');
   assert.match(componente, /contentContainerStyle=\{\{ gap: 17, paddingBottom: 0, borderBottomWidth: 1, borderColor: T\.line \}\}/);
   assert.match(componente, /borderBottomWidth: 2, borderBottomColor: categoria === id \? T\.accent : 'transparent'/);
   assert.match(componente, /<View style=\{\{ paddingVertical: 8, gap: 8 \}\}>/);
@@ -132,7 +140,7 @@ test('Configuración usa navegación subrayada y contenido sobre fondo continuo'
 });
 
 test('la ventana independiente de notas de proyecto usa separadores y fondo continuo', () => {
-  const componente = fs.readFileSync('src/pantallas/VentanaNotasProyecto.js', 'utf8');
+  const componente = leerFuente('src/pantallas/VentanaNotasProyecto.js');
   assert.match(componente, /paddingHorizontal: 16, paddingVertical: 8/);
   assert.match(componente, /borderBottomWidth: 1, borderColor: T\.line/);
   assert.match(componente, /borderRightWidth: 1, borderColor: T\.line/);
@@ -141,7 +149,7 @@ test('la ventana independiente de notas de proyecto usa separadores y fondo cont
 });
 
 test('el editor de notas separa la barra con una línea y conserva la hoja como superficie de escritura', () => {
-  const componente = fs.readFileSync('src/componentes/EditorNotas.js', 'utf8');
+  const componente = leerFuente('src/componentes/EditorNotas.js');
   const inicio = componente.indexOf('return <View ref={contenedorRef}');
   const fin = componente.indexOf("{boton('Deshacer'", inicio);
   const marcoEditor = componente.slice(inicio, fin);
@@ -153,7 +161,7 @@ test('el editor de notas separa la barra con una línea y conserva la hoja como 
 });
 
 test('los diálogos de notas mantienen una superficie modal y usan controles internos ligeros', () => {
-  const componente = fs.readFileSync('src/componentes/DialogosEditorNotas.js', 'utf8');
+  const componente = leerFuente('src/componentes/DialogosEditorNotas.js');
   assert.equal((componente.match(/backgroundColor: T\.panel,[\s\S]{0,70}borderWidth: 1/g) || []).length >= 3, true);
   assert.equal((componente.match(/borderBottomWidth: 1/g) || []).length >= 3, true);
   assert.match(componente, /backgroundColor: 'transparent',[\s\S]{0,70}borderBottomWidth: 1/);
@@ -162,18 +170,17 @@ test('los diálogos de notas mantienen una superficie modal y usan controles int
 });
 
 test('las acciones principales de estudio activo usan tipografía legible y tamaño táctil', () => {
-  const ventana = fs.readFileSync('src/pantallas/VentanaEstudioActivo.js', 'utf8');
-  const panel = fs.readFileSync('src/componentes/PanelEstudioActivo.js', 'utf8');
+  const ventana = leerFuente('src/pantallas/VentanaEstudioActivo.js');
+  const panel = leerFuente('src/componentes/PanelEstudioActivo.js');
   assert.ok(ventana.includes("fontSize: 12, fontWeight: activo ? '800' : '600'"));
   assert.ok(ventana.includes('minWidth: 118, minHeight: 38'));
   assert.ok(ventana.includes("fontSize: 12, fontWeight: '800' }}>Crear tarjeta"));
-  assert.ok(panel.includes("fontSize: 12, fontWeight: '800' }}>Repasar · {vencidas.length}"));
-  assert.ok(panel.includes("fontSize: 12, fontWeight: '800' }}>Nuevas hoy · {nuevasHoy.length}"));
+  assert.ok(panel.includes("fontSize: 14, fontWeight: '800' }}>Estudiar ahora · {paraEstudiar.length}"));
   assert.ok(panel.includes("fontSize: 12, fontWeight: '700' }}>Practicar todo el mazo"));
 });
 
 test('la lista de materias y sus acciones académicas tienen tamaño legible', () => {
-  const componente = fs.readFileSync('src/componentes/Semestres.js', 'utf8');
+  const componente = leerFuente('src/componentes/Semestres.js');
   assert.ok(componente.includes('minHeight: 40, flexDirection: \'row\', alignItems: \'center\', gap: 7'));
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700', textDecorationLine: asignatura.completada"));
   assert.ok(componente.includes('minWidth: 48, minHeight: 34'));
@@ -182,7 +189,7 @@ test('la lista de materias y sus acciones académicas tienen tamaño legible', (
 });
 
 test('los filtros de proyectos universitarios y acciones de evaluación son legibles', () => {
-  const componente = fs.readFileSync('src/componentes/PanelUniversidad.js', 'utf8');
+  const componente = leerFuente('src/componentes/PanelUniversidad.js');
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)"));
   assert.ok(componente.includes('placeholder="Buscar proyecto o asignatura" placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 100, color: T.text, fontSize: 12'));
   assert.ok(componente.includes('fontSize: 12 }}>Recientes</Text>'));
@@ -190,22 +197,22 @@ test('los filtros de proyectos universitarios y acciones de evaluación son legi
 });
 
 test('el diálogo de creación de mazo usa la misma caja en texto y selectores', () => {
-  const ventana = fs.readFileSync('src/pantallas/VentanaEstudioActivo.js', 'utf8');
+  const ventana = leerFuente('src/pantallas/VentanaEstudioActivo.js');
   assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
   assert.ok(ventana.includes('accessibilityLabel="Nombre del mazo" style={[C.input, { fontSize: 13 }]}'));
   assert.equal(ventana.split("border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input").length - 1, 2);
 });
 
 test('nombres de proyecto y evaluación y su acción de guardado tienen jerarquía legible', () => {
-  const componente = fs.readFileSync('src/componentes/PanelUniversidad.js', 'utf8');
+  const componente = leerFuente('src/componentes/PanelUniversidad.js');
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{proyecto.nombre}</Text>"));
-  assert.ok(componente.includes("fontSize: 12, fontWeight: '800' }}>{item.tipo || 'Evaluación'} · {item.titulo}</Text>"));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: '800' }}>{item.tipo ? tr(item.tipo) : 'Evaluación'} · {item.titulo}</Text>"));
   assert.ok(componente.includes("fontWeight: '700', fontSize: 12 }}>{guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}"));
-  assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{tipo}</Text>"));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{tr(tipo)}</Text>"));
 });
 
 test('los campos y herramientas frecuentes del formulario de tarjeta no usan tamaño de metadato', () => {
-  const componente = fs.readFileSync('src/componentes/PanelEstudioActivo.js', 'utf8');
+  const componente = leerFuente('src/componentes/PanelEstudioActivo.js');
   for (const etiqueta of ['Mazo', 'Nota relacionada', 'Tema opcional', 'Tipo de ejercicio', 'Pista opcional']) {
     assert.ok(componente.includes(`fontSize: 12, fontWeight: '700' }}>${etiqueta}</Text>`), etiqueta);
   }
@@ -219,7 +226,7 @@ test('cada icono lucide usado por Study On tiene una descripción contextual par
     const ruta = `${carpeta}/${entrada.name}`;
     if (entrada.isDirectory()) return recorrer(ruta);
     if (!entrada.name.endsWith('.js')) return;
-    const fuente = fs.readFileSync(ruta, 'utf8');
+    const fuente = leerFuente(ruta);
     for (const coincidencia of fuente.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]lucide-react-native['"]/g)) {
       for (const nombreCrudo of coincidencia[1].split(',')) {
         const nombre = nombreCrudo.trim().split(/\s+as\s+/).at(-1);
@@ -228,7 +235,7 @@ test('cada icono lucide usado por Study On tiene una descripción contextual par
     }
   });
   recorrer('src');
-  const app = fs.readFileSync('App.js', 'utf8');
+  const app = leerFuente('App.js');
   const descripciones = new Map([...app.matchAll(/'lucide-([^']+)':\s*'([^']+)'/g)].map(([, icono, descripcion]) => [icono, descripcion]));
   const kebab = nombre => nombre.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Za-z])([0-9])/g, '$1-$2').toLowerCase();
   const faltantes = [...iconos].filter(nombre => !descripciones.has(kebab(nombre)) || descripciones.get(kebab(nombre)) === 'Acción de Study On');
@@ -236,8 +243,8 @@ test('cada icono lucide usado por Study On tiene una descripción contextual par
 });
 
 test('Inicio muestra un solo temporizador principal y deja su configuración accesible en la cabecera', () => {
-  const inicio = fs.readFileSync('src/pantallas/Inicio.js', 'utf8');
-  const temporizador = fs.readFileSync('src/componentes/Temporizador.js', 'utf8');
+  const inicio = leerFuente('src/pantallas/Inicio.js');
+  const temporizador = leerFuente('src/componentes/Temporizador.js');
   assert.equal((inicio.match(/<TemporizadorEncabezado\b/g) || []).length, 1);
   assert.doesNotMatch(inicio, /<PanelTemporizador\b|abrirVentanaTemporizador|openTimerWindow/);
   assert.match(inicio, /onOpenSettings=\{\(\) => setModal\('temporizador'\)\}/);

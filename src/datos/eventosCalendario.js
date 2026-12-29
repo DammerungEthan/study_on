@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { fechaValida } from './constantes';
 
 export const COLORES_EVENTO = ['#765CC0', '#287CA3', '#218267', '#B95C31', '#B7446E', '#718B2F', '#9655A2', '#566F8D'];
@@ -47,7 +48,7 @@ export const crearSerieEventosCalendario = (evento, generarId) => {
   const frecuencia = FRECUENCIAS_EVENTO.includes(evento.frecuenciaRepeticion) ? evento.frecuenciaRepeticion : 'nunca';
   const cantidad = frecuencia === 'nunca' ? 1 : Number(evento.cantidadRepeticiones);
   if (!Number.isInteger(cantidad) || cantidad < (frecuencia === 'nunca' ? 1 : 2) || cantidad > MAX_EVENTOS_REPETIDOS) {
-    throw new Error(`El número de eventos debe estar entre ${frecuencia === 'nunca' ? 1 : 2} y ${MAX_EVENTOS_REPETIDOS}.`);
+    throw new Error(tr('El número de eventos debe estar entre {0} y {1}.', frecuencia === 'nunca' ? 1 : 2, MAX_EVENTOS_REPETIDOS));
   }
   const serieId = evento.serieId || evento.id || generarId();
   const idBase = evento.id || serieId;
@@ -64,29 +65,29 @@ export const crearSerieEventosCalendario = (evento, generarId) => {
       cantidadRepeticiones: cantidad
     })
   }));
-  if (serie.some(item => !fechaValida(item.fecha))) throw new Error('La repetición supera las fechas que admite el calendario. Reduce el número de eventos o cambia la fecha inicial.');
+  if (serie.some(item => !fechaValida(item.fecha))) throw new Error(tr('La repetición supera las fechas que admite el calendario. Reduce el número de eventos o cambia la fecha inicial.'));
   return serie;
 };
 
 export const validarEventoCalendario = ({ evento, asignaturas = [], eventos = [], idEditando = null }) => {
   const titulo = String(evento?.titulo || '').trim();
-  if (!titulo) return 'Escribe el nombre del evento.';
-  if (titulo.length > 120) return 'El nombre del evento no puede superar 120 caracteres.';
-  if (!fechaValida(evento?.fecha)) return 'Selecciona una fecha válida para el evento.';
+  if (!titulo) return tr('Escribe el nombre del evento.');
+  if (titulo.length > 120) return tr('El nombre del evento no puede superar 120 caracteres.');
+  if (!fechaValida(evento?.fecha)) return tr('Selecciona una fecha válida para el evento.');
   const horaValida = valor => typeof valor === 'string' && /^([01]\d|2[0-3]):([0-5]\d)$/.test(valor);
-  if (!horaValida(evento?.horaInicio) || !horaValida(evento?.horaFin)) return 'Escribe las horas en formato HH:MM.';
+  if (!horaValida(evento?.horaInicio) || !horaValida(evento?.horaFin)) return tr('Escribe las horas en formato HH:MM.');
   const [hi, mi] = evento.horaInicio.split(':').map(Number);
   const [hf, mf] = evento.horaFin.split(':').map(Number);
-  if (hf * 60 + mf <= hi * 60 + mi) return 'La hora final debe ser posterior a la inicial.';
-  if (evento.asignaturaId && !asignaturas.some(asignatura => asignatura.id === evento.asignaturaId)) return 'La asignatura elegida ya no existe. Selecciona otra o deja el evento sin asignatura.';
-  if (evento.color && !COLORES_EVENTO.includes(evento.color)) return 'El color seleccionado no está disponible. Elige uno de la paleta.';
+  if (hf * 60 + mf <= hi * 60 + mi) return tr('La hora final debe ser posterior a la inicial.');
+  if (evento.asignaturaId && !asignaturas.some(asignatura => asignatura.id === evento.asignaturaId)) return tr('La asignatura elegida ya no existe. Selecciona otra o deja el evento sin asignatura.');
+  if (evento.color && !COLORES_EVENTO.includes(evento.color)) return tr('El color seleccionado no está disponible. Elige uno de la paleta.');
   const frecuencia = evento.frecuenciaRepeticion || 'nunca';
-  if (!FRECUENCIAS_EVENTO.includes(frecuencia)) return 'Selecciona una frecuencia de repetición válida.';
+  if (!FRECUENCIAS_EVENTO.includes(frecuencia)) return tr('Selecciona una frecuencia de repetición válida.');
   const cantidad = frecuencia === 'nunca' ? 1 : Number(evento.cantidadRepeticiones);
-  if (!Number.isInteger(cantidad) || cantidad < (frecuencia === 'nunca' ? 1 : 2) || cantidad > MAX_EVENTOS_REPETIDOS) return `La repetición permite entre ${frecuencia === 'nunca' ? 1 : 2} y ${MAX_EVENTOS_REPETIDOS} eventos.`;
+  if (!Number.isInteger(cantidad) || cantidad < (frecuencia === 'nunca' ? 1 : 2) || cantidad > MAX_EVENTOS_REPETIDOS) return tr('La repetición permite entre {0} y {1} eventos.', frecuencia === 'nunca' ? 1 : 2, MAX_EVENTOS_REPETIDOS);
   const reemplazados = idEditando ? (evento.serieId && evento.alcanceSerie !== 'solo' ? eventos.filter(item => item.serieId === evento.serieId).length : 1) : 0;
   const agregados = idEditando && evento.serieId && evento.alcanceSerie === 'solo' ? 1 : cantidad;
-  if (eventos.length - reemplazados + agregados > MAX_EVENTOS_CALENDARIO) return 'El calendario alcanzó su límite de eventos. Elimina eventos antiguos antes de crear esta serie.';
+  if (eventos.length - reemplazados + agregados > MAX_EVENTOS_CALENDARIO) return tr('El calendario alcanzó su límite de eventos. Elimina eventos antiguos antes de crear esta serie.');
   return '';
 };
 

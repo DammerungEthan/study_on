@@ -1,3 +1,4 @@
+import { tr, locale } from '../i18n';
 // Bloques arrastrables de las vistas semanal y anual.
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, Text, View } from 'react-native';
@@ -123,7 +124,7 @@ export function EventoSemanalArrastrable({
       }}>{evento.titulo}</Text><Text style={{
         fontSize: 12,
         color: T.muted
-      }}>{arrastre.activo ? `${new Intl.DateTimeFormat('es', {
+      }}>{arrastre.activo ? `${new Intl.DateTimeFormat(locale, {
           weekday: 'short',
           day: 'numeric',
           month: 'short'
@@ -280,23 +281,23 @@ export function BloqueTimelineArrastrable({
     zIndex: moving || diasVista !== null ? 20 : 1,
     elevation: moving || diasVista !== null ? 8 : 0,
     ...common
-  }}><Pressable {...bodyEvents} onPress={enabled ? undefined : onPress} style={{
+  }}><Pressable {...bodyEvents} onPress={enabled ? undefined : onPress} accessibilityLabel={block.titulo || project.nombre} style={{
       flex: 1,
       paddingHorizontal: 5,
       justifyContent: 'center',
       cursor: enabled ? 'grab' : 'pointer',
       ...common
-    }}><Text numberOfLines={1} style={{
+    }}>{(diasVista !== null || width >= 48) && <Text numberOfLines={1} style={{
         fontSize: 12,
         fontWeight: '800',
         color: col
-      }}>{block.titulo || project.nombre}</Text>{(moving || diasVista !== null) && <Text numberOfLines={1} style={{
+      }}>{block.titulo || project.nombre}</Text>}{(moving || diasVista !== null) && <Text numberOfLines={1} style={{
         fontSize: 12,
         color: T.text
-      }}>{moving ? `${new Intl.DateTimeFormat('es', {
+      }}>{moving ? `${new Intl.DateTimeFormat(locale, {
           day: 'numeric',
           month: 'short'
-        }).format(previewDate)} · ` : ''}{previewDays} día(s)</Text>}</Pressable><View {...resizeEvents} style={{
+        }).format(previewDate)} · ` : ''}{previewDays}{' ' + tr('día(s)')}</Text>}</Pressable><View {...resizeEvents} style={{
       width: 8,
       alignItems: 'center',
       justifyContent: 'center',

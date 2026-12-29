@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const babel = require('@babel/core');
@@ -20,7 +21,8 @@ const cargarModulo = (ruta, mocks = {}) => {
     if (Object.hasOwn(mocks, nombre)) return mocks[nombre];
     if (!nombre.startsWith('.')) return requireOriginal(nombre);
     const destino = path.resolve(path.dirname(absoluto), nombre);
-    const archivoDestino = path.extname(destino) ? destino : `${destino}.js`;
+    const conExtension = path.extname(destino) ? destino : `${destino}.js`;
+    const archivoDestino = !path.extname(destino) && !fs.existsSync(conExtension) ? path.join(destino, 'index.js') : conExtension;
     if (archivoDestino.startsWith(`${path.resolve(__dirname, '..')}${path.sep}`) && archivoDestino.endsWith('.js')) {
       return cargarModulo(path.relative(path.resolve(__dirname, '..'), archivoDestino));
     }

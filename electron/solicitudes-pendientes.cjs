@@ -1,3 +1,4 @@
+const { tr } = require('./i18n.cjs');
 function crearRegistroSolicitudes({ setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = {}) {
   const pendientes = new Map();
   return {
@@ -25,7 +26,7 @@ function crearRegistroSolicitudes({ setTimeoutFn = setTimeout, clearTimeoutFn = 
       if (respuesta?.ok === true) pendiente.resolve(respuesta.cancelada === true
         ? { enviada: false, cancelada: true }
         : { enviada: true });
-      else pendiente.reject(new Error(typeof respuesta?.error === 'string' ? respuesta.error.slice(0, 500) : 'No se pudo guardar el cambio.'));
+      else pendiente.reject(new Error(typeof respuesta?.error === 'string' ? respuesta.error.slice(0, 500) : tr('No se pudo guardar el cambio.')));
       return true;
     },
     rechazarTodas(mensaje) {

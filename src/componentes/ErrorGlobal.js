@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -17,9 +18,9 @@ export class ErrorGlobal extends React.Component {
   render() {
     if (!this.state.error) return this.props.children;
     return <View style={{ flex: 1, backgroundColor: '#12121D', padding: 28, justifyContent: 'center', alignItems: 'center' }}>
-      <Text style={{ color: '#F0F0F6', fontSize: 20, fontWeight: '800', marginBottom: 10 }}>No se pudo mostrar Study On</Text>
-      <Text style={{ color: '#B2B2C1', fontSize: 13, textAlign: 'center', maxWidth: 720 }}>Ocurrió un error al abrir esta pantalla. Vuelve a intentarlo. Los datos ya guardados no se han eliminado.</Text>
-      <Pressable onPress={() => window.location.reload()} accessibilityRole="button" style={{ marginTop: 18, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#765CC0', borderRadius: 9 }}><Text style={{ color: 'white', fontWeight: '700' }}>Reintentar</Text></Pressable>
+      <Text style={{ color: '#F0F0F6', fontSize: 20, fontWeight: '800', marginBottom: 10 }}>{tr('No se pudo mostrar Study On')}</Text>
+      <Text style={{ color: '#B2B2C1', fontSize: 13, textAlign: 'center', maxWidth: 720 }}>{tr('Ocurrió un error al abrir esta pantalla. Vuelve a intentarlo. Los datos ya guardados no se han eliminado.')}</Text>
+      <Pressable onPress={() => window.location.reload()} accessibilityRole="button" style={{ marginTop: 18, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#765CC0', borderRadius: 9 }}><Text style={{ color: 'white', fontWeight: '700' }}>{tr('Reintentar')}</Text></Pressable>
     </View>;
   }
 }

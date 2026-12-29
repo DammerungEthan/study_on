@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { fechaKey } from './constantes';
 
 const pascuaDeResurreccion = anio => {
@@ -27,13 +28,13 @@ const moverAlLunes = fecha => {
 
 export const obtenerFestivosColombia = anio => {
   const fijos = [
-    ['01-01', 'Año Nuevo', false], ['01-06', 'Reyes Magos', true],
-    ['03-19', 'San José', true], ['05-01', 'Día del Trabajo', false],
-    ['06-29', 'San Pedro y San Pablo', true], ['07-20', 'Independencia de Colombia', false],
-    ['08-07', 'Batalla de Boyacá', false], ['08-15', 'Asunción de la Virgen', true],
-    ['10-12', 'Día de la Diversidad Étnica y Cultural', true], ['11-01', 'Todos los Santos', true],
-    ['11-11', 'Independencia de Cartagena', true], ['12-08', 'Inmaculada Concepción', false],
-    ['12-25', 'Navidad', false]
+    ['01-01', tr('Año Nuevo'), false], ['01-06', tr('Reyes Magos'), true],
+    ['03-19', tr('San José'), true], ['05-01', tr('Día del Trabajo'), false],
+    ['06-29', tr('San Pedro y San Pablo'), true], ['07-20', tr('Independencia de Colombia'), false],
+    ['08-07', tr('Batalla de Boyacá'), false], ['08-15', tr('Asunción de la Virgen'), true],
+    ['10-12', tr('Día de la Diversidad Étnica y Cultural'), true], ['11-01', tr('Todos los Santos'), true],
+    ['11-11', tr('Independencia de Cartagena'), true], ['12-08', tr('Inmaculada Concepción'), false],
+    ['12-25', tr('Navidad'), false]
   ];
   const festivos = fijos.map(([mesDia, nombre, seTraslada]) => {
     const [mes, dia] = mesDia.split('-').map(Number);
@@ -46,10 +47,10 @@ export const obtenerFestivosColombia = anio => {
     fecha.setDate(fecha.getDate() + offset);
     festivos.push({ fecha: fechaKey(seTraslada ? moverAlLunes(fecha) : fecha), nombre });
   };
-  agregarPascual(-3, 'Jueves Santo', false);
-  agregarPascual(-2, 'Viernes Santo', false);
-  agregarPascual(39, 'Ascensión del Señor', true);
-  agregarPascual(60, 'Corpus Christi', true);
-  agregarPascual(68, 'Sagrado Corazón de Jesús', true);
+  agregarPascual(-3, tr('Jueves Santo'), false);
+  agregarPascual(-2, tr('Viernes Santo'), false);
+  agregarPascual(39, tr('Ascensión del Señor'), true);
+  agregarPascual(60, tr('Corpus Christi'), true);
+  agregarPascual(68, tr('Sagrado Corazón de Jesús'), true);
   return festivos.sort((a, b) => a.fecha.localeCompare(b.fecha));
 };

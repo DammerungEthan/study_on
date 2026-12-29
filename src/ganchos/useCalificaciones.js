@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useCallback } from 'react';
 import { validarCalificacion } from '../datos/calificaciones';
 
@@ -36,8 +37,8 @@ export function useCalificaciones({ setDatos, mostrarAviso, pedirConfirmacion })
   }), [setDatos, mostrarAviso]);
 
   const eliminarCalificacion = useCallback((semestreId, asignaturaId, evaluacionId) => pedirConfirmacion(
-    'Eliminar nota',
-    'Se borrará esta calificación y se recalcularán los promedios de la materia y del semestre.',
+    tr('Eliminar nota'),
+    tr('Se borrará esta calificación y se recalcularán los promedios de la materia y del semestre.'),
     () => setDatos(prev => ({
       ...prev,
       semestres: (prev.semestres || []).map(semestre => semestre.id !== semestreId ? semestre : {

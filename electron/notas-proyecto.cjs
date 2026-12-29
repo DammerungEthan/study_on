@@ -1,12 +1,13 @@
+const { tr } = require('./i18n.cjs');
 const texto = (valor, limite, etiqueta) => {
-  if (typeof valor !== 'string' || !valor.trim() || valor.length > limite) throw new Error(`${etiqueta} no es válido.`);
+  if (typeof valor !== 'string' || !valor.trim() || valor.length > limite) throw new Error(tr('{0} no es válido.', etiqueta));
   return valor.trim();
 };
 
 function normalizarContextoNotasProyecto(entrada = {}) {
-  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error('El contexto de apuntes de proyecto no es válido.');
+  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error(tr('El contexto de apuntes de proyecto no es válido.'));
   const fuente = entrada.proyecto;
-  if (!fuente || typeof fuente !== 'object' || Array.isArray(fuente)) throw new Error('El proyecto ya no está disponible.');
+  if (!fuente || typeof fuente !== 'object' || Array.isArray(fuente)) throw new Error(tr('El proyecto ya no está disponible.'));
   const proyectoId = texto(fuente.id, 160, 'El identificador de proyecto');
   const nombre = texto(fuente.nombre, 200, 'El nombre del proyecto');
   const bloques = [];

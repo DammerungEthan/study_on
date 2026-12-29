@@ -13,4 +13,12 @@ async function exportarHtmlPdf({ html, archivoTemporal, archivoDestino, crearVen
   }
 }
 
-module.exports = { exportarHtmlPdf };
+// Si la app se cerró a mitad de una exportación, el HTML con el apunte quedó en
+// disco: se borra en el siguiente arranque. Solo toca los archivos que creó la app.
+async function limpiarTemporalesPdf(carpeta, fs = require('node:fs').promises) {
+  const nombres = await fs.readdir(carpeta).catch(() => []);
+  await Promise.all(nombres.filter(nombre => /^study-on-export-[0-9a-f-]{36}\.html$/.test(nombre))
+    .map(nombre => fs.unlink(require('node:path').join(carpeta, nombre)).catch(() => {})));
+}
+
+module.exports = { exportarHtmlPdf, limpiarTemporalesPdf };

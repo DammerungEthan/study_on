@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { fechaKey, fechaValida, pad, id, PALETAS, inicial } from './constantes';
 import { acumularSegundosPorFecha } from './estadisticas';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
@@ -53,7 +54,7 @@ const normalizarFechaElemento = elemento => {
   return {
     ...elemento,
     fecha: fallback,
-    fechaOriginalInvalida: elemento.fechaOriginalInvalida || (valor === '' ? '(vacía)' : String(valor))
+    fechaOriginalInvalida: elemento.fechaOriginalInvalida || (valor === '' ? tr('(vacía)') : String(valor))
   };
 };
 
@@ -63,7 +64,7 @@ const normalizarEvaluacion = valor => {
   return {
     ...conFecha,
     id: typeof conFecha.id === 'string' && conFecha.id ? conFecha.id : id(),
-    titulo: typeof conFecha.titulo === 'string' && conFecha.titulo.trim() ? conFecha.titulo.trim() : 'Evaluación',
+    titulo: typeof conFecha.titulo === 'string' && conFecha.titulo.trim() ? conFecha.titulo.trim() : tr('Evaluación'),
     estudiar: typeof conFecha.estudiar === 'string' ? conFecha.estudiar : '',
     asignaturaId: typeof conFecha.asignaturaId === 'string' ? conFecha.asignaturaId : null,
     tipo: ['Parcial', 'Quiz', 'Entrega', 'Exposición', 'Otro'].includes(conFecha.tipo) ? conFecha.tipo : 'Otro',
@@ -76,7 +77,7 @@ const normalizarNotaProyecto = nota => {
   return {
     ...metadatos,
     id: nota.id || id(),
-    titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota',
+    titulo: typeof nota.titulo === 'string' ? nota.titulo : tr('Nota'),
     colorHoja: nota.colorHoja || 'blanco',
     bloqueId: typeof nota.bloqueId === 'string' ? nota.bloqueId : null,
     carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null,
@@ -91,29 +92,29 @@ const normalizarDatos = guardado => {
   const semestres = (Array.isArray(fuente.semestres) ? fuente.semestres : []).map(semestre => ({
     ...semestre,
     id: semestre.id || id(),
-    nombre: typeof semestre.nombre === 'string' && semestre.nombre ? semestre.nombre : 'Semestre',
+    nombre: typeof semestre.nombre === 'string' && semestre.nombre ? semestre.nombre : tr('Semestre'),
     asignaturas: (Array.isArray(semestre.asignaturas) ? semestre.asignaturas : []).map(asignatura => typeof asignatura === 'string' ? {
       id: id(),
       nombre: asignatura
     } : {
       ...asignatura,
       id: asignatura.id || id(),
-      nombre: typeof asignatura.nombre === 'string' && asignatura.nombre ? asignatura.nombre : 'Asignatura',
+      nombre: typeof asignatura.nombre === 'string' && asignatura.nombre ? asignatura.nombre : tr('Asignatura'),
       completada: asignatura.completada === true,
       notas: Array.isArray(asignatura.notas) ? asignatura.notas.map(nota => {
         const { contenido, ...metadatos } = nota;
         return {
           ...metadatos,
           id: nota.id || id(),
-          titulo: typeof nota.titulo === 'string' ? nota.titulo : 'Nota',
+          titulo: typeof nota.titulo === 'string' ? nota.titulo : tr('Nota'),
           carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null
         };
-      }) : typeof asignatura.apuntes === 'string' ? [{ id: `nota-anterior-${asignatura.id || 'sin-id'}`, titulo: 'Apuntes', carpetaId: null }] : undefined,
+      }) : typeof asignatura.apuntes === 'string' ? [{ id: `nota-anterior-${asignatura.id || 'sin-id'}`, titulo: tr('Apuntes'), carpetaId: null }] : undefined,
       apuntes: undefined,
       carpetas: Array.isArray(asignatura.carpetas) ? asignatura.carpetas.map(carpeta => ({
         ...carpeta,
         id: carpeta.id || id(),
-        nombre: typeof carpeta.nombre === 'string' ? carpeta.nombre : 'Carpeta'
+        nombre: typeof carpeta.nombre === 'string' ? carpeta.nombre : tr('Carpeta')
       })) : []
     })
   }));
@@ -149,7 +150,7 @@ const normalizarDatos = guardado => {
     });
     proyectosConTarjetas.forEach((proyecto, proyectoId) => {
       const nuevoId = idMazoProyecto(proyectoId);
-      const nombre = `${proyecto.nombre || 'Proyecto'} · Tarjetas`.slice(0, 200);
+      const nombre = tr('{0} · Tarjetas', proyecto.nombre || tr('Proyecto')).slice(0, 200);
       mazosEstudio.push({ id: nuevoId, nombre, vinculoTipo: 'proyecto', vinculoId: proyectoId });
       preguntasEstudio = preguntasEstudio.map(pregunta => pregunta.proyectoId === proyectoId
         ? { ...pregunta, mazoId: nuevoId, asignaturaId: nuevoId, asignaturaNombre: nombre, contextoMazoId: nuevoId }
@@ -161,7 +162,7 @@ const normalizarDatos = guardado => {
       if (!nuevoId) return evento;
       const proyecto = evento.proyectoId && proyectosEstudio.find(item => item.id === evento.proyectoId);
       const asignatura = proyecto ? null : asignaturasEstudio.find(item => cambioMazo.get(item.id) === nuevoId);
-      const nombre = proyecto ? `${proyecto.nombre || 'Proyecto'} · Tarjetas` : asignatura?.nombre || evento.contextoNombre;
+      const nombre = proyecto ? tr('{0} · Tarjetas', proyecto.nombre || tr('Proyecto')) : asignatura?.nombre || evento.contextoNombre;
       return { ...evento, mazoId: nuevoId, asignaturaId: nuevoId, contextoMazoId: nuevoId, contextoNombre: nombre };
     });
     preguntasEstudio = preguntasEstudio.map(pregunta => {
@@ -187,7 +188,7 @@ const normalizarDatos = guardado => {
       if (mazosEstudio.length >= 5000) return null;
       let nuevoId = tipo === 'proyecto' ? idMazoProyecto(vinculoId) : idMazoAsignatura(vinculoId);
       if (idsMazos.has(nuevoId)) nuevoId = `${nuevoId.slice(0, 146)}-${id()}`;
-      mazo = { id: nuevoId, nombre: String(nombre || 'Mazo').slice(0, 200), vinculoTipo: tipo, vinculoId };
+      mazo = { id: nuevoId, nombre: String(nombre || tr('Mazo')).slice(0, 200), vinculoTipo: tipo, vinculoId };
       mazosEstudio.push(mazo);
       idsMazos.add(nuevoId);
       return nuevoId;
@@ -200,7 +201,7 @@ const normalizarDatos = guardado => {
       if (!materia && !proyecto) return;
       const tipo = materia ? 'asignatura' : 'proyecto';
       const vinculoId = materia?.id || proyecto.id;
-      const nombre = materia?.nombre || `${proyecto.nombre || 'Proyecto'} · Tarjetas`;
+      const nombre = materia?.nombre || tr('{0} · Tarjetas', proyecto.nombre || tr('Proyecto'));
       const nuevoId = asegurarMazo(idAnterior, tipo, vinculoId, nombre);
       if (nuevoId) remapeos.set(idAnterior, nuevoId);
     });
@@ -260,8 +261,8 @@ const normalizarDatos = guardado => {
       archivado: Boolean(proyecto.archivado),
       completado: proyecto.completado === true,
       completadoEn: proyecto.completado === true && Number.isFinite(Number(proyecto.completadoEn)) ? Number(proyecto.completadoEn) : null,
-      carpetasNotas: Array.isArray(proyecto.carpetasNotas) ? proyecto.carpetasNotas.filter(Boolean).map(carpeta => ({ ...carpeta, id: carpeta.id || id(), nombre: typeof carpeta.nombre === 'string' ? carpeta.nombre : 'Carpeta', bloqueId: proyecto.bloques?.some(bloque => bloque.id === carpeta.bloqueId) ? carpeta.bloqueId : null })) : [],
-      enlaces: Array.isArray(proyecto.enlaces) ? proyecto.enlaces.filter(enlace => enlace && typeof enlace.url === 'string' && /^https?:\/\//i.test(enlace.url)).map(enlace => ({ ...enlace, id: enlace.id || id(), titulo: typeof enlace.titulo === 'string' ? enlace.titulo : 'Enlace' })) : [],
+      carpetasNotas: Array.isArray(proyecto.carpetasNotas) ? proyecto.carpetasNotas.filter(Boolean).map(carpeta => ({ ...carpeta, id: carpeta.id || id(), nombre: typeof carpeta.nombre === 'string' ? carpeta.nombre : tr('Carpeta'), bloqueId: proyecto.bloques?.some(bloque => bloque.id === carpeta.bloqueId) ? carpeta.bloqueId : null })) : [],
+      enlaces: Array.isArray(proyecto.enlaces) ? proyecto.enlaces.filter(enlace => enlace && typeof enlace.url === 'string' && /^https?:\/\//i.test(enlace.url)).map(enlace => ({ ...enlace, id: enlace.id || id(), titulo: typeof enlace.titulo === 'string' ? enlace.titulo : tr('Enlace') })) : [],
       notas: Array.isArray(proyecto.notas) ? proyecto.notas.filter(Boolean).map(nota => {
         const normalizada = normalizarNotaProyecto(nota);
         const bloqueId = proyecto.bloques?.some(bloque => bloque.id === normalizada.bloqueId) ? normalizada.bloqueId : null;

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 // Qué estudiar hoy: cruza las evaluaciones próximas con las tarjetas pendientes.
 import { idMazoDeTarjeta } from './repasoEstudio';
 import { leerMetaDiariaMazo, resumirCuotaNuevasDiaria } from './preferenciasEstudioActivo';
@@ -7,7 +8,7 @@ const DIAS_PARA_PRACTICAR_TODO = 3;
 
 const diasEntre = (desde, hasta) => Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86400000);
 const plural = (n, singular, varias) => `${n} ${n === 1 ? singular : varias}`;
-const cuando = dias => dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `en ${dias} días`;
+const cuando = dias => dias === 0 ? tr('hoy') : dias === 1 ? tr('mañana') : tr('en {0} días', dias);
 
 export const recomendarEstudio = ({ evaluaciones = [], semestres = [], proyectos = [], mazos = [], preguntas = [], historial = [], hoy, ahora = Date.now(), almacenamiento = null, maximo = 3 }) => {
   const porMazo = new Map();
@@ -51,18 +52,18 @@ export const recomendarEstudio = ({ evaluaciones = [], semestres = [], proyectos
     if (paraHoy) {
       const partes = [];
       const pendientes = propios.reduce((suma, item) => suma + item.pendientes, 0);
-      if (pendientes) partes.push(plural(pendientes, 'repaso', 'repasos'));
-      if (paraHoy > pendientes) partes.push(plural(paraHoy - pendientes, 'nueva', 'nuevas'));
-      plan.push({ ...base, titulo: `Estudia al menos ${plural(paraHoy, 'tarjeta', 'tarjetas')} de ${materia.nombre}`, detalle: `${motivo} · ${partes.join(' y ')}` });
+      if (pendientes) partes.push(plural(pendientes, tr('repaso'), tr('repasos')));
+      if (paraHoy > pendientes) partes.push(plural(paraHoy - pendientes, tr('nueva'), tr('nuevas')));
+      plan.push({ ...base, titulo: tr('Estudia al menos {0} de {1}', plural(paraHoy, tr('tarjeta'), tr('tarjetas')), materia.nombre), detalle: `${motivo} · ${partes.join(tr(' y '))}` });
     } else if (!total) {
-      plan.push({ ...base, titulo: `Crea tarjetas de ${materia.nombre}`, detalle: `${motivo} · todavía no tiene ninguna` });
+      plan.push({ ...base, titulo: tr('Crea tarjetas de {0}', materia.nombre), detalle: tr('{0} · todavía no tiene ninguna', motivo) });
     } else if (dias <= DIAS_PARA_PRACTICAR_TODO) {
-      plan.push({ ...base, titulo: `Practica todo el mazo de ${materia.nombre}`, detalle: `${motivo} · ${plural(total, 'tarjeta', 'tarjetas')}` });
+      plan.push({ ...base, titulo: tr('Practica todo el mazo de {0}', materia.nombre), detalle: `${motivo} · ${plural(total, tr('tarjeta'), tr('tarjetas'))}` });
     }
   }
   const sinEvaluacion = mazos.filter(mazo => !materiasVistas.has(materiaDeMazo(mazo)))
     .map(mazo => hoyEnMazo(mazo, null)).filter(item => item.pendientes)
     .sort((a, b) => b.pendientes - a.pendientes);
-  sinEvaluacion.forEach(({ mazo, pendientes }) => plan.push({ id: mazo.id, mazoId: mazo.id, titulo: `Repasa ${plural(pendientes, 'tarjeta', 'tarjetas')} de ${mazo.nombre}`, detalle: 'Les toca hoy según tu último repaso' }));
+  sinEvaluacion.forEach(({ mazo, pendientes }) => plan.push({ id: mazo.id, mazoId: mazo.id, titulo: tr('Repasa {0} de {1}', plural(pendientes, tr('tarjeta'), tr('tarjetas')), mazo.nombre), detalle: tr('Les toca hoy según tu último repaso') }));
   return plan.slice(0, maximo);
 };
