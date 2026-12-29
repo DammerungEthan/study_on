@@ -128,6 +128,7 @@ function ContenidoEditorNotas({
   const contenedorRef = useRef(null);
   const editorRef = useRef(null);
   const temporizadorSerializacionRef = useRef(null);
+  const sinEntregarDesdeRef = useRef(0);
   const urlsImagenRef = useRef(new Set());
   const hojaScrollRef = useRef(null);
   const posicionScrollHojaRef = useRef(0);
@@ -194,11 +195,14 @@ function ContenidoEditorNotas({
   const guardarContenidoEditor = (nodoEditor = editorRef.current) => {
     clearTimeout(temporizadorSerializacionRef.current);
     temporizadorSerializacionRef.current = null;
+    sinEntregarDesdeRef.current = 0;
     onChange(contenidoHtml(nodoEditor));
   };
   const programarGuardadoEditor = () => {
     clearTimeout(temporizadorSerializacionRef.current);
-    temporizadorSerializacionRef.current = setTimeout(guardarContenidoEditor, 450);
+    // Sin pausas al escribir no puede pasar más de un segundo sin guardar.
+    sinEntregarDesdeRef.current ||= Date.now();
+    temporizadorSerializacionRef.current = setTimeout(guardarContenidoEditor, Math.max(0, Math.min(450, sinEntregarDesdeRef.current + 1000 - Date.now())));
   };
   const pegarContenidoSeguro = evento => {
     evento.preventDefault();
@@ -1024,7 +1028,7 @@ function ContenidoEditorNotas({
       <Pressable onPress={() => setMenuEspaciado(false)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
         <Pressable onPress={evento => evento.stopPropagation()} style={{ width: 300, maxWidth: '100%', padding: 16, gap: 8, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
           <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>{tr('Espaciado entre líneas')}</Text>
-          {[['1.25', tr('Compacto · 1,25')], ['1.5', tr('Normal · 1,5')], ['1.75', tr('Amplio · 1,75')], ['2', tr('Doble · 2')]].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Actual')}</Text> : null}</Pressable>)}
+          {[['1.25', tr('Compacto · 1,25')], ['1.5', tr('Normal · 1,5')], ['1.75', tr('Amplio · 1,75')], ['2', tr('Doble · 2')]].map(([valor, etiqueta]) => <Pressable key={valor} onPress={() => { editorRef.current?.focus(); restaurarSeleccion(); aplicarEspaciadoParrafo(valor); setMenuEspaciado(false); }} accessibilityRole="button" accessibilityState={{ selected: espaciadoParrafo === valor }} aria-pressed={espaciadoParrafo === valor} style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, borderRadius: 8, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: espaciadoParrafo === valor ? '800' : '500' }}>{etiqueta}</Text>{espaciadoParrafo === valor ? <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Actual')}</Text> : null}</Pressable>)}
         </Pressable>
       </Pressable>
     </Modal>

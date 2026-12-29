@@ -1,9 +1,8 @@
 import { tr } from '../i18n';
 import React from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
-import { BookOpen, Folder, GripVertical, X } from 'lucide-react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { X } from 'lucide-react-native';
 import { fechaValida, id } from '../datos/constantes';
-import { COLORES_HOJA } from './EditorNotas';
 import { BotonIcono } from './ElementosBase';
 import { DetalleBloque, EditorBloque, EditorEventoSemana, EditorProyecto, EditorTarea } from './Editores';
 import { ConfigurarTemporizador } from './Temporizador';
@@ -14,15 +13,11 @@ export function ModalesInicio(props) {
     actualizarBloque,
     actualizarDato,
     agregarTarea,
-    ancho,
     asignaturas,
     aviso,
-    borradorNota,
     c,
-    carpetasAsignatura,
     compacto,
     confirmacion,
-    crearNotaAsignatura,
     datos,
     edicion,
     eliminarBloque,
@@ -38,157 +33,13 @@ export function ModalesInicio(props) {
     proyectos,
     seleccion,
     setAviso,
-    setBorradorNota,
     setConfirmacion,
     setEdicion,
     setModal,
     setSeleccion,
-    vistaArrastre
   } = props;
   return <>
- {vistaArrastre && <View pointerEvents="none" style={{
-      position: 'absolute',
-      left: Math.max(8, Math.min(ancho - 236, vistaArrastre.x + 14)),
-      top: Math.max(8, vistaArrastre.y + 14),
-      zIndex: 10000,
-      width: 222,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 9,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      borderRadius: 13,
-      backgroundColor: T.panel2,
-      borderWidth: 1,
-      borderColor: T.accent,
-      shadowColor: T.accent,
-      shadowOpacity: 0.28,
-      shadowRadius: 18,
-      shadowOffset: {
-        width: 0,
-        height: 8
-      },
-      elevation: 12
-    }}><View style={{
-        width: 30,
-        height: 30,
-        borderRadius: 9,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: T.accent + '28'
-      }}>{vistaArrastre.tipo === 'carpeta' ? <Folder size={15} color={T.accent} /> : <BookOpen size={15} color={T.accent} />}</View><View style={{
-        flex: 1,
-        minWidth: 0
-      }}><Text numberOfLines={1} style={{
-          color: T.text,
-          fontSize: 12,
-          fontWeight: '800'
-        }}>{vistaArrastre.nombre}</Text><Text style={{
-          color: T.accentText,
-          fontSize: 12,
-          fontWeight: '700',
-          marginTop: 2
-        }}>{tr('Suelta sobre otra fila')}</Text></View><GripVertical size={14} color={T.accent} /></View>}
- <Modal transparent animationType="fade" visible={modal === 'nuevaNota'} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#0009',
-        padding: 18
-      }}><Pressable onPress={evento => evento.stopPropagation()} style={{
-          width: compacto ? '100%' : 420,
-          maxWidth: 420,
-          padding: 20,
-          borderRadius: 14,
-          backgroundColor: T.panel,
-          borderWidth: 1,
-          borderColor: T.line,
-          gap: 13
-        }}><View><Text style={{
-              color: T.text,
-              fontSize: 17,
-              fontWeight: '800'
-            }}>{tr('Crear nota')}</Text><Text style={{
-              color: T.muted,
-              fontSize: 12,
-              marginTop: 4
-            }}>{borradorNota.carpetaId ? tr('Se guardará en {0}', carpetasAsignatura.find(c => c.id === borradorNota.carpetaId)?.nombre || tr('la carpeta')) : tr('Define el nombre y el color de la hoja antes de crearla.')}</Text></View><View style={{
-            gap: 6
-          }}><Text style={{
-              color: T.text,
-              fontSize: 12,
-              fontWeight: '700'
-            }}>{tr('Nombre')}</Text><TextInput autoFocus value={borradorNota.titulo} onChangeText={titulo => setBorradorNota(actual => ({
-              ...actual,
-              titulo
-            }))} onSubmitEditing={crearNotaAsignatura} placeholder={tr('Nombre de la nota')} placeholderTextColor={T.muted} style={{
-              color: T.text,
-              fontSize: 12,
-              backgroundColor: T.panel2,
-              borderWidth: 1,
-              borderColor: T.line,
-              borderRadius: 9,
-              paddingHorizontal: 10,
-              paddingVertical: 9
-            }} /></View><View style={{
-            gap: 8
-          }}><Text style={{
-              color: T.text,
-              fontSize: 12,
-              fontWeight: '700'
-            }}>{tr('Color de la hoja')}</Text><View style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: 7
-            }}>{COLORES_HOJA.map(color => <Pressable key={color.id} onPress={() => setBorradorNota(actual => ({
-                ...actual,
-                colorHoja: color.id
-              }))} accessibilityRole="button" accessibilityLabel={tr('Usar hoja {0}', color.nombre)} title={color.nombre} style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 8,
-                paddingVertical: 6,
-                borderRadius: 9,
-                backgroundColor: borradorNota.colorHoja === color.id ? T.accent + '24' : T.panel2,
-                borderWidth: 1,
-                borderColor: borradorNota.colorHoja === color.id ? T.accent : T.line
-              }}><View style={{
-                  width: 17,
-                  height: 17,
-                  borderRadius: 5,
-                  backgroundColor: color.fondo,
-                  borderWidth: 1,
-                  borderColor: color.borde
-                }} /><Text style={{
-                  color: T.text,
-                  fontSize: 12,
-                  fontWeight: borradorNota.colorHoja === color.id ? '800' : '600'
-                }}>{color.nombre}</Text></Pressable>)}</View></View><View style={{
-            flexDirection: 'row',
-            justifyContent: 'flex-end',
-            gap: 8,
-            marginTop: 2
-          }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => setModal('')} style={{
-              paddingHorizontal: 13,
-              paddingVertical: 9,
-              borderRadius: 9,
-              backgroundColor: T.panel2
-            }}><Text style={{
-                color: T.muted,
-                fontSize: 12,
-                fontWeight: '700'
-              }}>{tr('Cancelar')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} disabled={!borradorNota.titulo.trim()} onPress={crearNotaAsignatura} style={{
-              paddingHorizontal: 14,
-              paddingVertical: 9,
-              borderRadius: 9,
-              backgroundColor: borradorNota.titulo.trim() ? T.accent : T.accent + '66'
-            }}><Text style={{
-                color: 'white',
-                fontSize: 12,
-                fontWeight: '800'
-              }}>{tr('Crear nota')}</Text></Pressable></View></Pressable></Pressable></Modal>
- <Modal transparent animationType="fade" visible={!!modal && modal !== 'nuevaNota'} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{
+<Modal transparent animationType="fade" visible={!!modal} onRequestClose={() => setModal('')}><Pressable onPress={() => setModal('')} style={{
         flex: 1,
         backgroundColor: '#0009',
         justifyContent: 'center',

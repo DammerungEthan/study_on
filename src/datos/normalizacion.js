@@ -110,6 +110,16 @@ const normalizarDatos = guardado => {
           carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null
         };
       }) : typeof asignatura.apuntes === 'string' ? [{ id: `nota-anterior-${asignatura.id || 'sin-id'}`, titulo: tr('Apuntes'), carpetaId: null }] : undefined,
+      notasEliminadas: Array.isArray(asignatura.notasEliminadas) ? asignatura.notasEliminadas.filter(Boolean).map(nota => {
+        const { contenido, ...metadatos } = nota;
+        return {
+          ...metadatos,
+          id: nota.id || id(),
+          titulo: typeof nota.titulo === 'string' ? nota.titulo : tr('Nota'),
+          carpetaId: typeof nota.carpetaId === 'string' ? nota.carpetaId : null,
+          eliminadaEn: Number(nota.eliminadaEn) || Date.now()
+        };
+      }) : [],
       apuntes: undefined,
       carpetas: Array.isArray(asignatura.carpetas) ? asignatura.carpetas.map(carpeta => ({
         ...carpeta,

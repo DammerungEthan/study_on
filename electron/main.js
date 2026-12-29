@@ -15,7 +15,6 @@ const { instalarCierreSeguro } = require('./cierre-seguro.cjs');
 const { solicitarTextoConTiempo } = require('./http-seguro.cjs');
 const { normalizarAccionEstudio, combinarContextoEstudio } = require('./estudio-activo.cjs');
 const { normalizarAccionConfiguracion, normalizarContextoConfiguracion } = require('./configuracion.cjs');
-const { normalizarContextoNotasProyecto } = require('./notas-proyecto.cjs');
 const { crearRegistroSolicitudes } = require('./solicitudes-pendientes.cjs');
 const { normalizarBibliotecaMusica, alternarPistaEnPlaylist } = require('./biblioteca-musica.cjs');
 const { listarArchivosAudio } = require('./recorrer-musica.cjs');
@@ -34,16 +33,10 @@ const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 let ventanaPrincipal = null;
 let ventanaEstudioActivo = null;
 let ventanaConfiguracion = null;
-let ventanaNotasProyecto = null;
-let cierreNotasProyectoSolicitado = false;
-let retornarDesdeNotasProyecto = false;
-let solicitudCierreNotasProyectoPendiente = false;
 const solicitudesEstudioPendientes = crearRegistroSolicitudes();
 const solicitudesConfiguracionPendientes = crearRegistroSolicitudes();
-const solicitudesNotasProyectoPendientes = crearRegistroSolicitudes();
 let contextoEstudioActivo = { asignaturas: [], preguntas: [], asignaturaId: null };
 let contextoConfiguracion = { datos: {}, github: {} };
-let contextoNotasProyecto = { proyecto: null, notaId: null, tema: 'Violeta nocturno', estiloControles: 'clasico', tipografia: 'lato', escalaTexto: 100, reducirMovimiento: false };
 let escalaInterfaz = 1;
 let temporizadorSistema = null;
 let temporizadorSistemaId = null;
@@ -59,7 +52,7 @@ function instalarEventosMarco(ventana) {
 function obtenerVentanaControlada(evento) {
   comprobarEmisorApp(evento);
   const ventana = BrowserWindow.fromWebContents(evento.sender);
-  if (!ventana || ![ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion, ventanaNotasProyecto].includes(ventana)) throw new Error(tr('Ventana no autorizada para controlar su marco.'));
+  if (!ventana || ![ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion].includes(ventana)) throw new Error(tr('Ventana no autorizada para controlar su marco.'));
   return ventana;
 }
 const ARCHIVO_TOKEN_GITHUB = () => path.join(app.getPath('userData'), 'github-token.enc');
@@ -115,7 +108,7 @@ const POLITICA_CSP = [
 ipcMain.on('idioma:interfaz', (_evento, valor) => fijarIdioma(valor));
 ipcMain.handle('enlace:externo', async (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (ventanaPrincipal && evento.sender !== ventanaPrincipal.webContents && evento.sender !== ventanaEstudioActivo?.webContents && evento.sender !== ventanaConfiguracion?.webContents && evento.sender !== ventanaNotasProyecto?.webContents) {
+  if (ventanaPrincipal && evento.sender !== ventanaPrincipal.webContents && evento.sender !== ventanaEstudioActivo?.webContents && evento.sender !== ventanaConfiguracion?.webContents) {
     throw new Error(tr('Ventana no autorizada para abrir enlaces.'));
   }
   if (typeof entrada !== 'string' || entrada.length > 2048) throw new Error(tr('Enlace no válido.'));
@@ -161,13 +154,9 @@ function comprobarEmisorVentanaConfiguracion(evento) {
   }
 }
 
-function comprobarEmisorVentanaNotasProyecto(evento) {
-  comprobarEmisorApp(evento);
-  if (!ventanaNotasProyecto || evento.sender !== ventanaNotasProyecto.webContents) throw new Error(tr('Esta operación solo está disponible desde la ventana de apuntes del proyecto.'));
-}
 
 function aplicarEscalaInterfaz() {
-  for (const ventana of [ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion, ventanaNotasProyecto]) {
+  for (const ventana of [ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion]) {
     if (ventana && !ventana.isDestroyed()) ventana.webContents.setZoomFactor(escalaInterfaz);
   }
 }
@@ -361,118 +350,6 @@ function abrirVentanaEstudioActivo(entrada) {
   });
   return ventana;
 }
-
-function abrirVentanaNotasProyecto(entrada) {
-  contextoNotasProyecto = normalizarContextoNotasProyecto(entrada);
-  if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed()) {
-    ventanaNotasProyecto.webContents.send('notas-proyecto:actualizar', contextoNotasProyecto);
-    ventanaNotasProyecto.setTitle(`Apuntes · ${contextoNotasProyecto.proyecto.nombre} · Study On`);
-    if (ventanaNotasProyecto.isMinimized()) ventanaNotasProyecto.restore();
-    ventanaNotasProyecto.show();
-    ventanaNotasProyecto.focus();
-    return ventanaNotasProyecto;
-  }
-  const ventana = new BrowserWindow({
-    width: 1120, height: 820, minWidth: 700, minHeight: 520,
-    title: tr('Apuntes · {0} · Study On', contextoNotasProyecto.proyecto?.nombre || 'Proyecto'),
-    frame: false,
-    parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
-    show: false, backgroundColor: '#12121D', autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, webviewTag: false }
-  });
-  ventanaNotasProyecto = ventana;
-  instalarEventosMarco(ventana);
-  ventana.webContents.setZoomFactor(escalaInterfaz);
-  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
-  ventana.webContents.on('will-navigate', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
-  ventana.webContents.on('will-redirect', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
-  ventana.webContents.on('did-finish-load', () => ventana.webContents.send('notas-proyecto:actualizar', contextoNotasProyecto));
-  ventana.once('ready-to-show', () => { if (!ventana.isDestroyed()) ventana.show(); });
-  ventana.once('closed', () => {
-    if (ventanaNotasProyecto === ventana) ventanaNotasProyecto = null;
-    if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) ventanaPrincipal.webContents.send('notas-proyecto:cerrada');
-  });
-  ventana.on('close', evento => {
-    if (cierreNotasProyectoSolicitado) { cierreNotasProyectoSolicitado = false; return; }
-    evento.preventDefault();
-    solicitarGuardadoYCierreNotasProyecto(false).catch(error => console.warn('El apunte no confirmó el cierre; la ventana se mantiene abierta.', error?.name || 'Error'));
-  });
-  ventana.loadURL('study-on://app/?vista=notas-proyecto').catch(error => {
-    console.error('No se pudo abrir la ventana de apuntes del proyecto.', error?.name || 'Error');
-    if (!ventana.isDestroyed()) ventana.close();
-  });
-  return ventana;
-}
-
-ipcMain.handle('notas-proyecto:abrir', (evento, entrada) => {
-  comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo Study On puede abrir los apuntes del proyecto.'));
-  return Boolean(abrirVentanaNotasProyecto(entrada));
-});
-ipcMain.handle('notas-proyecto:actualizar', (evento, entrada) => {
-  comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo Study On puede actualizar el contexto de apuntes.'));
-  contextoNotasProyecto = normalizarContextoNotasProyecto(entrada);
-  if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed()) ventanaNotasProyecto.setTitle(`Apuntes · ${contextoNotasProyecto.proyecto.nombre} · Study On`);
-  if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed() && !ventanaNotasProyecto.webContents.isLoading()) ventanaNotasProyecto.webContents.send('notas-proyecto:actualizar', contextoNotasProyecto);
-  return contextoNotasProyecto;
-});
-ipcMain.handle('notas-proyecto:contexto', evento => { comprobarEmisorVentanaNotasProyecto(evento); return contextoNotasProyecto; });
-function solicitarGuardadoYCierreNotasProyecto(volver) {
-  if (!ventanaNotasProyecto || ventanaNotasProyecto.isDestroyed()) return Promise.resolve({ enviada: false });
-  retornarDesdeNotasProyecto = volver === true;
-  const solicitudId = crypto.randomUUID();
-  solicitudCierreNotasProyectoPendiente = solicitudId;
-  return solicitudesNotasProyectoPendientes.crear(solicitudId, 15000, () => {
-    if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed() && !ventanaNotasProyecto.webContents.isLoading()) {
-      ventanaNotasProyecto.webContents.send('notas-proyecto:preparar-cierre', { solicitudId });
-    }
-  }, 'La ventana de apuntes no confirmó el guardado. Se conserva abierta para evitar perder cambios.');
-}
-ipcMain.handle('notas-proyecto:cerrar', evento => {
-  comprobarEmisorApp(evento);
-  if (!ventanaNotasProyecto || evento.sender !== ventanaNotasProyecto.webContents && evento.sender !== ventanaPrincipal?.webContents) throw new Error(tr('Ventana no autorizada para cerrar el apunte.'));
-  return solicitarGuardadoYCierreNotasProyecto(false);
-});
-ipcMain.handle('notas-proyecto:volver', evento => {
-  comprobarEmisorVentanaNotasProyecto(evento);
-  return solicitarGuardadoYCierreNotasProyecto(true);
-});
-ipcMain.handle('notas-proyecto:confirmar-cierre', (evento, respuesta) => {
-  comprobarEmisorVentanaNotasProyecto(evento);
-  if (!respuesta || typeof respuesta.solicitudId !== 'string' || respuesta.solicitudId !== solicitudCierreNotasProyectoPendiente) return false;
-  const solicitudId = solicitudCierreNotasProyectoPendiente;
-  solicitudCierreNotasProyectoPendiente = false;
-  const recibida = solicitudesNotasProyectoPendientes.resolver(solicitudId, {
-    ok: respuesta.ok === true,
-    error: typeof respuesta.error === 'string' ? respuesta.error.slice(0, 300) : tr('No se pudo guardar el apunte.')
-  });
-  if (!recibida || respuesta.ok !== true || !ventanaNotasProyecto || ventanaNotasProyecto.isDestroyed()) return false;
-  cierreNotasProyectoSolicitado = true;
-  const volver = retornarDesdeNotasProyecto;
-  retornarDesdeNotasProyecto = false;
-  ventanaNotasProyecto.close();
-  if (volver && ventanaPrincipal && !ventanaPrincipal.isDestroyed()) { if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore(); ventanaPrincipal.show(); ventanaPrincipal.focus(); }
-  return true;
-});
-ipcMain.on('notas-proyecto:seleccion', (evento, notaId) => {
-  try {
-    comprobarEmisorVentanaNotasProyecto(evento);
-    if (!contextoNotasProyecto.proyecto.notas.some(nota => nota.id === notaId)) return;
-    contextoNotasProyecto = { ...contextoNotasProyecto, notaId };
-    if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) ventanaPrincipal.webContents.send('notas-proyecto:seleccion', { proyectoId: contextoNotasProyecto.proyecto.id, notaId });
-  } catch (error) { console.warn('Se descartó una selección de nota no autorizada.', error?.name || 'Error'); }
-});
-ipcMain.on('notas-proyecto:color', (evento, entrada) => {
-  try {
-    comprobarEmisorVentanaNotasProyecto(evento);
-    const colores = new Set(['blanco', 'marfil', 'gris', 'azul', 'arena', 'salvia', 'noche', 'azulNoche', 'bosque']);
-    const nota = contextoNotasProyecto.proyecto.notas.find(item => item.id === entrada?.notaId);
-    if (!nota || !colores.has(entrada.colorHoja)) throw new Error(tr('El color del apunte no es válido.'));
-    if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) ventanaPrincipal.webContents.send('notas-proyecto:color', { proyectoId: contextoNotasProyecto.proyecto.id, notaId: nota.id, colorHoja: entrada.colorHoja });
-  } catch (error) { console.warn('Se descartó un cambio de color no válido para el apunte.', error?.name || 'Error'); }
-});
 
 ipcMain.handle('estudio:abrir', (evento, contexto) => {
   comprobarEmisorApp(evento);
@@ -704,6 +581,18 @@ ipcMain.handle('musica:eliminar', async (evento, idPista) => {
 ipcMain.handle('estudio:cerrar', evento => {
   comprobarEmisorVentanaEstudio(evento);
   ventanaEstudioActivo.close();
+  return true;
+});
+
+ipcMain.handle('estudio:abrir-nota', (evento, notaId) => {
+  comprobarEmisorVentanaEstudio(evento);
+  if (!contextoEstudioActivo.asignaturas.some(mazo => mazo.notas.some(nota => nota.id === notaId))) throw new Error(tr('La nota no pertenece a esta asignatura.'));
+  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error(tr('La ventana principal ya no está disponible.'));
+  ventanaEstudioActivo.close();
+  if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore();
+  ventanaPrincipal.show();
+  ventanaPrincipal.focus();
+  ventanaPrincipal.webContents.send('estudio:abrir-nota', notaId);
   return true;
 });
 
@@ -1034,7 +923,6 @@ async function abrirVentana() {
   ventana.once('closed', () => {
     if (ventanaPrincipal === ventana) ventanaPrincipal = null;
     if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) ventanaEstudioActivo.close();
-    if (ventanaNotasProyecto && !ventanaNotasProyecto.isDestroyed()) ventanaNotasProyecto.close();
     solicitudesEstudioPendientes.rechazarTodas('Study On se cerró antes de guardar el cambio.');
     solicitudesConfiguracionPendientes.rechazarTodas('Study On se cerró antes de confirmar la acción de Configuración.');
     if (ventanaConfiguracion && !ventanaConfiguracion.isDestroyed()) ventanaConfiguracion.close();

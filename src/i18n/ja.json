@@ -1524,5 +1524,22 @@
   "Contraseña del respaldo": "バックアップのパスワード",
   "Abrir respaldo": "バックアップを開く",
   "evento ": "予定 ",
-  "Sesión de repaso": "復習"
+  "Sesión de repaso": "復習",
+  "Crear tarjeta con la selección": "選択範囲からカードを作成",
+  "Sin carpeta": "フォルダーなし",
+  "Nombre de la carpeta": "フォルダー名",
+  "Renombrar carpeta {0}": "フォルダー {0} の名前を変更",
+  "Eliminar carpeta {0}": "フォルダー {0} を削除",
+  "Tarjeta guardada en el mazo “{0}”.": "カードをデッキ「{0}」に保存しました。",
+  "Soltar aquí para sacar de la carpeta": "ここにドロップしてフォルダーから出す",
+  "La papelera está vacía.": "ゴミ箱は空です。",
+  "Mover la nota": "ノートを移動",
+  "Plantilla": "テンプレート",
+  "Nueva tarjeta": "新しいカード",
+  "¿Qué quieres recordar de este apunte?": "このノートで何を覚えたいですか？",
+  "Si seleccionas texto en el apunte, aparecerá aquí.": "ノートで選択した文章がここに表示されます。",
+  "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "ノートは削除されましたが、一部の内容をローカルストレージから消去できませんでした。",
+  "Ese apunte está en la papelera o ya no existe.": "そのノートはゴミ箱にあるか、存在しません。",
+  "Abrir apunte": "ノートを開く",
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "同じ名前のノートがあるため、「{0}」として復元しました。"
 }

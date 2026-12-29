@@ -139,15 +139,6 @@ test('Configuración usa navegación subrayada y contenido sobre fondo continuo'
   assert.doesNotMatch(componente, /<View style=\{\[C\.panel, \{ padding: 16, gap: 8 \}\]\}>/);
 });
 
-test('la ventana independiente de notas de proyecto usa separadores y fondo continuo', () => {
-  const componente = leerFuente('src/pantallas/VentanaNotasProyecto.js');
-  assert.match(componente, /paddingHorizontal: 16, paddingVertical: 8/);
-  assert.match(componente, /borderBottomWidth: 1, borderColor: T\.line/);
-  assert.match(componente, /borderRightWidth: 1, borderColor: T\.line/);
-  assert.match(componente, /borderLeftWidth: item\.id === nota\?\.id \? 2 : 0/);
-  assert.doesNotMatch(componente, /<View style=\{\[C\.panel, \{ width: 230/);
-});
-
 test('el editor de notas separa la barra con una línea y conserva la hoja como superficie de escritura', () => {
   const componente = leerFuente('src/componentes/EditorNotas.js');
   const inicio = componente.indexOf('return <View ref={contenedorRef}');

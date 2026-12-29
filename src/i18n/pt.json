@@ -1524,5 +1524,22 @@
   "Contraseña del respaldo": "Senha do backup",
   "Abrir respaldo": "Abrir backup",
   "evento ": "evento ",
-  "Sesión de repaso": "Sessão de revisão"
+  "Sesión de repaso": "Sessão de revisão",
+  "Crear tarjeta con la selección": "Criar cartão com a seleção",
+  "Sin carpeta": "Sem pasta",
+  "Nombre de la carpeta": "Nome da pasta",
+  "Renombrar carpeta {0}": "Renomear a pasta {0}",
+  "Eliminar carpeta {0}": "Excluir a pasta {0}",
+  "Tarjeta guardada en el mazo “{0}”.": "Cartão salvo no baralho “{0}”.",
+  "Soltar aquí para sacar de la carpeta": "Solte aqui para tirar da pasta",
+  "La papelera está vacía.": "A lixeira está vazia.",
+  "Mover la nota": "Mover a nota",
+  "Plantilla": "Modelo",
+  "Nueva tarjeta": "Novo cartão",
+  "¿Qué quieres recordar de este apunte?": "O que você quer lembrar desta nota?",
+  "Si seleccionas texto en el apunte, aparecerá aquí.": "O texto selecionado na nota aparecerá aqui.",
+  "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "A nota foi excluída, mas parte do conteúdo não pôde ser removida do armazenamento local.",
+  "Ese apunte está en la papelera o ya no existe.": "Essa nota está na lixeira ou não existe mais.",
+  "Abrir apunte": "Abrir nota",
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "Já havia uma nota com esse nome: ela foi restaurada como “{0}”."
 }

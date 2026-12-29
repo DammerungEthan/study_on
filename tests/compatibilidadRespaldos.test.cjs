@@ -37,7 +37,7 @@ for (const nombre of respaldos) {
     conserva(original, normalizarDatos(restaurado.datos), 'datos');
     const notas = [
       ...original.proyectos.flatMap(p => [...p.notas, ...p.notasEliminadas]),
-      ...original.semestres.flatMap(s => s.asignaturas.flatMap(a => a.notas))
+      ...original.semestres.flatMap(s => s.asignaturas.flatMap(a => [...a.notas, ...(a.notasEliminadas || [])]))
     ];
     assert.ok(notas.length);
     assert.ok(notas.every(nota => nota.contenido), 'el respaldo de ejemplo debe traer el texto de cada nota');

@@ -5,7 +5,7 @@ const desvincularLista = (lista, ids) => (lista || []).map(item => ids.has(item.
 export const resumirEliminacionAsignaturas = (datos, idsAsignaturas) => {
   const ids = idsAsignaturas instanceof Set ? idsAsignaturas : new Set(idsAsignaturas || []);
   const asignaturas = (datos?.semestres || []).flatMap(semestre => semestre.asignaturas || []).filter(item => ids.has(item.id));
-  const notas = asignaturas.flatMap(asignatura => asignatura.notas || []);
+  const notas = asignaturas.flatMap(asignatura => [...(asignatura.notas || []), ...(asignatura.notasEliminadas || [])]);
   return {
     asignaturas: asignaturas.length,
     notas: notas.length,

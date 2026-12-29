@@ -21,7 +21,7 @@ export function PanelApuntes({ T, semestres, proyectos, contenidos, onAbrir, onC
         <Text accessibilityRole="header" style={{ color: T.text, fontSize: 20, fontWeight: '900' }}>{tr('Apuntes')}</Text>
         <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{notas.length === 1 ? tr('1 nota') : tr('{0} notas', notas.length)}{' ' + tr('de materias y proyectos')}</Text>
       </View>
-      <Pressable onPress={() => setEligiendo(valor => !valor)} accessibilityRole="button" accessibilityState={{ expanded: eligiendo }} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 9, backgroundColor: T.accent }}>
+      <Pressable onPress={() => setEligiendo(valor => !valor)} accessibilityRole="button" accessibilityState={{ expanded: eligiendo }} aria-expanded={eligiendo} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 9, backgroundColor: T.accent }}>
         <Plus size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Nueva nota')}</Text>
       </Pressable>
     </View>

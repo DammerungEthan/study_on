@@ -50,6 +50,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Temporizadores individuales en tareas y subtareas.
 - Proyectos universitarios asociados a asignaturas, con sus bloques, sesiones y notas independientes.
 - Apuntes enriquecidos con fórmulas, tablas e imágenes; las tablas se limitan a 120 celdas. Mapas mentales guardados en notas anteriores se conservan en modo de solo lectura.
+- Materias y proyectos comparten pantalla de apuntes: lista y editor, carpetas en las materias y bloques en los proyectos, plantillas, papelera y creación de tarjetas a partir del texto seleccionado; desde la tarjeta se puede volver al apunte.
 - Nota breve de reanudación por actividad, conservada al pausar o cerrar una sesión.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
 - Métricas superiores configurables, comparación semanal entre lo planificado y lo estudiado, y meta semanal opcional.

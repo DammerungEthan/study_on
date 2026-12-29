@@ -392,6 +392,7 @@ const transformarNotasRespaldo = async (datos, transformar) => ({
     asignaturas: await Promise.all((semestre.asignaturas || []).map(async asignatura => ({
       ...asignatura,
       notas: await Promise.all((asignatura.notas || []).map(transformar)),
+      notasEliminadas: await Promise.all((asignatura.notasEliminadas || []).map(transformar)),
       carpetas: await Promise.all((asignatura.carpetas || []).map(async carpeta => ({
         ...carpeta,
         notas: await Promise.all((carpeta.notas || []).map(transformar))
@@ -711,7 +712,8 @@ export const restaurarContenidosRespaldo = async (paquete, { clave, sanitizar, s
         ...carpeta,
         notas: await restaurarNotas(carpeta.notas)
       })));
-      return { ...asignatura, id: idAsignatura, notas, carpetas };
+      const notasEliminadas = await restaurarNotas(asignatura.notasEliminadas);
+      return { ...asignatura, id: idAsignatura, notas, notasEliminadas, carpetas };
     }))
   })));
   if (pendientesRestauracion.length && !diferirGuardado) {

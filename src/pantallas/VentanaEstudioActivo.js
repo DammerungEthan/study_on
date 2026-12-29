@@ -164,6 +164,10 @@ export function VentanaEstudioActivo() {
       throw new Error(mensaje);
     }
   };
+  const alAbrirNota = async notaId => {
+    try { setError(''); await window.electronAPI.openStudyNote(notaId); }
+    catch (e) { setError(mensajeEstudioSeguro(e)); }
+  };
   const abrirDialogoMazo = prefill => {
     const tipo = ['asignatura', 'proyecto'].includes(prefill?.tipo) ? prefill.tipo : 'ninguno';
     setNombreMazoNuevo(prefill?.nombre ? tr('{0} · Tarjetas', prefill.nombre).slice(0, 200) : '');
@@ -224,7 +228,7 @@ export function VentanaEstudioActivo() {
   const elegirPendientes = () => { setError(''); setSeccion('pendientes'); setVista('explorar'); };
   const botonNav = (titulo, icono, activo, accion, detalle, clave = titulo) => {
     const Icono = icono;
-    return <Pressable key={clave} dataSet={{ studyListRow: true }} onPress={accion} accessibilityRole="button" accessibilityState={{ selected: activo }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 10, backgroundColor: activo ? T.accent + '20' : 'transparent', borderWidth: 0, borderColor: 'transparent' }}><Icono size={14} color={activo ? T.accent : T.muted} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={detalle ? 1 : 2} style={{ color: T.text, fontSize: 12, lineHeight: 14, fontWeight: activo ? '800' : '600' }}>{titulo}</Text>{detalle ? <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{detalle}</Text> : null}</View></Pressable>;
+    return <Pressable key={clave} dataSet={{ studyListRow: true }} onPress={accion} accessibilityRole="button" accessibilityState={{ selected: activo }} aria-pressed={activo} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 10, backgroundColor: activo ? T.accent + '20' : 'transparent', borderWidth: 0, borderColor: 'transparent' }}><Icono size={14} color={activo ? T.accent : T.muted} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={detalle ? 1 : 2} style={{ color: T.text, fontSize: 12, lineHeight: 14, fontWeight: activo ? '800' : '600' }}>{titulo}</Text>{detalle ? <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{detalle}</Text> : null}</View></Pressable>;
   };
 
   return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}>
@@ -258,12 +262,12 @@ export function VentanaEstudioActivo() {
                 { etiqueta: tr('Por repasar'), valor: cantidad?.vencidas || 0, color: T.accent2Text }
               ];
               const descripcion = `${item.nombre}. ${conteos.map(conteo => `${conteo.etiqueta}: ${conteo.valor}`).join(', ')}`;
-              return <Pressable key={item.id} dataSet={{ studyListRow: true }} onPress={() => seleccionarAsignatura(item.id)} accessibilityRole="button" accessibilityLabel={descripcion} accessibilityState={{ selected: activo }} title={descripcion} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10, backgroundColor: activo ? T.accent + '20' : 'transparent', borderWidth: 0, borderColor: 'transparent' }}>
+              return <Pressable key={item.id} dataSet={{ studyListRow: true }} onPress={() => seleccionarAsignatura(item.id)} accessibilityRole="button" accessibilityLabel={descripcion} accessibilityState={{ selected: activo }} aria-pressed={activo} title={descripcion} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 10, backgroundColor: activo ? T.accent + '20' : 'transparent', borderWidth: 0, borderColor: 'transparent' }}>
                 <Text numberOfLines={2} style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 12, lineHeight: 15, fontWeight: activo ? '800' : '600' }}>{item.nombre}</Text>
                 {conteos.map(conteo => <Text key={conteo.etiqueta} style={{ width: ANCHO_CONTEO, textAlign: 'right', color: conteo.valor ? conteo.color : T.muted, fontSize: 12, fontWeight: conteo.valor ? '800' : '500', fontVariant: ['tabular-nums'] }}>{conteo.valor}</Text>)}
               </Pressable>;
             };
-            const encabezadoGrupo = (clave, titulo, total, abierto, alternar, nivel = 0) => <Pressable key={clave} dataSet={{ studyDeckGroupHeading: true }} onPress={alternar} accessibilityRole="button" accessibilityState={{ expanded: abierto }} style={{ minHeight: nivel ? 29 : 31, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: nivel ? 0 : 5, paddingHorizontal: 5 + nivel * 8, borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}><ChevronDown size={11} color={T.muted} style={{ transform: [{ rotate: abierto ? '0deg' : '-90deg' }] }} /><Text style={{ flex: 1, color: T.muted, fontSize: nivel ? 11 : 12, fontWeight: '800', letterSpacing: 0.5 }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{total}</Text></Pressable>;
+            const encabezadoGrupo = (clave, titulo, total, abierto, alternar, nivel = 0) => <Pressable key={clave} dataSet={{ studyDeckGroupHeading: true }} onPress={alternar} accessibilityRole="button" accessibilityState={{ expanded: abierto }} aria-expanded={abierto} style={{ minHeight: nivel ? 29 : 31, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: nivel ? 0 : 5, paddingHorizontal: 5 + nivel * 8, borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent', boxShadow: 'none' }}><ChevronDown size={11} color={T.muted} style={{ transform: [{ rotate: abierto ? '0deg' : '-90deg' }] }} /><Text style={{ flex: 1, color: T.muted, fontSize: nivel ? 11 : 12, fontWeight: '800', letterSpacing: 0.5 }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{total}</Text></Pressable>;
             return <>
               {encabezadoGrupo('universidad', tr('UNIVERSIDAD'), gruposSemestre.reduce((suma, grupo) => suma + grupo.items.length, 0), universidadAbierta, () => cambiarGrupoMazo('universidad', !universidadAbierta))}
               {universidadAbierta && gruposSemestre.map((grupo, indice) => {
@@ -314,14 +318,14 @@ export function VentanaEstudioActivo() {
             { id: 'repasar', label: tr('Repasar'), value: cantidades.find(item => item.id === asignaturaId)?.porRepasar || 0, icon: RotateCcw },
             { id: 'explorar', label: tr('Explorar'), value: cantidades.find(item => item.id === asignaturaId)?.total || 0, icon: ListChecks },
             { id: 'importar', label: tr('Importar'), value: null, icon: Layers3 }
-          ].map(item => { const Icono = item.icon; const activo = vista === item.id; return <Pressable key={item.id} onPress={() => { setError(''); setVista(item.id); }} accessibilityRole="tab" accessibilityState={{ selected: activo }} style={estiloPestana(T, activo)}><Icono size={14} color={activo ? T.accent : T.muted} /><Text style={{ color: activo ? T.text : T.muted, fontSize: 12, fontWeight: activo ? '800' : '600' }}>{item.label}</Text>{item.value !== null && <Text style={{ color: activo ? T.accentText : T.muted, fontSize: 12, fontWeight: '800' }}>{item.value}</Text>}</Pressable>; })}
+          ].map(item => { const Icono = item.icon; const activo = vista === item.id; return <Pressable key={item.id} onPress={() => { setError(''); setVista(item.id); }} accessibilityRole="tab" accessibilityState={{ selected: activo }} aria-selected={activo} style={estiloPestana(T, activo)}><Icono size={14} color={activo ? T.accent : T.muted} /><Text style={{ color: activo ? T.text : T.muted, fontSize: 12, fontWeight: activo ? '800' : '600' }}>{item.label}</Text>{item.value !== null && <Text style={{ color: activo ? T.accentText : T.muted, fontSize: 12, fontWeight: '800' }}>{item.value}</Text>}</Pressable>; })}
         </View>}
         {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
         {cargando ? <Text style={{ color: T.muted, fontSize: 12, padding: 16 }}>{tr('Cargando tus mazos…')}</Text>
           : seccion === 'pendientes'
-            ? <PanelEstudioActivo key="migracion" T={T} C={C} preguntas={contexto.preguntas} asignaturas={contexto.asignaturas} historialRepasos={contexto.historialRepasos} modoMigracion vista={vista} solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} />
+            ? <PanelEstudioActivo key="migracion" T={T} C={C} preguntas={contexto.preguntas} asignaturas={contexto.asignaturas} historialRepasos={contexto.historialRepasos} modoMigracion vista={vista} solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} alAbrirNota={alAbrirNota} />
             : asignaturaActual
-              ? <PanelEstudioActivo key={asignaturaId} T={T} C={C} preguntas={preguntasMazo} asignaturas={[asignaturaActual]} historialRepasos={contexto.historialRepasos} vista={vista} ocultarAsignatura solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} />
+              ? <PanelEstudioActivo key={asignaturaId} T={T} C={C} preguntas={preguntasMazo} asignaturas={[asignaturaActual]} historialRepasos={contexto.historialRepasos} vista={vista} ocultarAsignatura solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} alAbrirNota={alAbrirNota} />
               : <View style={[C.panel, { padding: 24, alignItems: 'center', gap: 8 }]}><Layers3 size={22} color={T.accent} /><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Selecciona un mazo')}</Text><Text style={{ color: T.muted, fontSize: 12, textAlign: 'center' }}>{tr('Elige uno en la lista o crea el primero con +.')}</Text></View>}
         {(asignaturaActual || seccion === 'pendientes') && <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={cambiarAnioMapa} soloRepasos />}
       </ScrollView>

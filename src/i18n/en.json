@@ -1524,5 +1524,22 @@
   "Contraseña del respaldo": "Backup password",
   "Abrir respaldo": "Open backup",
   "evento ": "event ",
-  "Sesión de repaso": "Review session"
+  "Sesión de repaso": "Review session",
+  "Crear tarjeta con la selección": "Create card from selection",
+  "Sin carpeta": "No folder",
+  "Nombre de la carpeta": "Folder name",
+  "Renombrar carpeta {0}": "Rename folder {0}",
+  "Eliminar carpeta {0}": "Delete folder {0}",
+  "Tarjeta guardada en el mazo “{0}”.": "Card saved in the deck “{0}”.",
+  "Soltar aquí para sacar de la carpeta": "Drop here to take out of the folder",
+  "La papelera está vacía.": "The trash is empty.",
+  "Mover la nota": "Move note",
+  "Plantilla": "Template",
+  "Nueva tarjeta": "New card",
+  "¿Qué quieres recordar de este apunte?": "What do you want to remember from this note?",
+  "Si seleccionas texto en el apunte, aparecerá aquí.": "Text you select in the note will appear here.",
+  "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "The note was deleted, but part of its content could not be removed from local storage.",
+  "Ese apunte está en la papelera o ya no existe.": "That note is in the trash or no longer exists.",
+  "Abrir apunte": "Open note",
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "A note with that name already existed: it was restored as “{0}”."
 }

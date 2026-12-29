@@ -1524,5 +1524,22 @@
   "Contraseña del respaldo": "Mot de passe de la sauvegarde",
   "Abrir respaldo": "Ouvrir la sauvegarde",
   "evento ": "événement ",
-  "Sesión de repaso": "Séance de révision"
+  "Sesión de repaso": "Séance de révision",
+  "Crear tarjeta con la selección": "Créer une carte avec la sélection",
+  "Sin carpeta": "Sans dossier",
+  "Nombre de la carpeta": "Nom du dossier",
+  "Renombrar carpeta {0}": "Renommer le dossier {0}",
+  "Eliminar carpeta {0}": "Supprimer le dossier {0}",
+  "Tarjeta guardada en el mazo “{0}”.": "Carte enregistrée dans le paquet « {0} ».",
+  "Soltar aquí para sacar de la carpeta": "Déposez ici pour sortir du dossier",
+  "La papelera está vacía.": "La corbeille est vide.",
+  "Mover la nota": "Déplacer la note",
+  "Plantilla": "Modèle",
+  "Nueva tarjeta": "Nouvelle carte",
+  "¿Qué quieres recordar de este apunte?": "Que voulez-vous retenir de cette note ?",
+  "Si seleccionas texto en el apunte, aparecerá aquí.": "Le texte sélectionné dans la note apparaîtra ici.",
+  "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "La note a été supprimée, mais une partie de son contenu n’a pas pu être effacée du stockage local.",
+  "Ese apunte está en la papelera o ya no existe.": "Cette note est dans la corbeille ou n’existe plus.",
+  "Abrir apunte": "Ouvrir la note",
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "Une note portait déjà ce nom : elle a été restaurée sous « {0} »."
 }

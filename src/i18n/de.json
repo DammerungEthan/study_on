@@ -1524,5 +1524,22 @@
   "Contraseña del respaldo": "Passwort des Backups",
   "Abrir respaldo": "Backup öffnen",
   "evento ": "Termin ",
-  "Sesión de repaso": "Wiederholung"
+  "Sesión de repaso": "Wiederholung",
+  "Crear tarjeta con la selección": "Karte aus Auswahl erstellen",
+  "Sin carpeta": "Kein Ordner",
+  "Nombre de la carpeta": "Ordnername",
+  "Renombrar carpeta {0}": "Ordner {0} umbenennen",
+  "Eliminar carpeta {0}": "Ordner {0} löschen",
+  "Tarjeta guardada en el mazo “{0}”.": "Karte im Stapel „{0}“ gespeichert.",
+  "Soltar aquí para sacar de la carpeta": "Hier ablegen, um aus dem Ordner zu nehmen",
+  "La papelera está vacía.": "Der Papierkorb ist leer.",
+  "Mover la nota": "Notiz verschieben",
+  "Plantilla": "Vorlage",
+  "Nueva tarjeta": "Neue Karte",
+  "¿Qué quieres recordar de este apunte?": "Was möchtest du dir aus dieser Notiz merken?",
+  "Si seleccionas texto en el apunte, aparecerá aquí.": "Markierter Text aus der Notiz erscheint hier.",
+  "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "Die Notiz wurde gelöscht, aber ein Teil ihres Inhalts konnte nicht aus dem lokalen Speicher entfernt werden.",
+  "Ese apunte está en la papelera o ya no existe.": "Diese Notiz liegt im Papierkorb oder existiert nicht mehr.",
+  "Abrir apunte": "Notiz öffnen",
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "Eine Notiz mit diesem Namen gab es schon: Sie wurde als „{0}“ wiederhergestellt."
 }

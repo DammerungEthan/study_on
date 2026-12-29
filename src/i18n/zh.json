@@ -1524,5 +1524,22 @@
   "Contraseña del respaldo": "备份密码",
   "Abrir respaldo": "打开备份",
   "evento ": "事件 ",
-  "Sesión de repaso": "复习"
+  "Sesión de repaso": "复习",
+  "Crear tarjeta con la selección": "用所选内容创建卡片",
+  "Sin carpeta": "无文件夹",
+  "Nombre de la carpeta": "文件夹名称",
+  "Renombrar carpeta {0}": "重命名文件夹 {0}",
+  "Eliminar carpeta {0}": "删除文件夹 {0}",
+  "Tarjeta guardada en el mazo “{0}”.": "卡片已保存到牌组“{0}”。",
+  "Soltar aquí para sacar de la carpeta": "拖到此处移出文件夹",
+  "La papelera está vacía.": "回收站为空。",
+  "Mover la nota": "移动笔记",
+  "Plantilla": "模板",
+  "Nueva tarjeta": "新卡片",
+  "¿Qué quieres recordar de este apunte?": "你想从这条笔记中记住什么？",
+  "Si seleccionas texto en el apunte, aparecerá aquí.": "在笔记中选中的文字会显示在这里。",
+  "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "笔记已删除，但部分内容无法从本地存储中清除。",
+  "Ese apunte está en la papelera o ya no existe.": "该笔记在回收站中或已不存在。",
+  "Abrir apunte": "打开笔记",
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "已有同名笔记：已恢复为“{0}”。"
 }

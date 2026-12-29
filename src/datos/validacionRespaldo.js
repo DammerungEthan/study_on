@@ -141,6 +141,7 @@ export const validarDatosRespaldo = datos => {
       if (typeof materia === 'string') continue;
       if (!esObjeto(materia)) throw new Error(tr('La materia {0} del semestre {1} no es válida.', indiceMateria + 1, indiceSemestre + 1));
       validarNotas(listaOpcional(materia, 'notas', MAX_NOTAS_POR_CARPETA), tr('Nota de la materia {0}', indiceMateria + 1));
+      validarNotas(listaOpcional(materia, 'notasEliminadas', MAX_NOTAS_POR_CARPETA), tr('Nota de la materia {0}', indiceMateria + 1));
       listaOpcional(materia, 'carpetas', MAX_NOTAS_POR_CARPETA).forEach((carpeta, indiceCarpeta) => {
         if (!esObjeto(carpeta)) throw new Error(tr('La carpeta {0} de la materia {1} no es válida.', indiceCarpeta + 1, indiceMateria + 1));
         validarNotas(listaOpcional(carpeta, 'notas', MAX_NOTAS_POR_CARPETA), tr('Nota de carpeta'));
