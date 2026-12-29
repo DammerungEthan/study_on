@@ -1541,5 +1541,6 @@
   "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "笔记已删除，但部分内容无法从本地存储中清除。",
   "Ese apunte está en la papelera o ya no existe.": "该笔记在回收站中或已不存在。",
   "Abrir apunte": "打开笔记",
-  "Ya había una nota con ese nombre: se restauró como “{0}”.": "已有同名笔记：已恢复为“{0}”。"
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "已有同名笔记：已恢复为“{0}”。",
+  "Mover": "移动"
 }

@@ -1541,5 +1541,6 @@
   "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "The note was deleted, but part of its content could not be removed from local storage.",
   "Ese apunte está en la papelera o ya no existe.": "That note is in the trash or no longer exists.",
   "Abrir apunte": "Open note",
-  "Ya había una nota con ese nombre: se restauró como “{0}”.": "A note with that name already existed: it was restored as “{0}”."
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "A note with that name already existed: it was restored as “{0}”.",
+  "Mover": "Move"
 }

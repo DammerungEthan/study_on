@@ -57,7 +57,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Dieciocho temas claros y oscuros generados con la misma escala de claridad y contraste, barras de desplazamiento adaptadas al tema activo y guardado local automático con IndexedDB/AsyncStorage.
 - Estudio activo admite tarjetas con fórmulas KaTeX (`$…$`, `\(…\)`, `$$…$$` y `\[…\]`) e imágenes PNG/JPEG/GIF/WebP (hasta 4 por cara, 2 MB por imagen y 8 MB por tarjeta). Importa CSV/TXT y mazos `.apkg` con vista previa; la importación Anki conserva pregunta/respuesta compatibles, etiquetas como tema y hasta 4 imágenes por cara. El parser está aislado, no ejecuta contenido y limita el archivo a 75 MB y el mazo a 5.000 tarjetas. Historial, programación y notas incrustadas del formato Anki no se importan. Los datos siguen sujetos al límite de 50 MB del respaldo JSON.
 - La pestaña inicial y las preferencias de apariencia se aplican en la ventana principal y en las ventanas independientes de Configuración y Estudio activo. Los bordes nativos exteriores dependen del gestor de ventanas de Linux.
-- Exportación/importación de un JSON portátil con notas e imágenes; el límite es 50 MB y se estima antes de convertir medios a Data URL. El archivo no está cifrado.
+- Exportación/importación de un JSON portátil con notas e imágenes; el límite es 50 MB y se estima antes de convertir medios a Data URL. Al exportar puedes protegerlo con contraseña (AES-256-GCM); sin ella, el archivo no va cifrado.
 - «Qué estudiar hoy»: según las evaluaciones próximas, propone repasos y tarjetas nuevas por materia.
 - Migración de los datos locales de la versión anterior.
 

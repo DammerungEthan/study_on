@@ -88,7 +88,7 @@ export function useApuntes({
       cambiar(actual => enviarAPapelera(actual, nota.id));
       seleccionar((notas[indice + 1] || notas[indice - 1])?.id || null);
       setEstadoGuardado(tr('Nota movida a papelera'));
-    }),
+    }, tr('Mover')),
     onRestaurar: nota => {
       if (esProyecto) {
         if (notas.length >= 500) return tr('El proyecto ya tiene el máximo de 500 notas activas.');

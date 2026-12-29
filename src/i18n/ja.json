@@ -1541,5 +1541,6 @@
   "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "ノートは削除されましたが、一部の内容をローカルストレージから消去できませんでした。",
   "Ese apunte está en la papelera o ya no existe.": "そのノートはゴミ箱にあるか、存在しません。",
   "Abrir apunte": "ノートを開く",
-  "Ya había una nota con ese nombre: se restauró como “{0}”.": "同じ名前のノートがあるため、「{0}」として復元しました。"
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "同じ名前のノートがあるため、「{0}」として復元しました。",
+  "Mover": "移動"
 }

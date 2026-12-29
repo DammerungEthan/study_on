@@ -519,10 +519,11 @@ export default function Inicio() {
     if (nodo.scrollLeft !== undefined) nodo.scrollLeft = posicion;
     return undefined;
   }, [anioTimeline, fecha, paginaActiva, revisionTimeline, anchoTimeline, ancho]);
-  const pedirConfirmacion = (titulo, mensaje, accion) => setConfirmacion({
+  const pedirConfirmacion = (titulo, mensaje, accion, etiqueta) => setConfirmacion({
     titulo,
     mensaje,
-    accion
+    accion,
+    etiqueta
   });
   const actualizarDato = (key, val) => setDatos(d => ({
     ...d,

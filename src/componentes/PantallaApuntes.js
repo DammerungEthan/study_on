@@ -149,12 +149,14 @@ export function PantallaApuntes({
     if (carpeta) setCarpetaEditada({ id: carpeta.id, nombre: carpeta.nombre, error: '' });
   };
 
+  // El lector de pantalla no debe leer «Carpeta 1 0».
+  const conCantidad = (nombre, cantidad) => `${nombre}, ${cantidad === 1 ? tr('1 nota') : tr('{0} notas', cantidad)}`;
   const cabeceraGrupo = (grupo, cantidad, abierto) => <View key={`cabecera-${grupo.id}`} style={{ flexDirection: 'row', alignItems: 'center' }}>
     {carpetaEditada?.id === grupo.id ? <TextInput autoFocus selectTextOnFocus value={carpetaEditada.nombre} maxLength={40}
       onChangeText={nombre => setCarpetaEditada({ ...carpetaEditada, nombre, error: '' })} onSubmitEditing={guardarNombreCarpeta} onBlur={guardarNombreCarpeta}
       onKeyPress={evento => { if (evento.nativeEvent.key === 'Escape') setCarpetaEditada(null); }}
       accessibilityLabel={tr('Nombre de la carpeta')} style={{ flex: 1, minWidth: 0, minHeight: 30, paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: T.lineField, color: T.text, fontSize: 12 }} />
-      : <Pressable accessibilityRole="button" aria-expanded={abierto} {...apuntar({ tipo: carpetas ? 'carpeta' : 'bloque', id: grupo.id })}
+      : <Pressable accessibilityRole="button" accessibilityLabel={conCantidad(grupo.nombre, cantidad)} aria-expanded={abierto} {...apuntar({ tipo: carpetas ? 'carpeta' : 'bloque', id: grupo.id })}
         onPress={clic(() => setPlegados(actual => ({ ...actual, [grupo.id]: abierto })))}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, paddingVertical: 7, borderRadius: 8, backgroundColor: arrastre?.destino?.id === grupo.id ? T.accent + '20' : 'transparent' }}>
         {carpetas && <View onMouseDown={agarrar('carpeta', grupo.id)} style={{ paddingVertical: 4, cursor: 'grab' }}><GripVertical size={12} color={T.muted} /></View>}
@@ -237,7 +239,7 @@ export function PantallaApuntes({
         {!notas.length && <Text style={{ color: T.muted, fontSize: 12, padding: 5 }}>{tr('Todavía no hay notas en este espacio.')}</Text>}
         {Boolean(buscado) && notas.length > 0 && !visibles.length && <Text style={{ color: T.muted, fontSize: 12, padding: 5 }}>{tr('Sin coincidencias.')}</Text>}
       </ScrollView>
-      <Pressable onPress={() => setVerPapelera(actual => !actual)} accessibilityRole="button" aria-expanded={verPapelera} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, borderTopWidth: 1, borderColor: T.line }}>
+      <Pressable onPress={() => setVerPapelera(actual => !actual)} accessibilityRole="button" accessibilityLabel={conCantidad(tr('Papelera'), papelera.length)} aria-expanded={verPapelera} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, borderTopWidth: 1, borderColor: T.line }}>
         <Archive size={12} color={verPapelera ? T.accent : T.muted} />
         <Text style={{ flex: 1, color: verPapelera ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Papelera')}</Text>
         <Text style={{ color: T.muted, fontSize: 12 }}>{papelera.length}</Text>

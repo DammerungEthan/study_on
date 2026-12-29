@@ -1541,5 +1541,6 @@
   "La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.": "La note a été supprimée, mais une partie de son contenu n’a pas pu être effacée du stockage local.",
   "Ese apunte está en la papelera o ya no existe.": "Cette note est dans la corbeille ou n’existe plus.",
   "Abrir apunte": "Ouvrir la note",
-  "Ya había una nota con ese nombre: se restauró como “{0}”.": "Une note portait déjà ce nom : elle a été restaurée sous « {0} »."
+  "Ya había una nota con ese nombre: se restauró como “{0}”.": "Une note portait déjà ce nom : elle a été restaurée sous « {0} ».",
+  "Mover": "Déplacer"
 }
