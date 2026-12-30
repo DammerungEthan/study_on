@@ -32,10 +32,10 @@ export function MenuContextual({ T, x, y, etiqueta, iconos = [], opciones, onCer
             style={({ hovered, focused }) => ({ width: 36, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: curva(7), opacity: desactivada ? 0.4 : 1, backgroundColor: !desactivada && (hovered || focused) ? T.accent + '20' : 'transparent' })}><Icono size={15} color={T.text} /></Pressable>)}
         </View>}
         <ScrollView style={{ flexShrink: 1 }}>
-        {opciones.map(({ texto, Icono, onPress, desactivada, separada, atajo }) => <Pressable key={texto} accessibilityRole="menuitem" aria-disabled={desactivada || undefined} disabled={desactivada} dataSet={{ studyPlainButton: true }} onPress={() => { onCerrar(); onPress(); }}
+        {opciones.map(({ texto, Icono, onPress, desactivada, separada, atajo, peligro }) => <Pressable key={texto} accessibilityRole="menuitem" aria-disabled={desactivada || undefined} disabled={desactivada} dataSet={{ studyPlainButton: true }} onPress={() => { onCerrar(); onPress(); }}
           style={({ hovered, focused }) => ({ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 9, paddingVertical: 7, borderRadius: curva(7), marginTop: separada ? 5 : 0, opacity: desactivada ? 0.45 : 1, backgroundColor: !desactivada && (hovered || focused) ? T.accent + '20' : 'transparent' })}>
-          <Icono size={14} color={T.muted} />
-          <Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{texto}</Text>
+          <Icono size={14} color={peligro ? T.danger : T.muted} />
+          <Text numberOfLines={1} style={{ flex: 1, color: peligro ? T.dangerText : T.text, fontSize: 12 }}>{texto}</Text>
           {atajo ? <Text style={{ color: T.muted, fontSize: 11 }}>{atajo}</Text> : null}
         </Pressable>)}
         </ScrollView>

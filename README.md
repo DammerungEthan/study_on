@@ -116,4 +116,5 @@ Cada uno conserva su propia licencia, sea cual sea la versión de Study On.
 | Expo, Expo Metro Runtime, Expo Status Bar, AsyncStorage | MIT |
 | KaTeX (sus fuentes, SIL OFL 1.1) | MIT |
 | Iconos Lucide | ISC |
+| [date-holidays](https://github.com/commenthol/date-holidays): festivos por país | Código ISC; datos [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Babel y electron-builder (solo para desarrollo) | MIT |

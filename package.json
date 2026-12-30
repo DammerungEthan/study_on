@@ -25,6 +25,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~5.0.5",
     "@react-native-async-storage/async-storage": "2.1.2",
+    "date-holidays": "^4.0.1",
     "expo": "~53.0.0",
     "expo-status-bar": "~2.2.3",
     "katex": "^0.19.1",

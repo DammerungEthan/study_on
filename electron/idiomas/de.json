@@ -166,5 +166,11 @@
   "Sesiones de estudio": "Lerneinheiten",
   "Se perderán los datos actuales de este equipo": "Die aktuellen Daten dieses Computers gehen verloren",
   "Solo se recuperan si tienes un respaldo.": "Nur mit einer Sicherung wiederherstellbar.",
-  "Reemplazar todo": "Alles ersetzen"
+  "Reemplazar todo": "Alles ersetzen",
+  "Deshacer": "Rückgängig",
+  "Rehacer": "Wiederholen",
+  "Cortar": "Ausschneiden",
+  "Copiar": "Kopieren",
+  "Pegar": "Einfügen",
+  "Seleccionar todo": "Alles auswählen"
 }

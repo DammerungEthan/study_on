@@ -166,5 +166,11 @@
   "Sesiones de estudio": "Séances d’étude",
   "Se perderán los datos actuales de este equipo": "Les données actuelles de cet ordinateur seront perdues",
   "Solo se recuperan si tienes un respaldo.": "Récupérables uniquement avec une sauvegarde.",
-  "Reemplazar todo": "Tout remplacer"
+  "Reemplazar todo": "Tout remplacer",
+  "Deshacer": "Annuler",
+  "Rehacer": "Rétablir",
+  "Cortar": "Couper",
+  "Copiar": "Copier",
+  "Pegar": "Coller",
+  "Seleccionar todo": "Tout sélectionner"
 }

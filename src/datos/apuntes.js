@@ -4,11 +4,13 @@ import { fechaKey, id } from './constantes';
 import { crearPreguntaEstudio, LIMITE_PREGUNTAS_ESTUDIO } from './repasoEstudio';
 
 // Coloca una nota en un grupo (carpeta o bloque), antes de otra o al final.
-export const moverNota = (notas, notaId, campo, grupoId, antesDeId = null) => {
+// `destino` permite cambiar a la vez carpeta y bloque en las notas de proyecto.
+export const moverNota = (notas, notaId, campo, grupoId, antesDeId = null, destino = null) => {
   const nota = notas.find(item => item.id === notaId);
   if (!nota || antesDeId === notaId) return notas;
-  const cambioGrupo = (nota[campo] || null) !== (grupoId || null);
-  const movida = cambioGrupo ? { ...nota, [campo]: grupoId || null, ...(campo === 'bloqueId' ? { carpetaId: null } : {}) } : nota;
+  const cambios = destino || { [campo]: grupoId || null, ...(campo === 'bloqueId' && (nota[campo] || null) !== (grupoId || null) ? { carpetaId: null } : {}) };
+  const cambioGrupo = Object.keys(cambios).some(clave => (nota[clave] || null) !== (cambios[clave] || null));
+  const movida = cambioGrupo ? { ...nota, ...cambios } : nota;
   const resto = notas.filter(item => item.id !== notaId);
   const indice = antesDeId ? resto.findIndex(item => item.id === antesDeId) : -1;
   if (indice < 0) return [...resto, movida];

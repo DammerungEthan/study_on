@@ -122,6 +122,11 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     }
     /* Las acciones de una fila y los «+» de una sección aparecen al pasar el ratón o al llegar con el teclado. */
     [data-study-acciones], [data-study-mas] { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+    /* Oculto del todo tras la animación de cierre, para que Tab no entre. */
+    [data-study-navigation-drawer] { transition: visibility 0s; }
+    [data-study-navigation-drawer][data-study-oculto] { visibility: hidden; transition-delay: 220ms; }
+    /* En una lista vacía, el botón que la estrena está siempre a la vista. */
+    [data-study-mas][data-study-vacio] { opacity: 1; pointer-events: auto; }
     [data-study-zona]:hover [data-study-acciones], [data-study-zona]:focus-within [data-study-acciones],
     [data-study-seccion]:hover [data-study-mas], [data-study-seccion]:focus-within [data-study-mas] { opacity: 1; pointer-events: auto; }
     /* El título se desvanece bajo los iconos, sin ponerles un fondo. */
@@ -223,6 +228,10 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       outline: 2px solid ${tema.accent};
       outline-offset: 2px;
     }
+    /* En los campos el anillo cubre su propio borde: dos líneas separadas parecían un fallo. */
+    input:focus-visible, textarea:focus-visible, select:focus-visible { outline-width: 1px !important; outline-offset: -1px !important; }
+    #root [data-study-caja-busqueda] input { border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important; }
+    [data-study-caja-busqueda]:focus-within { box-shadow: inset 0 0 0 1px ${tema.accent}; }
     
 
     /* El fondo de los diálogos recibe el foco al abrirse, pero no es un control. */

@@ -166,5 +166,11 @@
   "Sesiones de estudio": "Study sessions",
   "Se perderán los datos actuales de este equipo": "The current data on this computer will be lost",
   "Solo se recuperan si tienes un respaldo.": "They can only be recovered from a backup.",
-  "Reemplazar todo": "Replace everything"
+  "Reemplazar todo": "Replace everything",
+  "Deshacer": "Undo",
+  "Rehacer": "Redo",
+  "Cortar": "Cut",
+  "Copiar": "Copy",
+  "Pegar": "Paste",
+  "Seleccionar todo": "Select all"
 }

@@ -9,7 +9,7 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
     const descripcionesIconos = {
-      'lucide-info': tr('Acerca de'), 'lucide-more-horizontal': tr('Más acciones'), 'lucide-graduation-cap': tr('Notas'), 'lucide-layout-dashboard': tr('Resumen'), 'lucide-plus': tr('Agregar'), 'lucide-trash': tr('Eliminar'), 'lucide-trash-2': tr('Eliminar'),
+      'lucide-info': tr('Acerca de'), 'lucide-arrow-up-right': tr('Abrir'), 'lucide-more-horizontal': tr('Más acciones'), 'lucide-graduation-cap': tr('Notas'), 'lucide-layout-dashboard': tr('Resumen'), 'lucide-plus': tr('Agregar'), 'lucide-trash': tr('Eliminar'), 'lucide-trash-2': tr('Eliminar'),
       'lucide-refresh-cw': tr('Buscar de nuevo'), 'lucide-hexagon': tr('Polígono'), 'lucide-mouse-pointer-2': tr('Mover'), 'lucide-move-up-right': tr('Vector'), 'lucide-slash': tr('Segmento'), 'lucide-dot': tr('Punto'),
       'lucide-chart-spline': tr('Gráfica'), 'lucide-code': tr('Código'), 'lucide-heading-1': tr('Título 1'), 'lucide-heading-3': tr('Título 3'), 'lucide-pilcrow': tr('Texto normal'), 'lucide-quote': tr('Cita'), 'lucide-keyboard': tr('Editor de apuntes'),
       'lucide-x': tr('Cerrar'), 'lucide-pencil': tr('Editar'), 'lucide-edit': tr('Editar'),

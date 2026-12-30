@@ -40,6 +40,10 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Antes de subir: revisar el diff, buscar secretos y no incluir datos personales ni correos.
 
 - Esquinas: usar `curva(n)` de `src/datos/curva.js`, nunca un `borderRadius` fijo; también en círculos e interruptores (con bordes rectos son cuadrados).
+- Clic derecho: `MenuFilas` construye el menú con los `BotonAccion` de la fila (`data-study-zona` o `data-study-seccion`). Toda fila nueva con acciones los usa; las que no caben van en un contenedor oculto.
+- Botones de cabecera: `BotonCabecera`; no crear botones rellenos sueltos.
+- Festivos: `electron/festivos.cjs` (`date-holidays`, datos CC BY-SA 4.0 atribuidos en «Acerca de» y README). La interfaz usa `useFestivos`.
+- Apuntes: materias y proyectos tienen carpetas (`carpetas` / `carpetasNotas`); los proyectos además agrupan por bloque.
 - Licencia: propietaria, todos los derechos reservados desde la 1.7.0 (`LICENSE`). No añadir dependencias con licencias copyleft (GPL, AGPL) que obliguen a publicar el programa. La ficha «Acerca de» toma la versión de `package.json`.
 - Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento.
 

@@ -1,6 +1,6 @@
 const { tr, fijarIdioma } = require('./i18n.cjs');
 const { consultarActualizacion } = require('./actualizaciones.cjs');
-const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session, Notification, shell } = require('electron');
+const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session, Notification, shell, Menu } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -105,11 +105,37 @@ const POLITICA_CSP = [
   "form-action 'self'"
 ].join('; ');
 
+// Clic derecho en los campos de texto. Donde la interfaz abre su propio menú, este no llega.
+function instalarMenuTexto(ventana) {
+  ventana.webContents.on('context-menu', (_evento, datos) => {
+    if (!datos.isEditable && !datos.selectionText) return;
+    const puede = datos.editFlags || {};
+    Menu.buildFromTemplate([
+      ...(datos.isEditable ? [{ label: tr('Deshacer'), role: 'undo', enabled: puede.canUndo }, { label: tr('Rehacer'), role: 'redo', enabled: puede.canRedo }, { type: 'separator' }, { label: tr('Cortar'), role: 'cut', enabled: puede.canCut }] : []),
+      { label: tr('Copiar'), role: 'copy', enabled: puede.canCopy },
+      ...(datos.isEditable ? [{ label: tr('Pegar'), role: 'paste', enabled: puede.canPaste }] : []),
+      { label: tr('Seleccionar todo'), role: 'selectAll' }
+    ]).popup({ window: ventana });
+  });
+}
+
 ipcMain.on('idioma:interfaz', (_evento, valor) => fijarIdioma(valor));
 ipcMain.handle('app:actualizacion', evento => {
   comprobarEmisorApp(evento);
   const { net } = require('electron');
   return consultarActualizacion((url, opciones) => net.fetch(url, opciones), app.getVersion());
+});
+ipcMain.handle('app:festivos', (evento, entrada = {}) => {
+  comprobarEmisorApp(evento);
+  const { festivosDe, paisDelSistema } = require('./festivos.cjs');
+  const pais = entrada.pais === 'auto' ? paisDelSistema(app.getLocaleCountryCode(), process.env) : String(entrada.pais || '');
+  return { pais, festivos: festivosDe({ ...entrada, pais }) };
+});
+ipcMain.handle('app:regiones', (evento, entrada = {}) => {
+  comprobarEmisorApp(evento);
+  const { codigosDePais, paisDelSistema, regionesDe } = require('./festivos.cjs');
+  const sistema = paisDelSistema(app.getLocaleCountryCode(), process.env);
+  return { sistema, paises: codigosDePais(), regiones: regionesDe(entrada.pais === 'auto' ? sistema : entrada.pais, entrada.idioma) };
 });
 ipcMain.handle('enlace:externo', async (evento, entrada) => {
   comprobarEmisorApp(evento);
@@ -217,6 +243,7 @@ function abrirVentanaConfiguracion(entrada) {
   ventanaConfiguracion = ventana;
   instalarEventosMarco(ventana);
   ventana.webContents.setZoomFactor(escalaInterfaz);
+  instalarMenuTexto(ventana);
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
   ventana.webContents.on('will-navigate', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
@@ -854,6 +881,7 @@ async function abrirVentana() {
     if (ventanaConfiguracion && !ventanaConfiguracion.isDestroyed()) ventanaConfiguracion.close();
   });
 
+  instalarMenuTexto(ventana);
   ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
   ventana.webContents.on('will-navigate', (evento, url) => {

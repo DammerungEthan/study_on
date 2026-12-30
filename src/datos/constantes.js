@@ -134,6 +134,8 @@ export const inicial = {
   escalaTexto: 100,
   estiloControles: 'clasico',
   paginaInicial: 'inicio',
+  paisFestivos: 'auto',
+  regionFestivos: '',
   tonoTemporizador: 'suave',
   volumenTemporizador: 45,
   playlistMusicaInicial: 'general',

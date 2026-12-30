@@ -1,8 +1,8 @@
 import { tr, locale } from '../i18n';
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { BotonAccion } from './ElementosBase';
-import { Layers3, Link2, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { BotonAccion, BotonCabecera } from './ElementosBase';
+import { Layers3, Link2, Pencil, Plus, Trash2, Archive, ArchiveRestore, Check, RotateCcw } from 'lucide-react-native';
 import { formatearAcumulado } from '../datos/normalizacion';
 import { fechaCorta, fechaKey, parseFecha } from '../datos/constantes';
 import { curva } from '../datos/curva';
@@ -15,7 +15,7 @@ const fechaFinBloque = bloque => {
 
 export function DetalleProyectoUniversitario({
   proyecto, asignaturaNombre, registros, T, compacto,
-  onEditar, onEliminarProyecto, onAgregarBloque, onEditarBloque, onCambiarSubtarea,
+  onEditar, onEliminarProyecto, onAgregarBloque, onEditarBloque, onEliminarBloque, onCambiarSubtarea,
   bloqueSeleccionadoId = null, onAbrirMazoProyecto, onCompletar, onArchivar, mazosEstudio = []
 }) {
   const notas = Array.isArray(proyecto.notas) ? proyecto.notas : [];
@@ -30,10 +30,11 @@ export function DetalleProyectoUniversitario({
     <View style={{ paddingVertical: 5, gap: 7, borderBottomWidth: 1, borderColor: T.line }}>
       <View dataSet={{ studyZona: true }} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }}>
         <View style={{ flex: 1, minWidth: compacto ? 120 : 180 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>{proyecto.nombre}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{asignaturaNombre || tr('Sin asignatura')} · {(bloques.length) === 1 ? tr('1 bloque') : tr('{0} bloques', bloques.length)}</Text></View>
-        {mazosProyecto.length > 0 && <Pressable onPress={() => onAbrirMazoProyecto?.(proyecto)} accessibilityRole="button" accessibilityLabel={(mazosProyecto.length === 1 ? tr('1 mazo disponible para {0}', proyecto.nombre) : tr('{0} mazos disponibles para {1}', mazosProyecto.length, proyecto.nombre))} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 6, borderRadius: curva(8), backgroundColor: 'transparent' }}><Layers3 size={12} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Mazos ·') + ' '}{mazosProyecto.length}</Text></Pressable>}
-        <Pressable onPress={onAgregarBloque} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: curva(8), backgroundColor: T.accent }}><Plus size={12} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '700' }}>{tr('Nuevo bloque')}</Text></Pressable>
-        {[[proyecto.completado === true ? tr('Reabrir') : tr('Completar'), () => onCompletar(proyecto.completado !== true)], [proyecto.archivado === true ? tr('Restaurar') : tr('Archivar'), () => onArchivar(proyecto.archivado !== true)]].map(([texto, alPulsar]) => <Pressable key={texto} onPress={alPulsar} accessibilityRole="button" style={{ minHeight: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderRadius: curva(8), backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{texto}</Text></Pressable>)}
-        <Pressable onPress={onEditar} accessibilityRole="button" style={{ minHeight: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderRadius: curva(8), backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{tr('Editar')}</Text></Pressable>
+        {mazosProyecto.length > 0 && <BotonCabecera T={T} Icono={Layers3} texto={`${tr('Mazos ·')} ${mazosProyecto.length}`} etiqueta={mazosProyecto.length === 1 ? tr('1 mazo disponible para {0}', proyecto.nombre) : tr('{0} mazos disponibles para {1}', mazosProyecto.length, proyecto.nombre)} onPress={() => onAbrirMazoProyecto?.(proyecto)} />}
+        <BotonCabecera T={T} principal Icono={Plus} texto={tr('Nuevo bloque')} onPress={onAgregarBloque} />
+        <BotonCabecera T={T} Icono={proyecto.completado === true ? RotateCcw : Check} texto={proyecto.completado === true ? tr('Reabrir') : tr('Completar')} onPress={() => onCompletar(proyecto.completado !== true)} />
+        <BotonCabecera T={T} Icono={proyecto.archivado === true ? ArchiveRestore : Archive} texto={proyecto.archivado === true ? tr('Restaurar') : tr('Archivar')} onPress={() => onArchivar(proyecto.archivado !== true)} />
+        <BotonCabecera T={T} Icono={Pencil} texto={tr('Editar')} onPress={onEditar} />
         <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Eliminar proyecto {0}', proyecto.nombre)} Icono={Trash2} onPress={onEliminarProyecto} peligro /></View>
       </View>
       {proyecto.descripcion ? <Text style={{ color: T.muted, fontSize: 12, lineHeight: 14 }}>{proyecto.descripcion}</Text> : null}
@@ -51,7 +52,7 @@ export function DetalleProyectoUniversitario({
             return <View key={bloque.id} dataSet={{ studyZona: true, studyListRow: true, studyDivider: true, studySelected: activa ? 'true' : 'false' }} style={{ paddingVertical: 8, paddingHorizontal: 4, gap: 6, borderBottomWidth: 1, borderColor: T.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{bloque.titulo || tr('Bloque de estudio')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{fechaCorta(bloque.fecha)}{bloque.dias > 1 ? ` – ${fechaCorta(fechaFinBloque(bloque))}` : ''} · {hechas}/{tareas.length}{' ' + tr('subtareas ·') + ' '}{(notasBloque.length) === 1 ? tr('1 nota') : tr('{0} notas', notasBloque.length)}</Text></View>
-                <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Editar bloque {0}', bloque.titulo || '')} Icono={Pencil} onPress={() => onEditarBloque?.(bloque)} /></View>
+                <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Editar bloque {0}', bloque.titulo || '')} Icono={Pencil} onPress={() => onEditarBloque?.(bloque)} /><BotonAccion T={T} etiqueta={tr('Eliminar bloque {0}', bloque.titulo || '')} Icono={Trash2} onPress={() => onEliminarBloque?.(bloque)} peligro /></View>
               </View>
               {tareas.length ? tareas.map(tarea => <Pressable key={tarea.id} onPress={() => onCambiarSubtarea?.(bloque.id, tarea.id, !tarea.hecha)} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(tarea.hecha) }} aria-checked={Boolean(tarea.hecha)} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 3, paddingHorizontal: 4 }}><View style={{ width: 15, height: 15, borderRadius: curva(4), borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha ? <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View><Text style={{ flex: 1, color: tarea.hecha ? T.muted : T.text, fontSize: 12, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text></Pressable>) : <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin subtareas todavía.')}</Text>}
             </View>;

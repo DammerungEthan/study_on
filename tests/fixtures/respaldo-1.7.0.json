@@ -246,6 +246,8 @@
         "racha"
       ]
     },
-    "notasReanudacion": {}
+    "notasReanudacion": {},
+    "paisFestivos": "ES",
+    "regionFestivos": "MD"
   }
 }

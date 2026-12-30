@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { PanelEstudioActivo } from './PanelEstudioActivo';
 import { BotonAccion } from './ElementosBase';
-import { Archive, ArchiveRestore, BookOpen, Check, ChevronDown, ChevronLeft, Folder, FolderPlus, GripVertical, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { Archive, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, Folder, FolderPlus, GripVertical, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { EditorNotas } from './EditorNotas';
 import { esNotaHtml } from '../datos/formatoNotas';
 import { plegar } from '../datos/busquedaNotas';
@@ -23,10 +23,10 @@ const Opcion = ({ T, activa, texto, onPress }) => <Pressable accessibilityRole="
   <Text numberOfLines={1} style={{ color: activa ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{texto}</Text>
 </Pressable>;
 
-// La misma pantalla sirve para materias (carpetas editables) y proyectos (bloques fijos).
+// La misma pantalla sirve para materias y proyectos: carpetas editables y, en proyectos, también bloques.
 export function PantallaApuntes({
   T, compacto, ancho, anchos, titulo, subtitulo, onVolver,
-  notas, papelera, grupos, carpetas, campo, orden = 'manual', notaId, crearAlEntrar, onCrearConsumido,
+  notas, papelera, grupos, grupoDe, carpetas, notasHtml, orden = 'manual', notaId, crearAlEntrar, onCrearConsumido,
   contenidoDe, versionContenidos = 0, onSeleccionar, onOrden, onCrearNota, onTitulo, onContenido, onCambiarNota, onMover,
   onPapelera, onRestaurar, onEliminarPermanente, onCrearTarjeta, mazosTarjeta = [], preguntasTarjeta, historialTarjeta, C,
   onCrearCarpeta, onRenombrarCarpeta, onEliminarCarpeta, onOrdenarCarpetas,
@@ -61,12 +61,12 @@ export function PantallaApuntes({
 
   const nota = notas.find(item => item.id === notaId) || null;
   useEffect(() => { setVerPapelera(false); }, [vista]);
-  const grupoDe = item => grupos.some(grupo => grupo.id === item[campo]) ? item[campo] : null;
-  const nombreGrupo = idGrupo => grupos.find(grupo => grupo.id === idGrupo)?.nombre || (carpetas ? tr('Sin carpeta') : tr('General'));
+  const conBloques = grupos.some(grupo => !grupo.carpeta);
+  const nombreGrupo = idGrupo => grupos.find(grupo => grupo.id === idGrupo)?.nombre || (conBloques ? tr('General') : tr('Sin carpeta'));
   const opcionesGrupo = [{ id: null, nombre: nombreGrupo(null) }, ...grupos];
   const buscado = plegar(filtro.trim());
   const visibles = ordenar(notas, orden).filter(item => !buscado || plegar(item.titulo).includes(buscado));
-  const gruposOrdenados = carpetas ? ordenar(grupos, orden) : grupos;
+  const gruposOrdenados = [...ordenar(grupos.filter(grupo => grupo.carpeta), orden), ...grupos.filter(grupo => !grupo.carpeta)];
 
   useEffect(() => { setError(''); setMoviendo(null); setAviso(''); }, [nota?.id]);
   const abrirNueva = (grupoId = nota ? grupoDe(nota) : null) => {
@@ -164,7 +164,8 @@ export function PantallaApuntes({
   };
   const crearCarpeta = () => {
     const carpeta = onCrearCarpeta();
-    if (carpeta) setCarpetaEditada({ id: carpeta.id, nombre: carpeta.nombre, error: '' });
+    setError(carpeta?.error || '');
+    if (carpeta && !carpeta.error) setCarpetaEditada({ id: carpeta.id, nombre: carpeta.nombre, error: '' });
   };
 
   // El lector de pantalla no debe leer «Carpeta 1 0».
@@ -174,17 +175,17 @@ export function PantallaApuntes({
       onChangeText={nombre => setCarpetaEditada({ ...carpetaEditada, nombre, error: '' })} onSubmitEditing={guardarNombreCarpeta} onBlur={guardarNombreCarpeta}
       onKeyPress={evento => { if (evento.nativeEvent.key === 'Escape') setCarpetaEditada(null); }}
       accessibilityLabel={tr('Nombre de la carpeta')} style={{ flex: 1, minWidth: 0, minHeight: 30, paddingHorizontal: 8, borderRadius: curva(8), borderWidth: 1, borderColor: T.lineField, color: T.text, fontSize: 12 }} />
-      : <Pressable accessibilityRole="button" accessibilityLabel={conCantidad(grupo.nombre, cantidad)} aria-expanded={abierto} {...apuntar({ tipo: carpetas ? 'carpeta' : 'bloque', id: grupo.id })}
+      : <Pressable accessibilityRole="button" accessibilityLabel={conCantidad(grupo.nombre, cantidad)} aria-expanded={abierto} {...apuntar({ tipo: grupo.carpeta ? 'carpeta' : 'bloque', id: grupo.id })}
         onPress={clic(() => setPlegados(actual => ({ ...actual, [grupo.id]: abierto })))}
         style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, paddingVertical: 7, borderRadius: curva(8), backgroundColor: arrastre?.destino?.id === grupo.id ? T.accent + '20' : 'transparent' }}>
-        {carpetas && <View onMouseDown={agarrar('carpeta', grupo.id)} style={{ paddingVertical: 4, cursor: 'grab' }}><GripVertical size={12} color={T.muted} /></View>}
+        {grupo.carpeta && <View onMouseDown={agarrar('carpeta', grupo.id)} style={{ paddingVertical: 4, cursor: 'grab' }}><GripVertical size={12} color={T.muted} /></View>}
         <ChevronDown size={12} color={T.muted} style={{ transform: [{ rotate: abierto ? '0deg' : '-90deg' }] }} />
-        <Folder size={13} color={T.accent} />
-        <Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '700' }}>{grupo.nombre}</Text>
+        {grupo.carpeta ? <Folder size={13} color={T.accent} /> : <CalendarDays size={13} color={T.accent} />}
+        <Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '700' }}>{grupo.nombre}{grupo.detalle ? <Text style={{ color: T.muted, fontWeight: '500' }}> · {grupo.detalle}</Text> : null}</Text>
         <Text style={{ color: T.muted, fontSize: 12 }}>{cantidad}</Text>
       </Pressable>}
     <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Crear nota en {0}', grupo.nombre)} Icono={Plus} onPress={() => abrirNueva(grupo.id)} /></View>
-    {carpetas && <>
+    {grupo.carpeta && <>
       <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Renombrar carpeta {0}', grupo.nombre)} Icono={Pencil} onPress={() => setCarpetaEditada({ id: grupo.id, nombre: grupo.nombre, error: '' })} />
       <BotonAccion T={T} etiqueta={tr('Eliminar carpeta {0}', grupo.nombre)} Icono={X} onPress={() => onEliminarCarpeta(grupo.id)} peligro /></View>
     </>}
@@ -212,8 +213,8 @@ export function PantallaApuntes({
         <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Apuntes')}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Ordenar notas')} title={tr('Ordenar notas')} aria-expanded={menuOrden} dataSet={{ studyPlainButton: true, studyMenuOrden: true }} onPress={() => setMenuOrden(actual => !actual)} style={{ width: 26, height: 26, borderRadius: curva(8), alignItems: 'center', justifyContent: 'center', backgroundColor: menuOrden ? T.accent + '25' : 'transparent' }}><MoreHorizontal size={14} color={T.muted} /></Pressable>
         <View style={{ flex: 1 }} />
-        {carpetas && <View dataSet={{ studyMas: true }}><BotonAccion T={T} etiqueta={tr('Crear carpeta')} Icono={FolderPlus} onPress={crearCarpeta} /></View>}
-        <View dataSet={{ studyMas: true }}><BotonAccion T={T} etiqueta={tr('Crear nota')} Icono={Plus} onPress={() => abrirNueva()} /></View>
+        {carpetas && <View dataSet={{ studyMas: true, studyVacio: !notas.length && !grupos.length ? 'true' : undefined }}><BotonAccion T={T} etiqueta={tr('Crear carpeta')} Icono={FolderPlus} onPress={crearCarpeta} /></View>}
+        <View dataSet={{ studyMas: true, studyVacio: !notas.length ? 'true' : undefined }}><BotonAccion T={T} etiqueta={tr('Crear nota')} Icono={Plus} onPress={() => abrirNueva()} /></View>
       </View>
       {menuOrden && <View style={{ height: 0, zIndex: 30 }}><View accessibilityRole="menu" dataSet={{ studyMenuOrden: true }} style={{ position: 'absolute', top: 0, left: 40, minWidth: 140, padding: 4, borderRadius: curva(10), borderWidth: 1, borderColor: T.line, backgroundColor: T.panel }}>
         {[['manual', tr('Manual')], ['recientes', tr('Recientes')], ['antiguas', tr('Antiguas')], ['az', 'A–Z']].map(([valor, texto]) => <Pressable key={valor} accessibilityRole="menuitem" aria-checked={orden === valor} dataSet={{ studyPlainButton: true }} onPress={() => { onOrden(valor); setMenuOrden(false); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 9, paddingVertical: 7, borderRadius: curva(7) }}>
@@ -226,7 +227,7 @@ export function PantallaApuntes({
       {aviso ? <Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12 }}>{aviso}</Text> : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 3 }} showsVerticalScrollIndicator>
         <View {...apuntar({ tipo: 'bloque', id: null })} style={{ gap: 3 }}>
-          {!carpetas && <Text style={{ color: T.muted, fontSize: 12, fontWeight: '800', paddingHorizontal: 7, paddingTop: 3 }}>{tr('General')}</Text>}
+          {conBloques && <Text style={{ color: T.muted, fontSize: 12, fontWeight: '800', paddingHorizontal: 7, paddingTop: 3 }}>{tr('General')}</Text>}
           {visibles.filter(item => !grupoDe(item)).map(item => fila(item, null))}
         </View>
         {gruposOrdenados.map(grupo => {
@@ -257,7 +258,7 @@ export function PantallaApuntes({
       {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
     </ScrollView> : panel ? <View style={{ flex: 1, minWidth: 0, minHeight: compacto ? 520 : 0 }}>{panel}</View> : nota ? <View style={{ flex: 1, minWidth: 0, minHeight: compacto ? 520 : 420, gap: 5 }}>
       {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
-      <EditorNotas key={`${nota.id}:${versionContenidos}`} onCrearTarjeta={onCrearTarjeta ? borrador => setTarjeta({ ...borrador, notaId: nota.id, clave: Date.now() }) : undefined} notaId={nota.id} titulo={nota.titulo} valor={contenidoDe(nota)} esHtml={campo === 'bloqueId' || esNotaHtml({ ...nota, contenido: contenidoDe(nota) })} onChange={html => onContenido(nota.id, html)}
+      <EditorNotas key={`${nota.id}:${versionContenidos}`} onCrearTarjeta={onCrearTarjeta ? borrador => setTarjeta({ ...borrador, notaId: nota.id, clave: Date.now() }) : undefined} notaId={nota.id} titulo={nota.titulo} valor={contenidoDe(nota)} esHtml={notasHtml || esNotaHtml({ ...nota, contenido: contenidoDe(nota) })} onChange={html => onContenido(nota.id, html)}
         colorHoja={nota.colorHoja || 'blanco'} onColorHojaChange={colorHoja => onCambiarNota(nota.id, { colorHoja })}
         colorTexto={nota.colorTexto || '#202838'} onColorTextoChange={colorTexto => onCambiarNota(nota.id, { colorTexto })}
         T={T} ancho={ancho - (compacto ? 20 : 300)} compacto={compacto} />
@@ -268,7 +269,7 @@ export function PantallaApuntes({
       <TextInput autoFocus selectTextOnFocus value={nueva.titulo} onChangeText={texto => setNueva({ ...nueva, titulo: texto, error: '' })} onSubmitEditing={confirmarNueva} maxLength={80} accessibilityLabel={tr('Título de la nota')} style={estiloCampo} />
       <Text style={etiquetaCampo}>{tr('Plantilla')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{PLANTILLAS_NOTA.map(plantilla => <Opcion key={plantilla.id} T={T} texto={plantilla.titulo} activa={nueva.plantilla === plantilla.id} onPress={() => setNueva({ ...nueva, plantilla: plantilla.id })} />)}</View>
-      {grupos.length > 0 && <><Text style={etiquetaCampo}>{carpetas ? tr('Carpeta') : tr('Bloque')}</Text>
+      {grupos.length > 0 && <><Text style={etiquetaCampo}>{conBloques ? tr('Carpeta o bloque') : tr('Carpeta')}</Text>
         <ScrollView style={{ maxHeight: 140 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>{opcionesGrupo.map(opcion => <Opcion key={opcion.id || 'general'} T={T} texto={opcion.nombre} activa={nueva.grupoId === opcion.id} onPress={() => setNueva({ ...nueva, grupoId: opcion.id, error: '' })} />)}</ScrollView></>}
       {nueva.error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{nueva.error}</Text> : null}
       <PieDialogo><BotonDialogo T={T} texto={tr('Cancelar')} onPress={() => setNueva(null)} /><BotonDialogo T={T} principal texto={tr('Crear nota')} onPress={confirmarNueva} /></PieDialogo>

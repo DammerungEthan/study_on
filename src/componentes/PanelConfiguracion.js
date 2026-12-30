@@ -1,7 +1,8 @@
+import { nombreDePais } from '../datos/festivos';
 import { AcercaDe } from './AcercaDe';
 import { AyudaEditor } from './AyudaEditor';
 import { Boton, Fila, FilaInterruptor, Interruptor, Seccion, Segmentado } from './ControlesAjustes';
-import { tr, locale, IDIOMAS, avisoReinicio, idiomaGuardado, guardarIdioma } from '../i18n';
+import { tr, locale, idioma, IDIOMAS, avisoReinicio, idiomaGuardado, guardarIdioma } from '../i18n';
 // Ajustes persistentes de colores, respaldos locales y sincronización remota.
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
@@ -291,6 +292,36 @@ function SelectorIdioma({ T }) {
   </View>;
 }
 
+// Los festivos salen del calendario: por defecto, los de la región del equipo.
+function SelectorFestivos({ T, pais, region, alCambiarPais, alCambiarRegion }) {
+  const [lista, setLista] = useState({ sistema: '', paises: [], regiones: [] });
+  useEffect(() => {
+    let vigente = true;
+    window.electronAPI?.regiones?.({ pais, idioma })
+      .then(siguiente => { if (vigente && siguiente) setLista(siguiente); })
+      .catch(error => console.error('No se pudieron cargar las regiones.', error?.name || 'Error'));
+    return () => { vigente = false; };
+  }, [pais]);
+  const paises = lista.paises.map(codigo => [codigo, nombreDePais(codigo)]).sort((a, b) => a[1].localeCompare(b[1], locale));
+  const estilo = { width: 230, maxWidth: '100%', height: 36, padding: '0 10px', color: T.text, backgroundColor: T.panel2, border: `1px solid ${T.lineField}`, borderRadius: curva(8), fontFamily: 'inherit', fontSize: 13 };
+  const opcion = (valor, texto) => <option key={valor} value={valor} style={{ color: T.text, backgroundColor: T.panel2 }}>{texto}</option>;
+  return <>
+    <Fila T={T} titulo={tr('País de los festivos')} detalle={tr('Se usa en los calendarios. «Automático» toma la región de este equipo.')}>
+      <select value={pais} onChange={evento => alCambiarPais(evento.target.value)} aria-label={tr('País de los festivos')} style={estilo}>
+        {opcion('auto', lista.sistema ? tr('Automático ({0})', nombreDePais(lista.sistema)) : tr('Automático (sin detectar)'))}
+        {opcion('no', tr('Sin festivos'))}
+        {paises.map(([valor, texto]) => opcion(valor, texto))}
+      </select>
+    </Fila>
+    {lista.regiones.length > 0 && <Fila T={T} titulo={tr('Región o estado')} detalle={tr('Añade los festivos propios de la zona.')}>
+      <select value={region} onChange={evento => alCambiarRegion(evento.target.value)} aria-label={tr('Región o estado')} style={estilo}>
+        {opcion('', tr('Solo nacionales'))}
+        {lista.regiones.map(item => opcion(item.codigo, item.nombre))}
+      </select>
+    </Fila>}
+  </>;
+}
+
 function RespaldoLocal({ T, C, alExportar, alElegirArchivo, protegido, alAbrir, alCancelar }) {
   const [conClave, setConClave] = useState(false);
   const [clave, setClave] = useState('');
@@ -350,7 +381,7 @@ const GRUPOS = [
 ];
 
 export function PanelConfiguracion({
-  T, C, paletas, tema, tipografia, estiloControles, escalaTexto = 100, paginaInicial = 'inicio', tonoTemporizador = 'suave', volumenTemporizador = 45,
+  T, C, paletas, tema, tipografia, estiloControles, escalaTexto = 100, paginaInicial = 'inicio', paisFestivos = 'auto', regionFestivos = '', alCambiarPaisFestivos, alCambiarRegionFestivos, tonoTemporizador = 'suave', volumenTemporizador = 45,
   playlistMusicaInicial = 'general', volumenMusicaInicial = 45, repetirMusica = false, aleatorioMusica = false, pausarMusicaAlTerminarTemporizador = false, mostrarAppAlVencerTemporizador = false, reducirMovimiento = false, arrastrarHabilitado = false,
   metaSemanalMinutos = 0, preferenciasMetricas, respaldoRef, alCambiarTema, alCambiarTipografia,
   alCambiarEstiloControles, alCambiarEscalaTexto, alCambiarPaginaInicial, alCambiarTonoTemporizador, alCambiarVolumenTemporizador, alPrevisualizarTono,
@@ -422,6 +453,9 @@ export function PanelConfiguracion({
               <Fila T={T} titulo={tr('Pestaña al abrir Study On')} detalle={tr('Esta preferencia se aplica al abrir la app. Cambiar de sección durante una sesión no la modifica.')}>
                 <Segmentado T={T} etiqueta={tr('Pestaña al abrir Study On')} opciones={[['inicio', tr('Inicio')], ['calendario', tr('Calendario')], ['universidad', tr('Universidad')], ['proyectos', tr('Proyectos')]]} valor={paginaInicial} alCambiar={alCambiarPaginaInicial} />
               </Fila>
+            </Seccion>
+            <Seccion T={T} titulo={tr('Región y festivos')}>
+              <SelectorFestivos T={T} pais={paisFestivos} region={regionFestivos} alCambiarPais={alCambiarPaisFestivos} alCambiarRegion={alCambiarRegionFestivos} />
             </Seccion>
             <Seccion T={T} titulo={tr('Espacio de trabajo')}>
               <FilaInterruptor T={T} titulo={tr('Permitir arrastrar elementos')} detalle={tr('Activa el movimiento de bloques en calendarios y proyectos.')} valor={arrastrarHabilitado} alCambiar={alCambiarArrastre} />

@@ -166,5 +166,11 @@
   "Sesiones de estudio": "学習記録",
   "Se perderán los datos actuales de este equipo": "このパソコンの現在のデータは失われます",
   "Solo se recuperan si tienes un respaldo.": "バックアップがある場合のみ復元できます。",
-  "Reemplazar todo": "すべて置き換える"
+  "Reemplazar todo": "すべて置き換える",
+  "Deshacer": "元に戻す",
+  "Rehacer": "やり直し",
+  "Cortar": "切り取り",
+  "Copiar": "コピー",
+  "Pegar": "貼り付け",
+  "Seleccionar todo": "すべて選択"
 }

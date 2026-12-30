@@ -64,5 +64,5 @@ test('valida nombres y límites de carpetas del proyecto', () => {
   assert.equal(validarNombreCarpetaProyecto({ nombre: 'Fuentes', carpetas }), '');
   assert.match(validarNombreCarpetaProyecto({ nombre: 'planificacion', carpetas }), /Ya existe/i);
   assert.match(validarNombreCarpetaProyecto({ nombre: 'x'.repeat(41), carpetas }), /40 caracteres/i);
-  assert.match(validarNombreCarpetaProyecto({ nombre: 'Nueva', carpetas: Array.from({ length: 100 }, (_, i) => ({ id: `c${i}` })) }), /máximo de 100/i);
+  assert.match(validarNombreCarpetaProyecto({ nombre: 'Nueva', carpetas: Array.from({ length: 100 }, (_, i) => ({ id: `c${i}` })) }), /más de 100/i);
 });

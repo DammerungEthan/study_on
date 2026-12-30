@@ -64,6 +64,7 @@ export function AcercaDe({ T }) {
     <Seccion T={T} titulo={tr('Código y licencia')} detalle={tr('Todos los derechos reservados. Puede descargar y usar las versiones oficiales y leer el código; modificarlo, redistribuirlo o venderlo requiere permiso por escrito. Se entrega sin garantía.')}>
       <Fila T={T} titulo={tr('Repositorio en GitHub')} detalle={REPOSITORIO}><Boton T={T} texto={tr('Abrir en GitHub')} Icono={ExternalLink} alPulsar={() => abrir(REPOSITORIO)} /></Fila>
       <Fila T={T} titulo={tr('Texto de la licencia')}><Boton T={T} texto={tr('Ver licencia')} Icono={ExternalLink} alPulsar={() => abrir(`${REPOSITORIO}/blob/main/LICENSE`)} /></Fila>
+      <Fila T={T} titulo={tr('Datos de festivos')} detalle="date-holidays · ISC · CC BY-SA 4.0"><Boton T={T} texto={tr('Abrir en GitHub')} Icono={ExternalLink} alPulsar={() => abrir('https://github.com/commenthol/date-holidays')} /></Fila>
       <Fila T={T} titulo={tr('Informar de un problema')}><Boton T={T} texto={tr('Abrir incidencias')} Icono={ExternalLink} alPulsar={() => abrir(`${REPOSITORIO}/issues`)} /></Fila>
     </Seccion>
     {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12, marginTop: 10 }}>{error}</Text> : null}

@@ -16,6 +16,7 @@ import { renderizarContenidoTarjeta } from '../datos/formulasTarjetas';
 import { MAX_BYTES_IMAGEN_TARJETA, MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
 import { ModalRepasoTarjetas } from './ModalRepasoTarjetas';
 import { curva } from '../datos/curva';
+import { BotonDialogo, Dialogo, PieDialogo } from './Dialogo';
 
 const etiquetas = { otra_vez: tr('No la recordé'), dificil: tr('Difícil'), bien: tr('Bien'), facil: tr('Fácil') };
 const tiposEjercicio = { recordar: tr('Recordar'), explicar: tr('Explicar'), comparar: tr('Comparar'), resolver: tr('Resolver'), aplicar: tr('Aplicar') };
@@ -70,7 +71,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const hojaTarjeta = COLORES_HOJA[0];
   const [modalTarjetaVisible, setModalTarjetaVisible] = useState(Boolean(borrador));
   const solicitudProcesadaRef = useRef(solicitudCrearTarjeta);
-  const [confirmarBorradoId, setConfirmarBorradoId] = useState(null);
+  const [porBorrar, setPorBorrar] = useState(null);
   const [filtro, setFiltro] = useState('');
   const [limiteResultados, setLimiteResultados] = useState(50);
   const [fechaHoy, setFechaHoy] = useState(() => fechaKey(new Date()));
@@ -501,7 +502,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
       {campo(filtro, setFiltro, tr('Buscar pregunta, tema o asignatura'))}
       <Text style={{ color: T.muted, fontSize: 12 }}>{preguntasOrdenadas.length ? tr('Mostrando {0} de {1} {2}', preguntasVisibles.length, preguntasOrdenadas.length, preguntasOrdenadas.length === 1 ? tr('tarjeta') : tr('tarjetas')) : tr('No hay tarjetas que coincidan.')}</Text>
       <ScrollView nestedScrollEnabled style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 7, paddingBottom: 4 }}>
-      {preguntasVisibles.map((item, indice) => <View key={item.id} dataSet={{ studyZona: true, studyListRow: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 60, borderBottomWidth: indice === preguntasVisibles.length - 1 ? 0 : 1, borderColor: T.line }}><View style={{ flex: 1, minWidth: 0, gap: 5 }}>{/\$|\\\(/.test(item.pregunta) ? <div style={{ color: T.text, fontSize: 12, fontWeight: 700, maxHeight: 60, overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: renderizarContenidoTarjeta(item.pregunta) }} /> : <Text numberOfLines={2} style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{item.pregunta}</Text>}<Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{tiposEjercicio[item.tipoEjercicio] || tr('Recordar')} · {item.tema || tr('Sin tema')} · {item.intentos === 1 ? tr('1 intento') : tr('{0} intentos', item.intentos || 0)}{item.proximaRevision ? ` · ${tr('próxima: {0}', fechaCorta(item.proximaRevision))}` : ''}</Text></View>{alAbrirNota && item.notaId ? <BotonAccion T={T} etiqueta={tr('Abrir apunte')} Icono={BookOpen} onPress={() => alAbrirNota(item.notaId)} /> : null}<View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Editar pregunta')} Icono={Pencil} onPress={() => editar(item)} /><BotonAccion T={T} etiqueta={confirmarBorradoId === item.id ? tr('Confirmar eliminación') : tr('Eliminar pregunta')} Icono={Trash2} onPress={() => confirmarBorradoId === item.id ? (alEliminar(item.id), setConfirmarBorradoId(null)) : setConfirmarBorradoId(item.id)} peligro /></View>{confirmarBorradoId === item.id && <Text style={{ position: 'absolute', right: 4, bottom: -15, color: T.dangerText, fontSize: 12 }}>{tr('Pulsa borrar de nuevo')}</Text>}</View>)}
+      {preguntasVisibles.map((item, indice) => <View key={item.id} dataSet={{ studyZona: true, studyListRow: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 60, borderBottomWidth: indice === preguntasVisibles.length - 1 ? 0 : 1, borderColor: T.line }}><View style={{ flex: 1, minWidth: 0, gap: 5 }}>{/\$|\\\(/.test(item.pregunta) ? <div style={{ color: T.text, fontSize: 12, fontWeight: 700, maxHeight: 60, overflow: 'hidden' }} dangerouslySetInnerHTML={{ __html: renderizarContenidoTarjeta(item.pregunta) }} /> : <Text numberOfLines={2} style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{item.pregunta}</Text>}<Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{tiposEjercicio[item.tipoEjercicio] || tr('Recordar')} · {item.tema || tr('Sin tema')} · {item.intentos === 1 ? tr('1 intento') : tr('{0} intentos', item.intentos || 0)}{item.proximaRevision ? ` · ${tr('próxima: {0}', fechaCorta(item.proximaRevision))}` : ''}</Text></View>{alAbrirNota && item.notaId ? <BotonAccion T={T} etiqueta={tr('Abrir apunte')} Icono={BookOpen} onPress={() => alAbrirNota(item.notaId)} /> : null}<View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Editar pregunta')} Icono={Pencil} onPress={() => editar(item)} /><BotonAccion T={T} etiqueta={tr('Eliminar pregunta')} Icono={Trash2} onPress={() => setPorBorrar(item)} peligro /></View></View>)}
       {!preguntasVisibles.length && <Text style={{ color: T.muted, fontSize: 12 }}>{modoMigracion ? tr('No quedan tarjetas por asignar.') : tr('No hay coincidencias.')}</Text>}
       {preguntasOrdenadas.length > preguntasVisibles.length && <Pressable onPress={() => setLimiteResultados(valor => valor + 50)} accessibilityRole="button" style={{ minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: curva(9), borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Mostrar 50 más (')}{preguntasOrdenadas.length - preguntasVisibles.length}{' ' + tr('restantes)')}</Text></Pressable>}
       </ScrollView>
@@ -509,5 +510,13 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
       </>}
     </View>}
     </>}
+    {porBorrar ? <Dialogo T={T} titulo={tr('Eliminar pregunta')} ancho={380} onCerrar={() => setPorBorrar(null)}>
+      <Text numberOfLines={3} style={{ color: T.text, fontSize: 13 }}>{porBorrar.pregunta}</Text>
+      <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Esta acción no se puede deshacer.')}</Text>
+      <PieDialogo>
+        <BotonDialogo T={T} texto={tr('Cancelar')} onPress={() => setPorBorrar(null)} />
+        <BotonDialogo T={T} texto={tr('Eliminar')} peligro onPress={() => { const { id } = porBorrar; setPorBorrar(null); alEliminar(id); }} />
+      </PieDialogo>
+    </Dialogo> : null}
   </View>;
 }

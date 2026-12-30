@@ -248,6 +248,8 @@ const normalizarDatos = guardado => {
     escalaTexto: Math.max(85, Math.min(125, Math.round(Number(fuente.escalaTexto) || inicial.escalaTexto))),
     estiloControles: ESTILOS_CONTROLES.some(opcion => opcion.id === fuente.estiloControles) ? fuente.estiloControles : inicial.estiloControles,
     paginaInicial: ['inicio', 'calendario', 'universidad', 'proyectos'].includes(fuente.paginaInicial) ? fuente.paginaInicial : inicial.paginaInicial,
+    paisFestivos: /^(auto|no|[A-Z]{2})$/.test(fuente.paisFestivos) ? fuente.paisFestivos : inicial.paisFestivos,
+    regionFestivos: /^[A-Za-z0-9-]{0,12}$/.test(fuente.regionFestivos ?? '') ? fuente.regionFestivos || '' : inicial.regionFestivos,
     tonoTemporizador: ['silencio', 'suave', 'campana', 'doble'].includes(fuente.tonoTemporizador) ? fuente.tonoTemporizador : inicial.tonoTemporizador,
     volumenTemporizador: Number.isFinite(Number(fuente.volumenTemporizador)) ? Math.max(0, Math.min(100, Math.round(Number(fuente.volumenTemporizador)))) : inicial.volumenTemporizador,
     playlistMusicaInicial: ['general', 'concentracion'].includes(fuente.playlistMusicaInicial) ? fuente.playlistMusicaInicial : inicial.playlistMusicaInicial,

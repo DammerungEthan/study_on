@@ -46,6 +46,18 @@ export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
   }]}>{children}</Animated.View>;
 }
 
+// Botón de las cabeceras. El principal lleva un fondo suave del tema; los demás no tienen caja hasta pasar el ratón.
+export function BotonCabecera({ T, texto, Icono, principal, etiqueta, style, ...resto }) {
+  const [activo, setActivo] = useState(false);
+  const tinta = principal ? T.accentText : activo ? T.text : T.muted;
+  return <Pressable accessibilityRole="button" accessibilityLabel={etiqueta || texto} dataSet={{ studyPlainButton: true }} {...resto}
+    onHoverIn={() => setActivo(true)} onHoverOut={() => setActivo(false)} onFocus={() => setActivo(true)} onBlur={() => setActivo(false)}
+    style={[{ minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 10, borderRadius: curva(8), backgroundColor: principal ? T.accent + (activo ? '30' : '1C') : activo ? T.panel2 : 'transparent' }, style]}>
+    {Icono ? <Icono size={14} color={principal ? T.accent : tinta} /> : null}
+    <Text numberOfLines={1} style={{ color: tinta, fontSize: 12, fontWeight: principal ? '800' : '700' }}>{texto}</Text>
+  </Pressable>;
+}
+
 export function BotonNavegacion({
   children,
   onPress,
@@ -111,10 +123,13 @@ export function BotonIcono({
 }
 
 // Acción de una fila o de una sección: gris en reposo y con color al apuntarla.
+// El menú de clic derecho lee de aquí qué hace cada botón de una fila.
+export const ACCIONES_DE_FILA = new WeakMap();
+
 export function BotonAccion({ T, etiqueta, Icono, peligro, style, ...resto }) {
   const [activo, setActivo] = useState(false);
   const color = peligro ? T.danger : T.accent;
-  return <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} dataSet={{ studyPlainButton: true }} {...resto}
+  return <Pressable ref={nodo => { if (nodo) ACCIONES_DE_FILA.set(nodo, { etiqueta, Icono, peligro }); }} accessibilityRole="button" accessibilityLabel={etiqueta} dataSet={{ studyPlainButton: true }} {...resto}
     onHoverIn={() => setActivo(true)} onHoverOut={() => setActivo(false)} onFocus={() => setActivo(true)} onBlur={() => setActivo(false)}
     style={[{ width: 26, height: 26, borderRadius: curva(8), alignItems: 'center', justifyContent: 'center' }, style]}>
     <Icono size={14} color={activo ? color : T.muted} />

@@ -31,11 +31,26 @@ export function useApuntes({
   const seleccionar = notaId => setAbierta(actual => ({ ...actual, notaId }));
 
   const notas = propietario.notas || [];
-  const campo = esProyecto ? 'bloqueId' : 'carpetaId';
-  const carpetas = esProyecto ? [] : propietario.carpetas || [];
-  const grupos = esProyecto
-    ? (propietario.bloques || []).map(bloque => ({ id: bloque.id, nombre: bloque.titulo || bloque.fecha || tr('Bloque') }))
-    : carpetas;
+  // Materias y proyectos tienen carpetas; los proyectos, además, agrupan por bloque.
+  const listaCarpetas = esProyecto ? 'carpetasNotas' : 'carpetas';
+  const carpetas = propietario[listaCarpetas] || [];
+  const bloques = esProyecto ? propietario.bloques || [] : [];
+  const nombreDeBloque = bloque => bloque.titulo || bloque.fecha || tr('Bloque');
+  const grupos = [
+    ...carpetas.map(carpeta => {
+      const bloque = bloques.find(item => item.id === carpeta.bloqueId);
+      return { id: carpeta.id, nombre: carpeta.nombre, creadoEn: carpeta.creadoEn, carpeta: true, ...(bloque ? { detalle: nombreDeBloque(bloque) } : {}) };
+    }),
+    ...bloques.map(bloque => ({ id: bloque.id, nombre: nombreDeBloque(bloque) }))
+  ];
+  const grupoDe = nota => [nota.carpetaId, nota.bloqueId].find(valor => valor && grupos.some(grupo => grupo.id === valor)) || null;
+  // Campos de la nota que la colocan en un grupo.
+  const ubicacion = grupoId => {
+    const carpeta = carpetas.find(item => item.id === grupoId);
+    if (!esProyecto) return { carpetaId: carpeta?.id || null };
+    if (carpeta) return { carpetaId: carpeta.id, bloqueId: carpeta.bloqueId || null };
+    return { carpetaId: null, bloqueId: bloques.some(item => item.id === grupoId) ? grupoId : null };
+  };
   const notaId = notas.some(nota => nota.id === abierta.notaId) ? abierta.notaId : notas[0]?.id || null;
   const validar = (nota, idEditando) => validarNotaProyecto({ nota, proyecto: propietario, notas, idEditando });
 
@@ -45,7 +60,8 @@ export function useApuntes({
     notas,
     papelera: propietario.notasEliminadas || [],
     grupos,
-    campo,
+    grupoDe,
+    notasHtml: esProyecto,
     orden: propietario.ordenArbol || 'manual',
     notaId,
     crearAlEntrar: abierta.crear,
@@ -60,7 +76,7 @@ export function useApuntes({
       const limpio = titulo.trim();
       if (!limpio) return tr('Escribe un nombre para la nota.');
       if (notas.length >= 500 && esProyecto) return tr('Este proyecto ya tiene el máximo de 500 notas.');
-      const nota = { id: id(), titulo: limpio, [campo]: grupoId || null, colorHoja: 'blanco', formato: 'html', creadoEn: Date.now(), actualizadoEn: Date.now() };
+      const nota = { id: id(), titulo: limpio, ...ubicacion(grupoId), colorHoja: 'blanco', formato: 'html', creadoEn: Date.now(), actualizadoEn: Date.now() };
       const error = esProyecto ? validar(nota) : '';
       if (error) return error;
       cambiar(actual => ({ ...actual, notas: [...(actual.notas || []), nota] }));
@@ -78,10 +94,11 @@ export function useApuntes({
     onMover: (idNota, grupoId, antesDeId) => {
       const nota = notas.find(item => item.id === idNota);
       if (!nota) return '';
-      const cambiaGrupo = (nota[campo] || null) !== (grupoId || null);
-      const error = esProyecto && cambiaGrupo ? validar({ ...nota, bloqueId: grupoId, carpetaId: null }, idNota) : '';
+      const destino = ubicacion(grupoId);
+      const cambiaBloque = esProyecto && (nota.bloqueId || null) !== destino.bloqueId;
+      const error = cambiaBloque ? validar({ ...nota, ...destino }, idNota) : '';
       if (error) return error;
-      cambiar(actual => ({ ...actual, ordenArbol: 'manual', notas: moverNota(actual.notas || [], idNota, campo, grupoId, antesDeId) }));
+      cambiar(actual => ({ ...actual, ordenArbol: 'manual', notas: moverNota(actual.notas || [], idNota, 'carpetaId', grupoId, antesDeId, destino) }));
       return '';
     },
     onPapelera: nota => pedirConfirmacion(tr('Mover nota a papelera'), tr('“{0}” se podrá restaurar desde la papelera.', nota.titulo || tr('Esta nota')), () => {
@@ -135,35 +152,36 @@ export function useApuntes({
       });
     }
   };
-  if (esProyecto) return comunes;
   return {
     ...comunes,
-    carpetas,
+    carpetas: true,
     onCrearCarpeta: () => {
       let numero = carpetas.length + 1;
       while (carpetas.some(carpeta => carpeta.nombre === tr('Carpeta {0}', numero))) numero += 1;
-      const carpeta = { id: id(), nombre: tr('Carpeta {0}', numero), creadoEn: Date.now() };
-      cambiar(actual => ({ ...actual, carpetas: [...(actual.carpetas || []), carpeta] }));
+      const carpeta = { id: id(), nombre: tr('Carpeta {0}', numero), creadoEn: Date.now(), ...(esProyecto ? { bloqueId: null } : {}) };
+      const error = validarNombreCarpetaProyecto({ nombre: carpeta.nombre, carpetas });
+      if (error) return { error };
+      cambiar(actual => ({ ...actual, [listaCarpetas]: [...(actual[listaCarpetas] || []), carpeta] }));
       return carpeta;
     },
     onRenombrarCarpeta: (carpetaId, nombre) => {
       const error = validarNombreCarpetaProyecto({ nombre, carpetas, idEditando: carpetaId });
-      if (!error) cambiar(actual => ({ ...actual, carpetas: actual.carpetas.map(carpeta => carpeta.id === carpetaId ? { ...carpeta, nombre: nombre.trim() } : carpeta) }));
+      if (!error) cambiar(actual => ({ ...actual, [listaCarpetas]: actual[listaCarpetas].map(carpeta => carpeta.id === carpetaId ? { ...carpeta, nombre: nombre.trim() } : carpeta) }));
       return error;
     },
     onEliminarCarpeta: carpetaId => pedirConfirmacion(tr('Eliminar carpeta'), tr('Las notas de la carpeta se moverán a la lista principal.'), () => cambiar(actual => ({
       ...actual,
-      carpetas: (actual.carpetas || []).filter(carpeta => carpeta.id !== carpetaId),
+      [listaCarpetas]: (actual[listaCarpetas] || []).filter(carpeta => carpeta.id !== carpetaId),
       notas: (actual.notas || []).map(nota => nota.carpetaId === carpetaId ? { ...nota, carpetaId: null } : nota)
     }))),
     onOrdenarCarpetas: (origenId, destinoId) => cambiar(actual => {
-      const lista = [...(actual.carpetas || [])];
+      const lista = [...(actual[listaCarpetas] || [])];
       const origen = lista.findIndex(carpeta => carpeta.id === origenId);
       const destino = lista.findIndex(carpeta => carpeta.id === destinoId);
       if (origen < 0 || destino < 0) return actual;
       const [movida] = lista.splice(origen, 1);
       lista.splice(destino, 0, movida);
-      return { ...actual, carpetas: lista, ordenArbol: 'manual' };
+      return { ...actual, [listaCarpetas]: lista, ordenArbol: 'manual' };
     })
   };
 }

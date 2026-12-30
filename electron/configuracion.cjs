@@ -3,7 +3,7 @@ const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 const METRICAS = ['anio', 'mes', 'semana', 'dia', 'racha'];
 const PAGINAS_INICIALES = ['inicio', 'calendario', 'universidad', 'proyectos'];
 const TONOS_TEMPORIZADOR = ['silencio', 'suave', 'campana', 'doble'];
-const CAMPOS_PREFERENCIAS = ['tema', 'tipografia', 'estiloControles', 'escalaTexto', 'paginaInicial', 'tonoTemporizador', 'volumenTemporizador', 'playlistMusicaInicial', 'volumenMusicaInicial', 'repetirMusica', 'aleatorioMusica', 'pausarMusicaAlTerminarTemporizador', 'mostrarAppAlVencerTemporizador', 'reducirMovimiento', 'arrastrarHabilitado', 'metaSemanalMinutos', 'preferenciasMetricas', 'sincronizacionGithub'];
+const CAMPOS_PREFERENCIAS = ['tema', 'tipografia', 'estiloControles', 'escalaTexto', 'paginaInicial', 'paisFestivos', 'regionFestivos', 'tonoTemporizador', 'volumenTemporizador', 'playlistMusicaInicial', 'volumenMusicaInicial', 'repetirMusica', 'aleatorioMusica', 'pausarMusicaAlTerminarTemporizador', 'mostrarAppAlVencerTemporizador', 'reducirMovimiento', 'arrastrarHabilitado', 'metaSemanalMinutos', 'preferenciasMetricas', 'sincronizacionGithub'];
 
 function normalizarContextoConfiguracion(entrada = {}) {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error(tr('El estado de Configuración no es válido.'));
@@ -32,6 +32,8 @@ function normalizarContextoConfiguracion(entrada = {}) {
       estiloControles: typeof datos.estiloControles === 'string' ? datos.estiloControles.slice(0, 80) : 'clasico',
       escalaTexto: Math.max(85, Math.min(125, Math.round(Number(datos.escalaTexto) || 100))),
       paginaInicial: PAGINAS_INICIALES.includes(datos.paginaInicial) ? datos.paginaInicial : 'inicio',
+      paisFestivos: /^(auto|no|[A-Z]{2})$/.test(datos.paisFestivos) ? datos.paisFestivos : 'auto',
+      regionFestivos: /^[A-Za-z0-9-]{0,12}$/.test(datos.regionFestivos ?? '') ? datos.regionFestivos || '' : '',
       tonoTemporizador: TONOS_TEMPORIZADOR.includes(datos.tonoTemporizador) ? datos.tonoTemporizador : 'suave',
       volumenTemporizador: Number.isFinite(Number(datos.volumenTemporizador)) ? Math.max(0, Math.min(100, Math.round(Number(datos.volumenTemporizador)))) : 45,
       playlistMusicaInicial: ['general', 'concentracion'].includes(datos.playlistMusicaInicial) ? datos.playlistMusicaInicial : 'general',
@@ -64,6 +66,10 @@ function normalizarAccionConfiguracion(entrada) {
       valor = Math.max(85, Math.min(125, Math.round(Number(valor))));
     } else if (campo === 'paginaInicial') {
       if (!PAGINAS_INICIALES.includes(valor)) throw new Error(tr('La pestaña inicial no es válida.'));
+    } else if (campo === 'paisFestivos') {
+      if (!/^(auto|no|[A-Z]{2})$/.test(valor)) throw new Error(tr('El valor de esta preferencia no es válido.'));
+    } else if (campo === 'regionFestivos') {
+      if (typeof valor !== 'string' || !/^[A-Za-z0-9-]{0,12}$/.test(valor)) throw new Error(tr('El valor de esta preferencia no es válido.'));
     } else if (campo === 'tonoTemporizador') {
       if (!TONOS_TEMPORIZADOR.includes(valor)) throw new Error(tr('El tono del temporizador no es válido.'));
     } else if (campo === 'volumenTemporizador') {

@@ -71,7 +71,7 @@ export const validarNombreCarpetaProyecto = ({ nombre, carpetas = [], idEditando
   const limpio = String(nombre || '').trim();
   if (!limpio) return tr('Escribe un nombre para la carpeta.');
   if (limpio.length > 40) return tr('El nombre de la carpeta no puede superar 40 caracteres.');
-  if (carpetas.length >= 100 && !idEditando) return tr('Este proyecto ya tiene el máximo de 100 carpetas.');
+  if (carpetas.length >= 100 && !idEditando) return tr('No se pueden tener más de 100 carpetas.');
   if (carpetas.some(carpeta => carpeta.id !== idEditando && textoComparable(carpeta.nombre) === textoComparable(limpio))) return tr('Ya existe una carpeta con ese nombre.');
   return '';
 };

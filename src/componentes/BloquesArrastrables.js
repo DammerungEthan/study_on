@@ -6,6 +6,7 @@ import { diasEntre, horaTexto, parseFecha } from '../datos/constantes';
 import { curva } from '../datos/curva';
 
 export function EventoSemanalArrastrable({
+  acciones: menu,
   evento,
   T,
   anchoDia = 116,
@@ -98,7 +99,7 @@ export function EventoSemanalArrastrable({
   const colorEvento = evento.color || T.accent;
   const bajo = visibleHeight < 40;
   const horario = `${horaTexto(startPreview)}–${horaTexto(endPreview)}`;
-  return <View {...mover.panHandlers} style={{
+  return <View dataSet={{ studyZona: true }} {...mover.panHandlers} style={{
     position: 'absolute',
     top,
     left: 3,
@@ -124,7 +125,7 @@ export function EventoSemanalArrastrable({
         fontSize: 12,
         color: T.text,
         fontWeight: '700'
-      }}>{bajo ? `${horaTexto(startPreview)} ${evento.titulo}` : evento.titulo}</Text>{(!bajo || arrastre.activo || duracionVista !== null) && <Text numberOfLines={1} style={{
+      }}>{bajo ? `${evento.titulo} · ${horaTexto(startPreview)}` : evento.titulo}</Text>{(!bajo || arrastre.activo || duracionVista !== null) && <Text numberOfLines={1} style={{
         fontSize: 12,
         color: T.muted
       }}>{arrastre.activo ? `${new Intl.DateTimeFormat(locale, {
@@ -146,10 +147,11 @@ export function EventoSemanalArrastrable({
         height: 2,
         borderRadius: curva(2),
         backgroundColor: colorEvento
-      }} /></View></View>;
+      }} /></View>{menu ? <View style={{ display: 'none' }}>{menu}</View> : null}</View>;
 }
 
 export function BloqueTimelineArrastrable({
+  acciones: menu,
   block,
   project,
   T,
@@ -270,7 +272,7 @@ export function BloqueTimelineArrastrable({
   } : {};
   const bodyEvents = Platform.OS === 'web' ? eventosRaton('move') : mover.panHandlers;
   const resizeEvents = Platform.OS === 'web' ? eventosRaton('resize') : redimensionar.panHandlers;
-  return <View style={{
+  return <View dataSet={{ studyZona: true }} style={{
     position: 'absolute',
     left,
     top: 7,
@@ -315,5 +317,5 @@ export function BloqueTimelineArrastrable({
         height: 18,
         borderRadius: curva(2),
         backgroundColor: enabled ? col : col + '66'
-      }} /></View></View>;
+      }} /></View>{menu ? <View style={{ display: 'none' }}>{menu}</View> : null}</View>;
 }

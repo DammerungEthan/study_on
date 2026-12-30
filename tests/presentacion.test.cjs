@@ -165,7 +165,9 @@ test('las acciones principales de estudio activo usan tipografía legible y tama
   const panel = leerFuente('src/componentes/PanelEstudioActivo.js');
   assert.ok(ventana.includes("fontSize: 12, fontWeight: activo ? '800' : '600'"));
   assert.ok(ventana.includes('minWidth: 118, minHeight: 38'));
-  assert.ok(ventana.includes("fontSize: 12, fontWeight: '800' }}>Crear tarjeta"));
+  // «Crear tarjeta» usa el botón común de cabecera.
+  assert.match(ventana, /<BotonCabecera[^\n]*Crear tarjeta/);
+  assert.ok(leerFuente('src/componentes/ElementosBase.js').includes("fontSize: 12, fontWeight: principal ? '800' : '700'"));
   assert.ok(panel.includes("fontSize: 14, fontWeight: '800' }}>Estudiar ahora · {paraEstudiar.length}"));
   assert.ok(panel.includes("fontSize: 12, fontWeight: '700' }}>Practicar todo el mazo"));
 });

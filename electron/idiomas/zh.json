@@ -166,5 +166,11 @@
   "Sesiones de estudio": "学习记录",
   "Se perderán los datos actuales de este equipo": "本机当前数据将会丢失",
   "Solo se recuperan si tienes un respaldo.": "只有备份才能恢复。",
-  "Reemplazar todo": "全部替换"
+  "Reemplazar todo": "全部替换",
+  "Deshacer": "撤销",
+  "Rehacer": "重做",
+  "Cortar": "剪切",
+  "Copiar": "复制",
+  "Pegar": "粘贴",
+  "Seleccionar todo": "全选"
 }
