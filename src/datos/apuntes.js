@@ -65,9 +65,11 @@ export const tituloLibre = (titulo, notas) => {
 
 // Crea la tarjeta en el mazo de la materia o del proyecto; si no tiene, lo crea.
 // Devuelve los datos nuevos y el nombre del mazo usado.
-export const crearTarjetaDesdeNota = (datos, { tipo, propietarioId, nombre, notaId, pregunta, respuesta }, hoy = fechaKey(new Date())) => {
+export const crearTarjetaDesdeNota = (datos, { tipo, propietarioId, nombre, notaId, mazoId, ...campos }, hoy = fechaKey(new Date())) => {
   if ((datos.preguntasEstudio || []).length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(tr('Has alcanzado el límite de {0} preguntas.', LIMITE_PREGUNTAS_ESTUDIO));
-  const existente = (datos.mazosEstudio || []).find(mazo => mazo.vinculoTipo === tipo && mazo.vinculoId === propietarioId);
+  const vinculados = (datos.mazosEstudio || []).filter(mazo => mazo.vinculoTipo === tipo && mazo.vinculoId === propietarioId);
+  const existente = vinculados.find(mazo => mazo.id === mazoId) || vinculados[0];
+  if ((datos.preguntasEstudio || []).length >= LIMITE_PREGUNTAS_ESTUDIO) throw new Error(tr('Has alcanzado el límite de {0} preguntas.', LIMITE_PREGUNTAS_ESTUDIO));
   const mazo = existente || { id: id(), nombre: String(nombre || '').trim().slice(0, 200) || tr('Apuntes'), vinculoTipo: tipo, vinculoId: propietarioId, creadoEn: Date.now() };
   const propietario = tipo === 'asignatura'
     ? (datos.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === propietarioId)
@@ -76,7 +78,7 @@ export const crearTarjetaDesdeNota = (datos, { tipo, propietarioId, nombre, nota
   const tarjeta = crearPreguntaEstudio({
     asignatura: { ...mazo, notas, tipoMazo: 'personal' },
     nota: notas.find(item => item.id === notaId) || null,
-    pregunta, respuesta
+    ...campos
   }, hoy);
   return {
     datos: {

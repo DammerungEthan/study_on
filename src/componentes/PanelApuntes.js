@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { BookOpen, FolderOpen, Plus, Search } from 'lucide-react-native';
 import { ListaMaterias } from './ListaMaterias';
 import { buscarNotas, reunirNotas } from '../datos/busquedaNotas';
+import { curva } from '../datos/curva';
 
 const POR_TANDA = 50;
 
@@ -24,7 +25,7 @@ export function PanelApuntes({ T, semestres, proyectos, contenidos, onAbrir, onC
         <Text accessibilityRole="header" style={{ color: T.text, fontSize: 20, fontWeight: '900' }}>{tr('Apuntes')}</Text>
         <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{notas.length === 1 ? tr('1 nota') : tr('{0} notas', notas.length)}{' ' + tr('de materias y proyectos')}</Text>
       </View>
-      <Pressable onPress={() => setEligiendo(valor => !valor)} accessibilityRole="button" accessibilityState={{ expanded: eligiendo }} aria-expanded={eligiendo} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: 9, backgroundColor: T.accent }}>
+      <Pressable onPress={() => setEligiendo(valor => !valor)} accessibilityRole="button" accessibilityState={{ expanded: eligiendo }} aria-expanded={eligiendo} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, borderRadius: curva(9), backgroundColor: T.accent }}>
         <Plus size={14} color={T.onAccent} /><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Nueva nota')}</Text>
       </Pressable>
     </View>
@@ -32,12 +33,12 @@ export function PanelApuntes({ T, semestres, proyectos, contenidos, onAbrir, onC
       <Text style={{ color: T.muted, fontSize: 12 }}>{materias.length ? tr('¿De qué materia es?') : tr('Agrega primero una materia en Universidad. Las notas de proyecto se crean desde cada proyecto.')}</Text>
       {materias.length > 0 && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <ListaMaterias T={T} materias={materias} valor={materiaElegida} etiqueta={tr('¿De qué materia es?')} onChange={setMateriaId} style={{ width: 'auto', flex: 1, minWidth: 0 }} />
-        <Pressable onPress={() => { setEligiendo(false); onCrear(materiaElegida); }} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 9, backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Crear nota')}</Text></Pressable>
+        <Pressable onPress={() => { setEligiendo(false); onCrear(materiaElegida); }} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, borderRadius: curva(9), backgroundColor: T.accent }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{tr('Crear nota')}</Text></Pressable>
       </View>}
     </View>}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Search size={15} color={T.muted} />
-      <TextInput autoFocus dataSet={{ studyNotesSearch: true }} value={consulta} onChangeText={valor => { setConsulta(valor); setLimite(POR_TANDA); }} onSubmitEditing={() => resultados[0] && onAbrir(resultados[0])} accessibilityLabel={tr('Buscar en los apuntes')} placeholder={tr('Buscar por título, texto o materia')} placeholderTextColor={T.muted} style={{ flex: 1, minHeight: 38, paddingHorizontal: 11, borderRadius: 9, borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2, color: T.text, fontSize: 13 }} />
+      <TextInput autoFocus dataSet={{ studyNotesSearch: true }} value={consulta} onChangeText={valor => { setConsulta(valor); setLimite(POR_TANDA); }} onSubmitEditing={() => resultados[0] && onAbrir(resultados[0])} accessibilityLabel={tr('Buscar en los apuntes')} placeholder={tr('Buscar por título, texto o materia')} placeholderTextColor={T.muted} style={{ flex: 1, minHeight: 38, paddingHorizontal: 11, borderRadius: curva(9), borderWidth: 1, borderColor: T.line, backgroundColor: T.panel2, color: T.text, fontSize: 13 }} />
       {consulta ? <Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12 }}>{resultados.length === 1 ? tr('1 resultado') : tr('{0} resultados', resultados.length)}</Text> : null}
     </View>
     <View>

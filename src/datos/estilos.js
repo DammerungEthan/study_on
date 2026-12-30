@@ -1,16 +1,17 @@
 import { StyleSheet } from 'react-native';
+import { curva } from './curva';
 
 export const ESTILOS_BASE = StyleSheet.create({
   raiz: { flex: 1 },
   panel: {
     borderWidth: 0,
-    borderRadius: 12,
+    borderRadius: curva(12),
     shadowOpacity: 0,
     elevation: 0
   },
-  sutil: { borderRadius: 11 },
+  sutil: { borderRadius: curva(11) },
   boton: {
-    borderRadius: 10,
+    borderRadius: curva(10),
     paddingHorizontal: 14,
     paddingVertical: 9,
     minHeight: 36,
@@ -19,5 +20,5 @@ export const ESTILOS_BASE = StyleSheet.create({
     justifyContent: 'center',
     gap: 7
   },
-  entrada: { borderWidth: 1, borderRadius: 10, padding: 11, minHeight: 38, fontSize: 13 }
+  entrada: { borderWidth: 1, borderRadius: curva(10), padding: 11, minHeight: 38, fontSize: 13 }
 });

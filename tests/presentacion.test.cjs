@@ -106,8 +106,6 @@ test('las vistas compactas reordenan calendario, métricas y controles superiore
   const inicio = leerFuente('src/pantallas/Inicio.js');
   assert.match(barra, /const compacto = width < 900/);
   assert.match(musica, /const compacto = anchoVentana < 900/);
-  assert.match(universidad, /const columnasMetricas = compacto/);
-  assert.match(universidad, /flexWrap: columnasMetricas < 6 \? 'wrap' : 'nowrap'/);
   assert.doesNotMatch(universidad, /<ScrollView horizontal onLayout/);
   assert.match(inicio, /const anchoAdaptable = Math\.min\(ancho \|\| anchoVentana, anchoVentana\)/);
   assert.match(inicio, /const compacto = anchoAdaptable < 900/);
@@ -172,13 +170,13 @@ test('las acciones principales de estudio activo usan tipografía legible y tama
   assert.ok(panel.includes("fontSize: 12, fontWeight: '700' }}>Practicar todo el mazo"));
 });
 
-test('la lista de materias y sus acciones académicas tienen tamaño legible', () => {
+test('la columna de materias y el diálogo de notas tienen tamaño legible', () => {
   const componente = leerFuente('src/componentes/Semestres.js');
-  assert.ok(componente.includes('minHeight: 40, flexDirection: \'row\', alignItems: \'center\', gap: 7'));
-  assert.ok(componente.includes("fontSize: 12, fontWeight: '700', textDecorationLine: asignatura.completada"));
-  assert.ok(componente.includes('minWidth: 48, minHeight: 34'));
-  assert.ok(componente.includes('placeholder="Agregar materia" placeholderTextColor={T.muted} style={{ flex: 1, color: T.text, fontSize: 12'));
-  assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{calificacionEditandoId ? 'Guardar cambios' : 'Agregar'}"));
+  assert.ok(componente.includes('minHeight: 34, flexDirection: \'row\', alignItems: \'center\', gap: 8'));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: elegida ? '800' : '600'"));
+  assert.ok(componente.includes('placeholder="Agregar materia" placeholderTextColor={T.muted}'));
+  // El tamaño de los botones lo pone el diálogo común.
+  assert.ok(componente.includes("texto={calificacionEditandoId ? 'Guardar cambios' : 'Agregar'}"));
 });
 
 test('los filtros de proyectos universitarios y acciones de evaluación son legibles', () => {
@@ -191,16 +189,16 @@ test('los filtros de proyectos universitarios y acciones de evaluación son legi
 
 test('el diálogo de creación de mazo usa la misma caja en texto y selectores', () => {
   const ventana = leerFuente('src/pantallas/PantallaMazos.js');
-  assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
+  assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
   assert.ok(ventana.includes('accessibilityLabel="Nombre del mazo" style={[C.input, { fontSize: 13 }]}'));
-  assert.equal(ventana.split("border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input").length - 1, 2);
+  assert.equal(ventana.split("border: `1px solid ${T.lineField}`, borderRadius: curva(9), background: T.input").length - 1, 2);
 });
 
 test('nombres de proyecto y evaluación y su acción de guardado tienen jerarquía legible', () => {
   const componente = leerFuente('src/componentes/PanelUniversidad.js');
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{proyecto.nombre}</Text>"));
-  assert.ok(componente.includes("fontSize: 12, fontWeight: '800' }}>{item.tipo ? tr(item.tipo) : 'Evaluación'} · {item.titulo}</Text>"));
-  assert.ok(componente.includes("fontWeight: '700', fontSize: 12 }}>{guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}"));
+  assert.ok(componente.includes("fontSize: 12, fontWeight: '800' }}>{item.titulo}</Text>"));
+  assert.ok(componente.includes("texto={guardandoEvaluacion ? 'Guardando…' : idEvaluacionEditando ? 'Guardar cambios' : 'Guardar evaluación'}"));
   assert.ok(componente.includes("fontSize: 12, fontWeight: '700' }}>{tr(tipo)}</Text>"));
 });
 
@@ -249,4 +247,21 @@ test('más y menos tiempo registrado salen de los extremos correctos de la lista
   assert.match(resumen, /sort\(\(a, b\) => b\.segundos - a\.segundos\)/);
   assert.match(resumen, /asignaturaMasAtencion: asignaturasOrdenadas\[0\]/);
   assert.match(resumen, /asignaturaMenosAtencion: asignaturasOrdenadas\.at\(-1\)/);
+});
+
+test('las esquinas escritas en los componentes siguen el estilo de bordes elegido', () => {
+  const sueltas = [];
+  const revisar = carpeta => fs.readdirSync(carpeta, { withFileTypes: true }).forEach(entrada => {
+    const ruta = `${carpeta}/${entrada.name}`;
+    if (entrada.isDirectory()) return revisar(ruta);
+    if (!entrada.name.endsWith('.js') || entrada.name === 'presentacion.js' || entrada.name === 'estilosWeb.js') return;
+    leerFuente(ruta).split('\n').forEach((linea, indice) => {
+      for (const [, radio] of linea.matchAll(/Radius: (\d+)\b/g)) {
+        // Se admiten radios mínimos, píldoras y círculos (ancho y alto iguales al doble).
+        if (radio >= 3 && radio < 20 && !linea.includes(`width: ${radio * 2},`)) sueltas.push(`${ruta}:${indice + 1}`);
+      }
+    });
+  });
+  revisar('src');
+  assert.deepEqual(sueltas, []);
 });

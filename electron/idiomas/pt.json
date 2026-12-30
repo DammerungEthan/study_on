@@ -155,5 +155,16 @@
   "No se pudo guardar el cambio.": "Não foi possível salvar a alteração.",
   "Guardar archivo": "Salvar arquivo",
   "La contraseña debe tener entre 8 y 200 caracteres.": "A senha deve ter entre 8 e 200 caracteres.",
-  "Solo la ventana principal puede cambiar los mazos.": "Somente a janela principal pode alterar os baralhos."
+  "Solo la ventana principal puede cambiar los mazos.": "Somente a janela principal pode alterar os baralhos.",
+  "Materias": "Disciplinas",
+  "Apuntes": "Notas",
+  "Mazos": "Baralhos",
+  "Tarjetas": "Cartões",
+  "Proyectos": "Projetos",
+  "Tareas": "Tarefas",
+  "Evaluaciones": "Avaliações",
+  "Sesiones de estudio": "Sessões de estudo",
+  "Se perderán los datos actuales de este equipo": "Os dados atuais deste computador serão perdidos",
+  "Solo se recuperan si tienes un respaldo.": "Só podem ser recuperados com um backup.",
+  "Reemplazar todo": "Substituir tudo"
 }

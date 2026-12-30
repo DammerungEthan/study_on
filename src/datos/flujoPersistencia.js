@@ -14,6 +14,16 @@ export async function guardarAntesDeAplicar({ siguiente, guardarDatos, aplicarDa
   return resultado;
 }
 
+// Guarda el borrador de un apunte. Solo lo da por guardado si mientras se
+// escribía no llegó texto más nuevo.
+export async function guardarNotaPendiente(pendientes, notaId, guardar) {
+  const contenido = pendientes[notaId];
+  if (contenido === undefined) return null;
+  if (!await guardar(notaId, contenido)) throw new Error(tr('No se pudo guardar la nota «{0}».', notaId));
+  if (pendientes[notaId] === contenido) delete pendientes[notaId];
+  return contenido;
+}
+
 export async function guardarAntesDeCerrar({
   cargando,
   cargaSegura,

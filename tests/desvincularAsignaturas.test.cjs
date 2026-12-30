@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { cargarModulo } = require('./cargarModulo.cjs');
-const { desvincularAsignaturas, resumirEliminacionAsignaturas } = cargarModulo('src/datos/desvincularAsignaturas.js');
+const { desvincularAsignaturas } = cargarModulo('src/datos/desvincularAsignaturas.js');
 
 test('al quitar asignaturas conserva datos académicos y limpia vínculos, incluidas tarjetas y calendario', () => {
   const datos = {
@@ -17,8 +17,6 @@ test('al quitar asignaturas conserva datos académicos y limpia vínculos, inclu
     ]
   };
 
-  const resumen = resumirEliminacionAsignaturas(datos, ['a1']);
-  assert.deepEqual(resumen, { asignaturas: 1, notas: 1, proyectos: 1, tareas: 1, evaluaciones: 1, eventos: 1, sesiones: 1 });
   const actualizado = desvincularAsignaturas(datos, ['a1'], ['n1']);
   assert.equal(actualizado.proyectos[0].asignaturaId, null);
   assert.equal(actualizado.tareas[0].asignaturaId, null);

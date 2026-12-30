@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     try { return await ipcRenderer.invoke('enlace:externo', url); }
     catch (error) { console.error('No se pudo abrir el enlace externo.', error?.name || 'Error'); return false; }
   },
+  // Pega el portapapeles donde esté el cursor, igual que Ctrl+V.
+  pasteInEditor: () => ipcRenderer.invoke('editor:pegar'),
   controlWindow: accion => ipcRenderer.invoke('ventana:control', accion),
   getWindowState: () => ipcRenderer.invoke('ventana:estado'),
   onWindowStateChanged: callback => {

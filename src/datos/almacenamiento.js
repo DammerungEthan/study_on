@@ -24,6 +24,10 @@ const codigoErrorEscritura = error => {
 
 let promesaBase = null;
 const mediosPendientes = new Map();
+// Imágenes que han pasado por un editor en esta sesión: deshacer o pegar pueden
+// devolverlas al apunte, así que no se borran hasta el siguiente arranque.
+const mediosRetenidos = new Set();
+export const retenerImagen = imagenId => { mediosRetenidos.add(imagenId); };
 const colasContenidoNota = new Map();
 
 const encolarOperacionNota = (clave, operacion) => {
@@ -223,7 +227,7 @@ export const recolectarImagenesHuerfanas = async clave => {
   try {
     const entradas = await leerEntradasRelevantes(clave);
     if (!entradas) return;
-    const usadas = new Set(mediosPendientes.keys());
+    const usadas = new Set([...mediosPendientes.keys(), ...mediosRetenidos]);
     for (const [llave, valor] of entradas) {
       if (llave === CLAVE_INDICE_VERSIONES && typeof valor === 'string') {
         try {
@@ -363,7 +367,7 @@ export const separarImagenesDeNota = async (html, clave, notaId) => {
 };
 
 // Los respaldos portables materializan los Blob como Data URL; el guardado normal conserva solo referencias.
-export const incluirImagenesEnHtml = async (html, clave) => {
+export const incluirImagenesEnHtml = async (html, clave, alFaltar) => {
   if (typeof document === 'undefined' || !String(html || '').includes('study-on-media:')) return html || '';
   const contenedor = document.createElement('div');
   contenedor.innerHTML = html || '';
@@ -371,7 +375,8 @@ export const incluirImagenesEnHtml = async (html, clave) => {
     const imagenId = imagen.getAttribute('data-study-media') || imagen.getAttribute('src')?.match(/^study-on-media:([\w.-]+)/)?.[1];
     if (!imagenId) continue;
     const blob = await leerImagenNota(clave, imagenId);
-    if (!(blob instanceof Blob)) throw new Error(tr('No se encontró la imagen guardada ({0}).', imagen.alt || 'imagen'));
+    // Sin imagen se conserva la referencia: el resto del apunte se exporta igual.
+    if (!(blob instanceof Blob)) { alFaltar?.(imagen); continue; }
     imagen.setAttribute('src', await dataUrlDesdeBlob(blob));
     imagen.removeAttribute('data-study-media');
   }
@@ -424,7 +429,7 @@ const estimarTamanoRespaldoPortable = async (datos, clave) => {
         let medio = tamanoBlobPorId.get(imagenId);
         if (medio === undefined) {
           const blob = await leerImagenNota(clave, imagenId);
-          if (!(blob instanceof Blob)) throw new Error(tr('No se encontró la imagen guardada ({0}).', valor.titulo || 'imagen'));
+          if (!(blob instanceof Blob)) continue;
           medio = { tamano: blob.size, tipo: blob.type || 'application/octet-stream' };
           tamanoBlobPorId.set(imagenId, medio);
         }
@@ -445,7 +450,7 @@ const estimarTamanoRespaldoPortable = async (datos, clave) => {
   return estimacion;
 };
 
-export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incluirMedios = false) => {
+export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incluirMedios = false, alFaltar) => {
   const conContenidos = await transformarNotasRespaldo(datos, async nota => {
     if (!nota || typeof nota !== 'object') return nota;
     const contenido = pendientes[nota.id] ?? await leerContenidoNota(clave, nota.id) ?? nota.contenido ?? '';
@@ -455,7 +460,7 @@ export const incluirContenidosNotas = async (datos, clave, pendientes = {}, incl
   await estimarTamanoRespaldoPortable(conContenidos, clave);
   return transformarNotasRespaldo(conContenidos, async nota => {
     if (!nota || typeof nota.contenido !== 'string') return nota;
-    return { ...nota, contenido: await incluirImagenesEnHtml(nota.contenido, clave) };
+    return { ...nota, contenido: await incluirImagenesEnHtml(nota.contenido, clave, alFaltar) };
   });
 };
 

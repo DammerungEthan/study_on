@@ -14,9 +14,19 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Respaldos: todo JSON de una versión publicada debe importarse en la siguiente. Cada versión añade su archivo a `tests/fixtures/`; los anteriores no se editan. Solo datos inventados.
 - Respaldo con contraseña (`src/datos/cifradoRespaldo.js`): los archivos ya exportados deben seguir abriéndose. Si cambian los parámetros, sube `version` y conserva la lectura de la anterior. No guardar ni registrar contraseñas.
 - Colores: se generan en `src/datos/temas.js`. No escribir hex sueltos en los componentes. No afirmar que un color mejora la concentración o la memoria.
-- Estilo: fondo continuo, divisiones finas, pestañas subrayadas (`estiloPestana`), diálogos con `Dialogo` (sus esquinas siguen el estilo de controles). Configuración usa barra lateral agrupada y filas título/control (`ControlesAjustes.js`). Inicio agrupa en tarjetas sin borde; Apuntes usa columnas (`ColumnaCuadernos.js`) y la navegación está en `BarraLateral.js`.
+- Estilo: fondo continuo, divisiones finas, pestañas subrayadas (`estiloPestana`), diálogos con `Dialogo` (sus esquinas siguen el estilo de controles). Configuración usa barra lateral agrupada y filas título/control (`ControlesAjustes.js`). Inicio separa sus secciones con líneas, sin bloques rellenos; Apuntes usa columnas (`ColumnaCuadernos.js`) y la navegación está en `BarraLateral.js`.
 - Idiomas: todo texto visible va en `tr('frase en español')`, con su traducción en los seis archivos de `src/i18n/` (en, pt, fr, de, zh, ja), o de `electron/idiomas/` para el proceso de escritorio. `tests/idiomas.test.cjs` falla si falta. No envolver valores que se guardan en los datos o se comparan: traducirlos solo al mostrarlos.
+- Columnas ajustables: usar `Divisor` y declarar sus límites en `src/datos/anchosPaneles.js`. Los anchos son una preferencia del equipo y no van en los respaldos.
 - Mazos es una sección de la ventana principal; sus acciones pasan por la validación de `electron/estudio-activo.cjs`.
+- Universidad y Proyectos comparten esquema: columna de elementos (`ColumnaMaterias` / `ColumnaProyectos`), tercera columna con General, Mazos y notas (`PantallaApuntes` con `accesos`), y todo se abre sin salir de la pantalla. Un cambio en una va también en la otra.
+- Barra de apuntes: una sola línea; qué botones caben lo decide `datos/barraEditor.js` y el resto va a «Más opciones». Un botón nuevo se declara ahí.
+- Fórmulas y formas salen de `datos/catalogoFormulas.js` y `datos/formas.js`; las formas se insertan como PNG para que viajen en los respaldos.
+- Las fuentes de KaTeX no van en `dist/`: las sirve `electron/main.js` desde `node_modules/katex`.
+- Crear una tarjeta usa siempre el formulario completo de `PanelEstudioActivo` (desde una nota: clic derecho, prop `borrador`). No hacer formularios reducidos aparte.
+- Ventanas: título con ✕ arriba y, al pie, «Cancelar» y luego la acción, a la derecha (`PieDialogo` / `BotonDialogo`).
+- Borrados importantes: `pedirConfirmacion(…, { doble: true, sePierde, seConserva })`, con los conteos de `src/datos/resumenBorrado.js`. Un borrado nuevo que pierda contenido debe usarlo.
+- Acciones de una fila: `BotonAccion` dentro de un bloque `studyAcciones`, en una fila marcada `studyZona`; aparecen al pasar el ratón o con el teclado. Los «+» de sección igual (`studyMas` / `studySeccion`). Los botones principales con texto quedan siempre visibles.
+- Imágenes de apuntes: no borrar durante la sesión las que pasaron por el editor (Deshacer y Pegar pueden devolverlas); la limpieza completa se hace al arrancar. Una imagen perdida no debe impedir exportar el resto.
 - Estado inmutable: no modificar tarjetas ni eventos en su sitio; la validación y los índices se recuerdan por objeto.
 - No usar `innerText` en observadores del DOM.
 - Hojas de apuntes: el reparto está en `src/datos/paginasNota.js` y usa las mismas medidas que el PDF; si se cambia letra, márgenes o espaciado, comprobar que ambos dan las mismas hojas.
@@ -25,15 +35,21 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Electron: mantener `sandbox`, `contextIsolation`, CSP y la lista de operaciones IPC permitidas. No cargar imágenes remotas en las notas.
 - Antes de subir: revisar el diff, buscar secretos y no incluir datos personales ni correos.
 
+- Esquinas: usar `curva(n)` de `src/datos/curva.js`, nunca un `borderRadius` fijo (salvo círculos).
+- Licencia: GPL-3.0-or-later. No añadir dependencias con licencias incompatibles. La ficha «Acerca de» toma la versión de `package.json`.
+- Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento.
+
 ## Pendiente
 
 - Dependencias: `npm audit` avisa de problemas altos y moderados; requiere actualizar Expo y `react-native-svg` de forma coordinada.
 - Repaso: evaluar FSRS, poder posponer y guardar confianza por intento.
 - Plan de estudio: validar el reparto de tarjetas nuevas con uso real.
 - Accesibilidad: controles sin rol y prueba con lector de pantalla.
+- Idiomas: falta que hablantes nativos revisen las traducciones.
+- Apuntes: la hoja solo admite tamaño carta y un título puede quedar solo al final de una hoja.
 - Temas: validar en pantallas físicas; hay varios casi iguales.
 - Sincronización con GitHub: experimental y oculta; hacerla configurable o quitarla.
-- Verificación manual: música, importación `.apkg`, temporizador tras suspensión, respaldo con disco lleno o sin permisos, ventana compacta.
+- Verificación manual: música, importación `.apkg` (el selector se abre ahora desde la ventana principal), temporizador tras suspensión, respaldo con disco lleno o sin permisos, ventana compacta.
 - Mantenimiento: dividir `Inicio.js`, `electron/main.js` y `EditorNotas.js`.
 
 ## Racha

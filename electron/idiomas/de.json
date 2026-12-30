@@ -155,5 +155,16 @@
   "No se pudo guardar el cambio.": "Die Änderung konnte nicht gespeichert werden.",
   "Guardar archivo": "Datei speichern",
   "La contraseña debe tener entre 8 y 200 caracteres.": "Das Passwort muss 8 bis 200 Zeichen lang sein.",
-  "Solo la ventana principal puede cambiar los mazos.": "Nur das Hauptfenster kann Stapel ändern."
+  "Solo la ventana principal puede cambiar los mazos.": "Nur das Hauptfenster kann Stapel ändern.",
+  "Materias": "Fächer",
+  "Apuntes": "Notizen",
+  "Mazos": "Stapel",
+  "Tarjetas": "Karten",
+  "Proyectos": "Projekte",
+  "Tareas": "Aufgaben",
+  "Evaluaciones": "Prüfungen",
+  "Sesiones de estudio": "Lerneinheiten",
+  "Se perderán los datos actuales de este equipo": "Die aktuellen Daten dieses Computers gehen verloren",
+  "Solo se recuperan si tienes un respaldo.": "Nur mit einer Sicherung wiederherstellbar.",
+  "Reemplazar todo": "Alles ersetzen"
 }

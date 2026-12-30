@@ -4,6 +4,7 @@ const CLAVE = 'study-on-anchos-v1';
 export const PANELES = {
   navegacion: { inicial: 240, minimo: 180, maximo: 380, fraccion: 0.26 },
   cuadernos: { inicial: 196, minimo: 150, maximo: 340, fraccion: 0.2 },
+  materias: { inicial: 210, minimo: 170, maximo: 340, fraccion: 0.22 },
   notas: { inicial: 240, minimo: 190, maximo: 440, fraccion: 0.28 },
   mazos: { inicial: 304, minimo: 230, maximo: 520, fraccion: 0.42 }
 };

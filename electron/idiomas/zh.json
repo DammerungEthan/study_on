@@ -155,5 +155,16 @@
   "No se pudo guardar el cambio.": "无法保存更改。",
   "Guardar archivo": "保存文件",
   "La contraseña debe tener entre 8 y 200 caracteres.": "密码长度须为 8 到 200 个字符。",
-  "Solo la ventana principal puede cambiar los mazos.": "只有主窗口可以更改牌组。"
+  "Solo la ventana principal puede cambiar los mazos.": "只有主窗口可以更改牌组。",
+  "Materias": "科目",
+  "Apuntes": "笔记",
+  "Mazos": "卡组",
+  "Tarjetas": "卡片",
+  "Proyectos": "项目",
+  "Tareas": "任务",
+  "Evaluaciones": "考核",
+  "Sesiones de estudio": "学习记录",
+  "Se perderán los datos actuales de este equipo": "本机当前数据将会丢失",
+  "Solo se recuperan si tienes un respaldo.": "只有备份才能恢复。",
+  "Reemplazar todo": "全部替换"
 }

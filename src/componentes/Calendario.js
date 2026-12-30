@@ -2,6 +2,7 @@ import { tr } from '../i18n';
 // Calendario mensual compacto para elegir un día.
 import { Pressable, Text, View } from 'react-native';
 import { fechaKey } from '../datos/constantes';
+import { curva } from '../datos/curva';
 
 export function CuadriculaCalendario({
   dia,
@@ -55,15 +56,15 @@ export function CuadriculaCalendario({
           borderColor: tieneEvaluacion ? T.orange : 'transparent'
         }}><Text style={{
             color: selected ? T.onAccent : festivo ? T.dangerText : T.text,
-            fontSize: compacto ? 10 : 12,
+            fontSize: compacto ? 11 : 12,
             fontWeight: selected || festivo ? '800' : '500'
           }}>{n}</Text>{occupied.has(key) && !selected && <View style={{
             position: 'absolute',
             bottom: 1,
             width: 4,
             height: 4,
-            borderRadius: 4,
+            borderRadius: curva(4),
             backgroundColor: T.accent
-          }} />}{tieneEvaluacion && <View style={{ position: 'absolute', bottom: 0, right: 0, minWidth: evaluacionesDia.length > 1 ? 9 : 4, height: 4, borderRadius: 3, backgroundColor: T.orange, alignItems: 'center', justifyContent: 'center' }}>{evaluacionesDia.length > 1 && <Text style={{ color: 'white', fontSize: 4, lineHeight: 4, fontWeight: '800' }}>{evaluacionesDia.length > 9 ? '9+' : evaluacionesDia.length}</Text>}</View>}{festivo && <View style={{ position: 'absolute', top: 1, right: 1, width: 4, height: 4, borderRadius: 3, backgroundColor: T.danger }} />}</View>}</Pressable>;
+          }} />}{tieneEvaluacion && <View style={{ position: 'absolute', bottom: 0, right: 0, minWidth: evaluacionesDia.length > 1 ? 9 : 4, height: 4, borderRadius: curva(3), backgroundColor: T.orange, alignItems: 'center', justifyContent: 'center' }}>{evaluacionesDia.length > 1 && <Text style={{ color: 'white', fontSize: 4, lineHeight: 4, fontWeight: '800' }}>{evaluacionesDia.length > 9 ? '9+' : evaluacionesDia.length}</Text>}</View>}{festivo && <View style={{ position: 'absolute', top: 1, right: 1, width: 4, height: 4, borderRadius: curva(3), backgroundColor: T.danger }} />}</View>}</Pressable>;
     })}</View>;
 }

@@ -1,8 +1,9 @@
 import { tr } from '../i18n';
 // Piezas visuales pequeñas y reutilizables.
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
+import { curva } from '../datos/curva';
 
 const prefiereMovimientoReducido = () => (typeof document !== 'undefined' && document.documentElement.dataset.studyReduceMotion === 'true')
   || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
@@ -86,7 +87,7 @@ export function BotonNavegacion({
     style={[{
       width: 36,
       height: 36,
-      borderRadius: 12,
+      borderRadius: curva(12),
       backgroundColor: T.panel2,
       alignItems: 'center',
       justifyContent: 'center'
@@ -97,15 +98,27 @@ export function BotonNavegacion({
 export function BotonIcono({
   children,
   onPress,
+  etiqueta,
   style
 }) {
-  return <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={onPress} style={[{
+  return <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} dataSet={{ studyPlainButton: true }} onPress={onPress} style={[{
     width: 38,
     height: 38,
-    borderRadius: 13,
+    borderRadius: curva(13),
     alignItems: 'center',
     justifyContent: 'center'
   }, style]}>{children}</Pressable>;
+}
+
+// Acción de una fila o de una sección: gris en reposo y con color al apuntarla.
+export function BotonAccion({ T, etiqueta, Icono, peligro, style, ...resto }) {
+  const [activo, setActivo] = useState(false);
+  const color = peligro ? T.danger : T.accent;
+  return <Pressable accessibilityRole="button" accessibilityLabel={etiqueta} dataSet={{ studyPlainButton: true }} {...resto}
+    onHoverIn={() => setActivo(true)} onHoverOut={() => setActivo(false)} onFocus={() => setActivo(true)} onBlur={() => setActivo(false)}
+    style={[{ width: 26, height: 26, borderRadius: curva(8), alignItems: 'center', justifyContent: 'center' }, style]}>
+    <Icono size={14} color={activo ? color : T.muted} />
+  </Pressable>;
 }
 
 export function Etiqueta({
@@ -141,13 +154,13 @@ export function CasillaVerificacion({
   return <View style={{
     width: 20,
     height: 20,
-    borderRadius: 6,
+    borderRadius: curva(6),
     borderWidth: 1.5,
     borderColor: checked ? T.accent : T.line,
     backgroundColor: checked ? T.accent : 'transparent',
     alignItems: 'center',
     justifyContent: 'center'
-  }}>{checked && <Check size={13} color="white" />}</View>;
+  }}>{checked && <Check size={13} color={T.onAccent} />}</View>;
 }
 
 // Pestañas subrayadas: el mismo aspecto en todas las ventanas.

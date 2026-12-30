@@ -29,7 +29,8 @@ const validarNotas = (notas, etiqueta) => {
     if (nota.contenido !== undefined && typeof nota.contenido !== 'string') {
       throw new Error(tr('{0} {1} tiene un contenido de nota inválido.', etiqueta, indice + 1));
     }
-    if (typeof nota.contenido === 'string' && new Blob([nota.contenido]).size > MAX_BYTES_NOTA) {
+    // Las imágenes incrustadas no cuentan: la app permite varias por apunte y ya las limita el tamaño total.
+    if (typeof nota.contenido === 'string' && new Blob([nota.contenido.replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, '')]).size > MAX_BYTES_NOTA) {
       throw new Error(tr('{0} {1} supera el límite de 12 MB.', etiqueta, indice + 1));
     }
   }

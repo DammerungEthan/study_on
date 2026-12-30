@@ -155,5 +155,16 @@
   "No se pudo guardar el cambio.": "Impossible d’enregistrer la modification.",
   "Guardar archivo": "Enregistrer le fichier",
   "La contraseña debe tener entre 8 y 200 caracteres.": "Le mot de passe doit contenir de 8 à 200 caractères.",
-  "Solo la ventana principal puede cambiar los mazos.": "Seule la fenêtre principale peut modifier les paquets."
+  "Solo la ventana principal puede cambiar los mazos.": "Seule la fenêtre principale peut modifier les paquets.",
+  "Materias": "Matières",
+  "Apuntes": "Notes",
+  "Mazos": "Paquets",
+  "Tarjetas": "Cartes",
+  "Proyectos": "Projets",
+  "Tareas": "Tâches",
+  "Evaluaciones": "Évaluations",
+  "Sesiones de estudio": "Séances d’étude",
+  "Se perderán los datos actuales de este equipo": "Les données actuelles de cet ordinateur seront perdues",
+  "Solo se recuperan si tienes un respaldo.": "Récupérables uniquement avec une sauvegarde.",
+  "Reemplazar todo": "Tout remplacer"
 }

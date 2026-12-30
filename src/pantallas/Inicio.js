@@ -6,13 +6,14 @@ import { calcularDesplazamientoTimeline } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
 import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X } from 'lucide-react-native';
+import { Activity, ArchiveRestore, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Flame, History, Layers3, ListTodo, Menu, Pencil, Plus, Timer, Trash2, X, LayoutDashboard } from 'lucide-react-native';
 import { colorProyecto, diaDelAnio, diasEnAnio, diasEntre, fechaCorta, fechaKey, fechaValida, horaTexto, id, inicial, CLAVE_ALMACENAMIENTO, pad, PALETAS, parseFecha, tituloMes } from '../datos/constantes';
 import { validarBloqueProyecto, validarProyecto } from '../datos/validacionesProyectos';
 import { desvincularRegistrosProyecto } from '../datos/eliminacionProyecto';
-import { desvincularAsignaturas, resumirEliminacionAsignaturas } from '../datos/desvincularAsignaturas';
+import { desvincularAsignaturas } from '../datos/desvincularAsignaturas';
+import { resumirBorradoMaterias, resumirBorradoProyecto, resumirTodo } from '../datos/resumenBorrado';
 import { eliminarTareaConVinculos } from '../datos/eliminacionTarea';
-import { cargarDatos, guardarDatos, guardarDatosConContenidos, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
+import { cargarDatos, guardarDatos, guardarDatosConContenidos, recolectarImagenesHuerfanas, guardarVersion, leerUltimaVersionValida, limpiarEspejo, exportarRespaldo, importarRespaldo, leerClave, escribirClave, borrarClave, leerContenidoNota, guardarContenidoNota, guardarContenidosNotasEnLote, borrarContenidoNota, incluirContenidosNotas, separarImagenesDeNota, restaurarContenidosRespaldo } from '../datos/almacenamiento';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
 import { MAX_BYTES_RESPALDO, mensajeErrorImportacionRespaldo } from '../datos/validacionRespaldo';
 import { cifrarRespaldo } from '../datos/cifradoRespaldo';
@@ -20,12 +21,12 @@ import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../dato
 import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { prepararAudioTemporizador, reproducirTonoTemporizador } from '../datos/sonidoTemporizador';
 import { ESTILOS_BASE } from '../datos/estilos';
-import { CasillaVerificacion, BotonNavegacion, ContenidoDeslizable, estiloPestana } from '../componentes/ElementosBase';
+import { BotonAccion, CasillaVerificacion, BotonNavegacion, ContenidoDeslizable, estiloPestana } from '../componentes/ElementosBase';
 import { CuadriculaCalendario } from '../componentes/Calendario';
 import { BloqueTimelineArrastrable, EventoSemanalArrastrable } from '../componentes/BloquesArrastrables';
 import { TemporizadorEncabezado } from '../componentes/Temporizador';
 import { ReproductorMusica } from '../componentes/ReproductorMusica';
-import { PanelSemestres } from '../componentes/Semestres';
+import { ColumnaMaterias } from '../componentes/Semestres';
 import { PanelSeguimientoSemanal } from '../componentes/PanelSeguimientoSemanal';
 import { PanelHoy } from '../componentes/PanelHoy';
 import { recomendarEstudio } from '../datos/planEstudio';
@@ -46,13 +47,15 @@ import { Divisor, useAnchos } from '../componentes/Divisor';
 import { GraficaSemana } from '../componentes/GraficaSemana';
 import { PanelUniversidad } from '../componentes/PanelUniversidad';
 import { MapaCalorEstudio } from '../componentes/MapaCalorEstudio';
+import { ColumnaProyectos } from '../componentes/ColumnaProyectos';
 import { DetalleProyectoUniversitario } from '../componentes/DetalleProyectoUniversitario';
 import { CampoFecha } from '../componentes/CampoFecha';
 import { obtenerFestivosColombia } from '../datos/festivosColombia';
 import { useCalificaciones } from '../ganchos/useCalificaciones';
-import { guardarAntesDeAplicar, guardarAntesDeCerrar } from '../datos/flujoPersistencia';
+import { guardarAntesDeAplicar, guardarAntesDeCerrar, guardarNotaPendiente } from '../datos/flujoPersistencia';
 import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, deshacerCalificacion, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, obtenerPreguntasAprender, obtenerPreguntasVencidas, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
 import { actualizarSerieEventosCalendario, crearSerieEventosCalendario, eliminarEventoCalendario, validarEventoCalendario, MAX_EVENTOS_CALENDARIO, COLOR_EVENTO_PREDETERMINADO } from '../datos/eventosCalendario';
+import { curva } from '../datos/curva';
 const ICONOS_METRICAS = { anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame };
 const mensajePersistencia = codigo => ({
   espacio: tr('No se guardaron los últimos cambios porque el almacenamiento está lleno. Libera espacio y vuelve a intentarlo; conserva el borrador abierto.'),
@@ -94,6 +97,8 @@ export default function Inicio() {
   const [estadoGuardado, setEstadoGuardado] = useState(tr('Guardado'));
   const [cerrandoApp, setCerrandoApp] = useState(false);
   const [contenidosNotas, setContenidosNotas] = useState({});
+  // Cambia al importar un respaldo, para que el editor abierto muestre lo importado.
+  const [versionContenidos, setVersionContenidos] = useState(0);
   const [confirmacion, setConfirmacion] = useState(null);
   const [aviso, setAviso] = useState('');
   const entradaRespaldoRef = useRef(null);
@@ -105,6 +110,8 @@ export default function Inicio() {
     reanudarTemporizador
   } = useTemporizador();
   const iniciarTemporizadorConAudio = useCallback((...argumentos) => {
+    // Solo hay un reloj: sin este aviso el segundo inicio se ignoraba en silencio.
+    if (temporizadorActualRef.current) { setAviso(tr('Ya hay un temporizador en marcha. Detenlo antes de empezar otro.')); return; }
     if (argumentos[1] === 'countdown') prepararAudioTemporizador().catch(error => { console.warn('No se pudo preparar el audio del temporizador.', error?.name || 'Error'); setAviso(tr('El temporizador seguirá activo, pero no se pudo preparar el sonido de fin.')); });
     iniciarTemporizador(...argumentos);
   }, [iniciarTemporizador]);
@@ -305,6 +312,8 @@ export default function Inicio() {
             contenidos[nota.id] = typeof contenido === 'string' ? contenido : '';
           }
           setContenidosNotas(contenidos);
+          // Aún no hay ningún editor abierto: es el momento de borrar imágenes sin uso.
+          void recolectarImagenesHuerfanas(CLAVE_ALMACENAMIENTO);
           const datosCargados = normalizarDatos(bruto);
           if (Object.keys(contenidosSinMigrar).length) {
             datosCargados.semestres = datosCargados.semestres.map(s => ({
@@ -530,11 +539,13 @@ export default function Inicio() {
     if (nodo.scrollLeft !== undefined) nodo.scrollLeft = posicion;
     return undefined;
   }, [anioTimeline, fecha, paginaActiva, revisionTimeline, anchoTimeline, anchoNombresTimeline, ancho]);
-  const pedirConfirmacion = (titulo, mensaje, accion, etiqueta) => setConfirmacion({
+  // Con `extra.doble` el borrado pide un segundo paso y muestra lo que se pierde.
+  const pedirConfirmacion = (titulo, mensaje, accion, etiqueta, extra) => setConfirmacion({
     titulo,
     mensaje,
     accion,
-    etiqueta
+    etiqueta,
+    ...extra
   });
   const actualizarDato = (key, val) => setDatos(d => ({
     ...d,
@@ -560,6 +571,12 @@ export default function Inicio() {
     });
   };
   const seleccionarSemestre = semestreActivoId => actualizarDato('semestreActivoId', semestreActivoId);
+  const cambiarSemestre = (semestreId, cambios) => setDatos(prev => ({ ...prev, semestres: (prev.semestres || []).map(semestre => semestre.id === semestreId ? { ...semestre, ...cambios } : semestre) }));
+  const avisoBorradoMaterias = r => ({
+    doble: true,
+    sePierde: [[tr('Materias'), r.materias], [tr('Apuntes'), r.apuntes], [tr('Apuntes en la papelera'), r.papelera], [tr('Carpetas'), r.carpetas], [tr('Calificaciones'), r.calificaciones]],
+    seConserva: [[tr('Mazos (quedan sin materia)'), r.mazos], [tr('Tarjetas'), r.tarjetas], [tr('Proyectos'), r.proyectos], [tr('Tareas'), r.tareas], [tr('Evaluaciones'), r.evaluaciones], [tr('Eventos'), r.eventos], [tr('Sesiones de estudio'), r.sesiones]]
+  });
   const eliminarSemestre = semestre => {
     if (!semestre?.id || !semestres.some(actual => actual.id === semestre.id)) {
       setAviso(tr('No se encontró el semestre que intentas eliminar.'));
@@ -568,8 +585,8 @@ export default function Inicio() {
     const asignaturasDelSemestre = semestre.asignaturas || [];
     const idsAsignaturas = new Set(asignaturasDelSemestre.map(asignatura => asignatura.id));
     const idsNotas = asignaturasDelSemestre.flatMap(asignatura => [...(asignatura.notas || []), ...(asignatura.notasEliminadas || [])].map(nota => nota.id).filter(Boolean));
-    const resumen = resumirEliminacionAsignaturas(datos, idsAsignaturas);
-    pedirConfirmacion(tr('Eliminar semestre'), tr('Se eliminará “{0}”: {1} materias y {2} apuntes (incluidas sus imágenes). Se conservarán desvinculados {3} tareas, {4} evaluaciones, {5} eventos, {6} proyectos y {7} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.', semestre.nombre, resumen.asignaturas, resumen.notas, resumen.tareas, resumen.evaluaciones, resumen.eventos, resumen.proyectos, resumen.sesiones), () => {
+    const resumen = resumirBorradoMaterias(datos, idsAsignaturas);
+    pedirConfirmacion(tr('Eliminar semestre'), tr('Se eliminará “{0}” con sus materias.', semestre.nombre), () => {
       for (const notaId of idsNotas) {
         clearTimeout(temporizadoresNotasRef.current[notaId]);
         delete temporizadoresNotasRef.current[notaId];
@@ -594,7 +611,7 @@ export default function Inicio() {
         ? { ...actual, target: { ...actual.target, asignaturaId: null } }
         : actual);
       setAsignaturaAbierta(actual => actual && idsAsignaturas.has(actual.asignaturaId) ? null : actual);
-    });
+    }, undefined, avisoBorradoMaterias(resumen));
   };
   const agregarAsignatura = (semestreId, nombre) => actualizarDato('semestres', (datos.semestres || []).map(s => s.id === semestreId ? {
     ...s,
@@ -634,8 +651,8 @@ export default function Inicio() {
     const asignatura = semestres.flatMap(s => s.asignaturas || []).find(a => a.id === asignaturaId);
     const notaIds = [...(asignatura?.notas || []), ...(asignatura?.notasEliminadas || [])].map(nota => nota.id).filter(Boolean);
     if (!notaIds.length && asignatura && typeof asignatura.apuntes === 'string') notaIds.push(`nota-anterior-${asignatura.id || 'sin-id'}`);
-    const resumen = resumirEliminacionAsignaturas(datos, new Set([asignaturaId]));
-    pedirConfirmacion(tr('Eliminar asignatura'), tr('Se eliminará “{0}” y {1} apuntes (incluidas sus imágenes). Se conservarán desvinculados {2} proyectos, {3} tareas, {4} evaluaciones, {5} eventos y {6} sesiones. Las tarjetas se conservarán sin materia y podrán reasignarse. Esta acción no se puede deshacer.', asignatura?.nombre || tr('esta asignatura'), resumen.notas, resumen.proyectos, resumen.tareas, resumen.evaluaciones, resumen.eventos, resumen.sesiones), () => {
+    const resumen = resumirBorradoMaterias(datos, [asignaturaId]);
+    pedirConfirmacion(tr('Eliminar asignatura'), tr('Se eliminará “{0}”.', asignatura?.nombre || tr('Esta materia')), () => {
       ejecutarEliminarAsignatura(semestreId, asignaturaId, notaIds);
       setTemporizador(actual => actual?.target?.asignaturaId === asignaturaId
         ? { ...actual, target: { ...actual.target, asignaturaId: null } }
@@ -652,7 +669,7 @@ export default function Inicio() {
       });
       Promise.all(notaIds.map(notaId => borrarContenidoNota(CLAVE_ALMACENAMIENTO, notaId)))
         .catch(error => { console.error('No se pudieron limpiar las notas de la asignatura eliminada.', error?.name || 'Error'); setAviso(tr('La asignatura se eliminó, pero algunos datos de sus notas no se pudieron limpiar. Revisa espacio y permisos del almacenamiento local.')); });
-    });
+    }, undefined, avisoBorradoMaterias(resumen));
   };
   // Datos derivados y estadísticas del tablero.
   const {
@@ -778,6 +795,13 @@ export default function Inicio() {
       completarCuentaAtras(detalle);
     });
   }, [completarCuentaAtras]);
+  // Entrar y salir del campo no debe cambiar la sesión: solo se guarda un número distinto y válido.
+  const guardarMinutosRegistro = (registro, campo) => {
+    const actuales = Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60));
+    const minutos = Number(campo.value);
+    if (!Number.isInteger(minutos) || minutos < 1 || minutos > 1440) { campo.value = String(actuales); return; }
+    if (minutos !== actuales) actualizarRegistro(registro.id, { segundos: minutos * 60, minutos });
+  };
   const actualizarRegistro = (registroId, cambios) => setDatos(prev => ({
     ...prev,
     registros: (prev.registros || []).map(registro => registro.id === registroId ? {
@@ -805,7 +829,8 @@ export default function Inicio() {
   };
   const exportarRespaldoLocal = async clave => {
     try {
-      const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true);
+      let imagenesPerdidas = 0;
+      const datosConNotas = await incluirContenidosNotas(datos, CLAVE_ALMACENAMIENTO, contenidosPendientesRef.current, true, () => { imagenesPerdidas += 1; });
       const enClaro = exportarRespaldo(datosConNotas);
       const contenido = clave ? await cifrarRespaldo(enClaro, clave) : enClaro;
       const nombre = `study-on-respaldo-${fechaKey(new Date())}.json`;
@@ -836,6 +861,7 @@ export default function Inicio() {
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
       setEstadoGuardado(tr('Respaldo exportado'));
+      if (imagenesPerdidas) setAviso(tr('Respaldo exportado. {0} imagen(es) de tus apuntes ya no estaban disponibles y no se incluyeron.', imagenesPerdidas));
       return { exportado: true };
     } catch (error) {
       console.error('No se pudo exportar el respaldo local.', error?.name || 'Error');
@@ -856,6 +882,12 @@ export default function Inicio() {
     }
   };
   const aplicarDatosRespaldo = async paquete => {
+    // Lo que se está escribiendo se guarda antes; si no, pisaría lo importado.
+    if (document.activeElement?.isContentEditable) document.activeElement.blur();
+    for (const notaId of Object.keys(contenidosPendientesRef.current)) {
+      clearTimeout(temporizadoresNotasRef.current[notaId]);
+      await guardarNotaPendiente(contenidosPendientesRef.current, notaId, (nota, texto) => guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota, texto));
+    }
     const restaurado = await restaurarContenidosRespaldo(paquete, {
       clave: CLAVE_ALMACENAMIENTO,
       sanitizar: sanitizarHtmlNotas,
@@ -873,6 +905,7 @@ export default function Inicio() {
       throw error;
     }
     setContenidosNotas(restaurado.contenidos);
+    setVersionContenidos(actual => actual + 1);
     setDatos(datosRestaurados);
     setEstadoGuardado(tr('Respaldo importado; guardando…'));
   };
@@ -939,22 +972,8 @@ export default function Inicio() {
     setModal('');
   };
   const eliminarProyecto = proyecto => {
-    const bloquesProyecto = proyecto.bloques || [];
-    const notasActivas = proyecto.notas || [];
-    const notasPapelera = proyecto.notasEliminadas || [];
-    const carpetasNotas = proyecto.carpetasNotas || [];
-    const enlacesProyecto = proyecto.enlaces || [];
-    const tarjetasProyecto = (datos.preguntasEstudio || []).filter(tarjeta => tarjeta.proyectoId === proyecto.id).length;
-    const repasosProyecto = (datos.historialRepasosEstudio || []).filter(evento => evento.proyectoId === proyecto.id).length;
-    const cantidadSubtareas = bloquesProyecto.reduce((total, bloque) => total + (bloque.subtareas || []).length, 0);
-    const { cantidad: cantidadRegistros } = desvincularRegistrosProyecto(datos.registros, proyecto);
-    const detalle = [
-      `${bloquesProyecto.length} bloques y ${cantidadSubtareas} subtareas`,
-      `${notasActivas.length} apuntes y ${notasPapelera.length} apuntes en papelera, incluidas sus imágenes`,
-      `${carpetasNotas.length} carpetas y ${enlacesProyecto.length} enlaces`,
-      `${tarjetasProyecto} tarjetas conservadas y ${repasosProyecto} repasos preservados para reasignar`
-    ].join('; ');
-    pedirConfirmacion(tr('Eliminar proyecto'), tr('¿Eliminar “{0}”? Se borrarán {1}. {2} registros de estudio se conservarán, pero quedarán desvinculados del proyecto. Esta acción no se puede deshacer.', proyecto.nombre, detalle, cantidadRegistros), async () => {
+    const r = resumirBorradoProyecto(datos, proyecto, desvincularRegistrosProyecto(datos.registros, proyecto).cantidad);
+    pedirConfirmacion(tr('Eliminar proyecto'), tr('Se eliminará “{0}”.', proyecto.nombre), async () => {
     const bloques = proyecto.bloques || [];
     const bloquesIds = new Set(bloques.map(bloque => bloque.id));
     const eliminacionesNotasProyecto = [...(proyecto.notas || []), ...(proyecto.notasEliminadas || [])].map(nota => {
@@ -986,6 +1005,10 @@ export default function Inicio() {
         }
       };
     });
+    }, undefined, {
+      doble: true,
+      sePierde: [[tr('Bloques'), r.bloques], [tr('Subtareas'), r.subtareas], [tr('Apuntes'), r.apuntes], [tr('Apuntes en la papelera'), r.papelera], [tr('Carpetas'), r.carpetas], [tr('Enlaces'), r.enlaces]],
+      seConserva: [[tr('Mazos (quedan sin proyecto)'), r.mazos], [tr('Tarjetas'), r.tarjetas], [tr('Repasos'), r.repasos], [tr('Sesiones de estudio'), r.sesiones]]
     });
   };
   const agregarBloque = (proyecto = null, date = fecha) => {
@@ -1088,19 +1111,24 @@ export default function Inicio() {
     });
     setModal('');
   };
+  const revisarTarea = v => {
+    const texto = String(v.texto || '').trim();
+    if (!texto) { setAviso(tr('Escribe qué necesitas hacer.')); return null; }
+    if (v.fecha && !fechaValida(v.fecha)) { setAviso(tr('La tarea necesita una fecha válida (AAAA-MM-DD).')); return null; }
+    const minutos = v.minutos === '' || v.minutos === undefined ? 25 : Number(v.minutos);
+    if (!Number.isInteger(minutos) || minutos < 1 || minutos > 1440) { setAviso(tr('Escribe un número entero entre 1 y 1.440.')); return null; }
+    return { ...v, texto, fecha: v.fecha || fecha, minutos };
+  };
   const agregarTarea = v => {
-    if (!v.texto?.trim()) return;
-    if (v.fecha && !fechaValida(v.fecha)) {
-      setAviso(tr('La tarea necesita una fecha válida (AAAA-MM-DD).'));
-      return;
-    }
-    actualizarDato('tareas', [...datos.tareas, {
-      ...v,
-      id: id(),
-      fecha: v.fecha || fecha,
-      minutos: Number(v.minutos) || 25,
-      hecha: false
-    }]);
+    const tarea = revisarTarea(v);
+    if (!tarea) return;
+    actualizarDato('tareas', [...datos.tareas, { ...tarea, id: id(), hecha: false }]);
+    setModal('');
+  };
+  const editarTarea = v => {
+    const tarea = revisarTarea(v);
+    if (!tarea) return;
+    actualizarDato('tareas', datos.tareas.map(actual => actual.id === tarea.id ? { ...actual, ...tarea } : actual));
     setModal('');
   };
   const agregarEventoSemanal = (date, hour, asignaturaId = null) => {
@@ -1280,11 +1308,11 @@ export default function Inicio() {
     }}><View style={{
         flexDirection: 'row',
         gap: 7
-      }}>{proyectosTimeline.map(p => <View key={p.id} style={{
+      }}>{(!compacto && anchoAdaptable - anchoNavegacion >= 720 ? [] : proyectosTimeline).map(p => <View dataSet={{ studyZona: true }} key={p.id} style={{
           flexDirection: 'row',
           alignItems: 'center',
           gap: 5,
-          borderRadius: 9,
+          borderRadius: curva(9),
           borderWidth: 1,
           borderColor: T.line,
           backgroundColor: T.panel2,
@@ -1302,14 +1330,14 @@ export default function Inicio() {
           }}><View style={{
               width: 5,
               height: 17,
-              borderRadius: 4,
+              borderRadius: curva(4),
               backgroundColor: c(p.color, T)
             }} /><Text numberOfLines={1} style={{
               maxWidth: 105,
               color: T.text,
               fontSize: 12,
               fontWeight: '700'
-            }}>{p.nombre}</Text></Pressable>{p.archivado ? <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={tr('Restaurar proyecto {0}', p.nombre)} title={tr('Restaurar proyecto')} onPress={() => archivarProyectoUniversidad(p, false)}><ArchiveRestore size={12} color={T.accent} /></Pressable> : <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} onPress={() => agregarBloque(p)} accessibilityLabel={tr('Agregar bloque a {0}', p.nombre)}><Plus size={12} color={T.muted} /></Pressable>}<Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} hitSlop={6} accessibilityLabel={tr('Eliminar proyecto {0}', p.nombre)} onPress={() => eliminarProyecto(p)}><Trash2 size={12} color={T.danger} /></Pressable></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
+            }}>{p.nombre}</Text></Pressable>{p.archivado ? <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Restaurar proyecto {0}', p.nombre)} Icono={ArchiveRestore} onPress={() => archivarProyectoUniversidad(p, false)} hitSlop={6} /></View> : <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Agregar bloque a {0}', p.nombre)} Icono={Plus} onPress={() => agregarBloque(p)} hitSlop={6} /></View>}<View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Eliminar proyecto {0}', p.nombre)} Icono={Trash2} onPress={() => eliminarProyecto(p)} peligro hitSlop={6} /></View></View>)}</View></ScrollView><ScrollView ref={referenciaTimeline} horizontal showsHorizontalScrollIndicator style={{
       flexGrow: 0
     }}><ContenidoDeslizable clave={anioTimeline} sentido={direccionAnioTimeline.current}><View onLayout={evento => setAnchoTimeline(evento.nativeEvent.layout.width)} style={{
           width: anchoNombresTimeline + 24 + diasTimeline.length * 24
@@ -1364,7 +1392,7 @@ export default function Inicio() {
               backgroundColor: pi % 2 ? T.panel : T.bg + '33'
             }}>{diasTimeline.map(d => {
                 const day = parseFecha(d.key);
-                return <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={d.key} disabled={p.archivado === true} onPress={() => agregarBloque(p, d.key)} style={{
+                return <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={d.key} disabled={p.archivado === true} onPress={() => agregarBloque(p, d.key)} tabIndex={-1} accessibilityLabel={`${tr('Agregar bloque a {0}', p.nombre)}: ${d.key}`} style={{
                   position: 'absolute',
                   left: diaDelAnio(d.key, anioTimeline) * 24,
                   width: 24,
@@ -1407,18 +1435,17 @@ export default function Inicio() {
   };
   // Acepta el mazo o la materia o el proyecto al que está vinculado; sin él, vuelve al último abierto.
   const mazoAbiertoRef = useRef(null);
+  const mazoPorCrearRef = useRef(null);
   const abrirMazos = idOrigen => {
     const mazos = datosActualesRef.current.mazosEstudio || [];
     const mazo = idOrigen && (mazos.find(item => item.id === idOrigen) || mazos.find(item => item.vinculoId === idOrigen));
     if (mazo) mazoAbiertoRef.current = mazo.id;
+    // «Crear mazo para …» abre el formulario ya vinculado, no el último mazo visto.
+    const materia = !mazo && asignaturasTodas.find(item => item.id === idOrigen);
+    mazoPorCrearRef.current = materia ? { tipo: 'asignatura', id: materia.id, nombre: materia.nombre } : null;
     seleccionarPagina('mazos');
   };
-  const abrirMazoProyecto = proyecto => abrirMazos(proyecto.id);
   const abrirApuntesProyecto = (proyecto, notaId = null, crear = undefined) => setAsignaturaAbierta({ proyectoId: proyecto.id, notaId, crear });
-  const panelSemestres = <PanelSemestres semestres={semestres} mazosEstudio={datos.mazosEstudio || []} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirMazos} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
-    asignaturaId: idAsignatura,
-    notaId: null
-  })} onCrearNota={crearNotaEnAsignatura} />;
   function abrirDetalleBloque(b, p) {
     setSeleccion({
       ...b,
@@ -1472,7 +1499,7 @@ export default function Inicio() {
         paddingVertical: 5,
         borderTopWidth: 1,
         borderColor: T.line
-      }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Semana del') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length}{' ' + tr('sesiones')}</Text><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} style={{
+      }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Semana del') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length}{' ' + tr('sesiones')}</Text><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} dataSet={{ studyZona: true }} style={{
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -1481,44 +1508,34 @@ export default function Inicio() {
         borderTopWidth: 1,
         borderColor: T.line,
         paddingVertical: 8
-      }}><View style={{ width: 190, flexShrink: 0 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orangeText, fontSize: 12 }}>{tr('Original inválida:') + ' '}{registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 12, padding: 4, backgroundColor: T.panel2, borderRadius: 5 }} /></View><View style={{ flex: 1, minWidth: 160, gap: 2 }}><Text style={{
+      }}><View style={{ width: 190, flexShrink: 0 }}>{registro.fechaOriginalInvalida && <Text numberOfLines={2} style={{ color: T.orangeText, fontSize: 12 }}>{tr('Original inválida:') + ' '}{registro.fechaOriginalInvalida}</Text>}<CampoFecha value={registro.fecha || ''} onChange={valor => guardarFechaRegistro(registro, valor)} T={T} compact style={{ color: T.muted, fontSize: 12, padding: 4, backgroundColor: T.panel2, borderRadius: curva(5) }} /></View><View style={{ flex: 1, minWidth: 160, gap: 2 }}><Text style={{
           color: T.text,
           fontSize: 12
-        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || tr('Sesión de estudio')}</Text><Pressable dataSet={{ studySessionSubjectButton: true }} onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel={tr('Cambiar asignatura de esta sesión')} style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accentText, fontSize: 12 }}>{asignaturaRegistro(registro)?.nombre || tr('Sin asignatura')}{' ' + tr('· cambiar')}</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin asignatura')}</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" onSubmitEditing={e => actualizarRegistro(registro.id, {
-          segundos: Math.max(1, Number(e.nativeEvent.text) || 1) * 60
-        })} onBlur={e => {
-          const segundos = Math.max(1, Number(e.nativeEvent.text) || 1) * 60;
-          if (segundos !== registro.segundos) actualizarRegistro(registro.id, {
-            segundos,
-            minutos: Math.round(segundos / 60)
-          });
-        }} style={{
+        }} numberOfLines={1}>{proyectosPorId.get(registro.proyectoId)?.nombre || tareasPorId.get(registro.tareaId)?.texto || tr('Sesión de estudio')}</Text><Pressable dataSet={{ studySessionSubjectButton: true }} onPress={() => setRegistroAsignaturaAbierta(actual => actual === registro.id ? null : registro.id)} accessibilityRole="button" accessibilityLabel={tr('Cambiar asignatura de esta sesión')} style={{ alignSelf: 'flex-start', paddingVertical: 2 }}><Text style={{ color: T.accentText, fontSize: 12 }}>{asignaturaRegistro(registro)?.nombre || tr('Sin asignatura')}{' ' + tr('· cambiar')}</Text></Pressable>{registroAsignaturaAbierta === registro.id && <ScrollView horizontal showsHorizontalScrollIndicator style={{ maxWidth: 200 }}><View style={{ flexDirection: 'row', gap: 4, paddingVertical: 2 }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => asignarMateriaRegistro(registro, null)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: curva(5), backgroundColor: T.panel2 }}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin asignatura')}</Text></Pressable>{asignaturasParaRegistros.map(asignatura => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={asignatura.id} onPress={() => asignarMateriaRegistro(registro, asignatura.id)} style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: curva(5), backgroundColor: T.panel2 }}><Text style={{ color: T.text, fontSize: 12 }}>{asignatura.nombre} · {asignatura.semestreNombre}</Text></Pressable>)}</View></ScrollView>}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}><TextInput key={`${registro.id}-${registro.segundos}`} defaultValue={String(Math.max(1, Math.round((registro.segundos || (registro.minutos || 0) * 60) / 60)))} keyboardType="number-pad" accessibilityLabel={tr('Minutos')} maxLength={4} onBlur={e => guardarMinutosRegistro(registro, e.target)} onSubmitEditing={e => guardarMinutosRegistro(registro, e.target)} style={{
           width: 47,
           color: T.text,
           fontSize: 12,
           padding: 4,
           backgroundColor: T.panel2,
-          borderRadius: 5
+          borderRadius: curva(5)
         }} /><Text style={{
           color: T.muted,
           fontSize: 12
-      }}>{tr('min')}</Text><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => eliminarRegistro(registro.id)} accessibilityLabel={tr('Eliminar sesión registrada')} style={{
-          padding: 4
-        }}><Trash2 size={12} color={T.danger} /></Pressable></View></View>)}</View>)}</ScrollView></View> : null;
+      }}>{tr('min')}</Text><View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Eliminar sesión registrada')} Icono={Trash2} onPress={() => eliminarRegistro(registro.id)} peligro /></View></View></View>)}</View>)}</ScrollView></View> : null;
 
-  const panelTareas = <View style={{ flex: 1, minHeight: 0 }}>
+  const panelTareas = <View dataSet={{ studySeccion: true }} style={{ flex: 1, minHeight: 0 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingBottom: 9, borderBottomWidth: 1, borderColor: T.line }}>
       <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{tr('Tareas ·') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length}{' ' + tr('completadas')}</Text></View>
-      <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 12, color: T.accentText, fontWeight: '700' }}>{tr('Nueva')}</Text></Pressable>
+      <View dataSet={{ studyMas: true }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 12, color: T.accentText, fontWeight: '700' }}>{tr('Nueva')}</Text></Pressable></View>
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled showsVerticalScrollIndicator>
-      {tareasDia.map((tarea, indice) => <View key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderColor: T.line }}>
-        <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => alternarTarea(tarea)} style={{ width: 18, height: 18, borderRadius: 6, borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={12} color={T.onAccent} />}</Pressable>
+      {tareasDia.map((tarea, indice) => <View dataSet={{ studyZona: true }} key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderColor: T.line }}>
+        <Pressable accessibilityRole="checkbox" aria-checked={Boolean(tarea.hecha)} accessibilityLabel={tarea.texto} dataSet={{ studyPlainButton: true }} onPress={() => alternarTarea(tarea)} style={{ width: 18, height: 18, borderRadius: curva(6), borderWidth: 1, borderColor: tarea.hecha ? T.accent : T.line, backgroundColor: tarea.hecha ? T.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{tarea.hecha && <Check size={12} color={T.onAccent} />}</Pressable>
         <Text numberOfLines={2} style={{ flex: 1, color: tarea.hecha ? T.muted : T.text, fontSize: 12, textDecorationLine: tarea.hecha ? 'line-through' : 'none' }}>{tarea.texto}</Text>
-        <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => iniciarTemporizadorConAudio({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)}><Timer size={14} color={T.accent} /></Pressable>
+        <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Iniciar temporizador: {0}', tarea.texto)} Icono={Timer} onPress={() => iniciarTemporizadorConAudio({ tareaId: tarea.id, asignaturaId: tarea.asignaturaId }, 'countdown', tarea.minutos)} /></View>
         <Text style={{ color: T.muted, fontSize: 12 }}>{tarea.minutos}m</Text>
-        <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ ...tarea }); setModal('editarTarea'); }}><Pencil size={13} color={T.muted} /></Pressable>
-        <Pressable dataSet={{ studyPlainButton: true }} onPress={() => eliminarTarea(tarea)} accessibilityRole="button" accessibilityLabel={tr('Eliminar tarea {0}', tarea.texto)}><X size={13} color={T.muted} /></Pressable>
+        <View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Editar tarea {0}', tarea.texto)} Icono={Pencil} onPress={() => { setEdicion({ ...tarea }); setModal('editarTarea'); }} />
+        <BotonAccion T={T} etiqueta={tr('Eliminar tarea {0}', tarea.texto)} Icono={X} onPress={() => eliminarTarea(tarea)} peligro /></View>
       </View>)}
       {!tareasDia.length && <Text style={{ color: T.muted, fontSize: 12, paddingVertical: 8 }}>{tr('Sin tareas para este día.')}</Text>}
     </ScrollView>
@@ -1579,7 +1596,7 @@ export default function Inicio() {
         fontWeight: '700'
       }}>{d}</Text>)}</View><ContenidoDeslizable clave={`${mesCalendario.getFullYear()}-${mesCalendario.getMonth()}`} sentido={direccionMes.current}><CuadriculaCalendario compacto dia={mesCalendario} selectedDate={dia} T={T} datos={datos} festivos={obtenerFestivosColombia(mesCalendario.getFullYear())} evaluaciones={datos.evaluaciones || []} onSelect={d => {
         setDia(d);
-      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Festivos de Colombia')}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Evaluaciones')}</Text></View></View></View>;
+      }} /></ContenidoDeslizable><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, marginTop: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: curva(4), backgroundColor: T.danger }} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Festivos de Colombia')}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><View style={{ width: 6, height: 6, borderRadius: curva(4), backgroundColor: T.orange }} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Evaluaciones')}</Text></View></View></View>;
   // Preparación de la semana, de lunes a domingo.
   const semanaInicio = new Date(semanaVisible);
   const diasSemana = Array.from({
@@ -1710,7 +1727,7 @@ export default function Inicio() {
                 position: 'relative',
                 borderLeftWidth: 1,
                 borderColor: T.line
-              }}>{horasDia.map(h => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={h} onPress={() => agregarEventoSemanal(key, h)} style={{
+              }}>{horasDia.map(h => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={h} onPress={() => agregarEventoSemanal(key, h)} tabIndex={-1} accessibilityLabel={`${tr('Nuevo evento')}: ${key} ${pad(h)}:00`} style={{
                   height: alturaHora,
                   borderTopWidth: 1,
                   borderColor: T.line + '99'
@@ -1747,14 +1764,14 @@ export default function Inicio() {
       const claveDia = fechaKey(diaSemana);
       const eventosDia = (datos.eventosSemana || []).filter(evento => evento.fecha === claveDia).sort((a, b) => (a.horaInicio || '').localeCompare(b.horaInicio || ''));
       const festivo = festivosSemana.get(claveDia);
-      return <View key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 4, paddingVertical: 3, borderBottomWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      return <View dataSet={{ studySeccion: true }} key={claveDia} style={{ flex: 1, minHeight: 0, paddingHorizontal: 4, paddingVertical: 3, borderBottomWidth: 1, borderColor: T.line, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: compacto ? 116 : 152 }}>
           <Text numberOfLines={1} style={{ color: festivo ? T.dangerText : T.text, fontSize: 12, fontWeight: '800' }}>{new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(diaSemana)}{festivo ? ` · ${festivo}` : ''}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
           <Text numberOfLines={1} style={{ color: evento.color || T.accentText, fontSize: 12, fontWeight: '700' }}>{evento.horaInicio || tr('Todo el día')}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{evento.titulo}</Text>
         </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 12 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin eventos')}</Text>}</View>
-        <Pressable onPress={() => agregarEventoSemanal(claveDia, 9)} accessibilityRole="button" accessibilityLabel={tr('Agregar evento el {0}', claveDia)} style={{ width: 25, height: 25, alignItems: 'center', justifyContent: 'center' }}><Plus size={14} color={T.accent} /></Pressable>
+        <View dataSet={{ studyMas: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Agregar evento el {0}', claveDia)} Icono={Plus} onPress={() => agregarEventoSemanal(claveDia, 9)} /></View>
       </View>;
     })}</View>
   </View>;
@@ -1784,7 +1801,7 @@ export default function Inicio() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.updateSettingsContext) return undefined;
     const estado = { disponible: estadoGithub?.disponible === true, conectado: estadoGithub?.conectado === true, almacenamientoSeguro: estadoGithub?.almacenamientoSeguro === true, branch: estadoGithub?.branch || 'main', ultimaSincronizacion: estadoGithub?.ultimaSincronizacion || null };
-    void window.electronAPI.updateSettingsContext({ datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(error => {
+    void window.electronAPI.updateSettingsContext({ resumen: resumirTodo(datos), datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(error => {
       console.error('No se pudo actualizar el contexto de Configuración.', error?.name || 'Error');
       setAviso(tr('No se pudieron actualizar las preferencias en su ventana. Ciérrala y vuelve a abrir Configuración.'));
     });
@@ -1961,7 +1978,7 @@ export default function Inicio() {
     valor: tareaSiguiente?.texto || tr('Sin tareas pendientes'),
     detalle: tareaSiguiente ? tr('Para {0}', tareaSiguiente.fecha ? fechaCorta(tareaSiguiente.fecha) : '') : tr('Agrega una con «Nueva»'),
     Icono: ListTodo,
-    alPulsar: tareaSiguiente?.fecha ? () => setDia(parseFecha(tareaSiguiente.fecha)) : null
+    alPulsar: tareaSiguiente ? () => { if (tareaSiguiente.fecha) setDia(parseFecha(tareaSiguiente.fecha)); setEdicion({ ...tareaSiguiente }); setModal('editarTarea'); } : null
   }, {
     titulo: tr('Próxima evaluación'),
     valor: proximaEvaluacion?.titulo || tr('Ninguna programada'),
@@ -2008,8 +2025,8 @@ export default function Inicio() {
   const tareasUniversidad = useMemo(() => (datos.tareas || []).filter(tarea => idsMaterias.has(tarea.asignaturaId)).sort((a, b) => Number(a.hecha) - Number(b.hecha) || String(a.fecha).localeCompare(String(b.fecha))), [datos.tareas, idsMaterias]);
   const eventosUniversidad = useMemo(() => (datos.eventosSemana || []).filter(evento => idsMaterias.has(evento.asignaturaId)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.horaInicio || '').localeCompare(String(b.horaInicio || ''))), [datos.eventosSemana, idsMaterias]);
   const proyectosUniversidad = useMemo(() => (datos.proyectos || []).filter(proyecto => idsMaterias.has(proyecto.asignaturaId)), [datos.proyectos, idsMaterias]);
-  const crearTareaUniversidad = () => {
-    setEdicion({ texto: '', minutos: 25, asignaturaId: semestreActual?.asignaturas?.[0]?.id || null, fecha });
+  const crearTareaUniversidad = idMateria => {
+    setEdicion({ texto: '', minutos: 25, asignaturaId: idMateria || semestreActual?.asignaturas?.[0]?.id || null, fecha });
     setModal('tarea');
   };
   const crearEventoUniversidad = () => agregarEventoSemanal(fecha, 9, semestreActual?.asignaturas?.[0]?.id || null);
@@ -2021,7 +2038,6 @@ export default function Inicio() {
     setEdicion({ nombre: '', descripcion: '', color: 'accent', asignaturaId: semestreActual.asignaturas[0].id, requiereAsignatura: true });
     setModal('proyecto');
   };
-  const cantidadNotasUltimoSemestre = (semestres[semestres.length - 1]?.asignaturas || []).reduce((total, asignatura) => total + (asignatura.notas || []).length, 0);
   const materiasCompletadas = semestres.flatMap(semestre => semestre.asignaturas || []).filter(asignatura => asignatura.completada).length;
   const evaluacionesUniversidad = datos.evaluaciones || [];
   const guardarEvaluacionUniversidad = evaluacion => persistirCambioConfirmado(prev => {
@@ -2064,13 +2080,31 @@ export default function Inicio() {
     setPaginaActiva('proyectos');
     setAsignaturaAbierta(null);
   };
+  // La columna de materias manda qué muestra Universidad: el resumen o una materia.
+  const [materiaUniversidad, setMateriaUniversidad] = useState(null);
+  // Con una materia elegida aparece la tercera columna: general, mazos y sus notas.
+  const [vistaMateria, setVistaMateria] = useState({ tipo: 'general', notaId: null, crear: undefined });
+  const verEnMateria = tipo => setVistaMateria(actual => ({ ...actual, tipo, crear: undefined }));
+  const materiaElegida = semestres.flatMap(semestre => semestre.asignaturas || []).find(item => item.id === materiaUniversidad) || null;
+  const pendientesPorMateria = new Map();
+  tareasUniversidad.forEach(tarea => { if (!tarea.hecha) pendientesPorMateria.set(tarea.asignaturaId, (pendientesPorMateria.get(tarea.asignaturaId) || 0) + 1); });
+  const conMaterias = !compacto && anchoAdaptable - anchoNavegacion >= 720;
+  const columnaMaterias = ancho => <ColumnaMaterias T={T} C={C} ancho={ancho} semestres={semestres} pendientes={pendientesPorMateria} seleccionada={materiaUniversidad}
+    onResumen={() => setMateriaUniversidad(null)}
+    onElegir={(idSemestre, idMateria) => { if (idSemestre !== datos.semestreActivoId) seleccionarSemestre(idSemestre); setMateriaUniversidad(idMateria); setVistaMateria({ tipo: 'general', notaId: null, crear: undefined }); }}
+    onCrearSemestre={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura}
+    onRenombrarSemestre={(semestreId, nombre) => cambiarSemestre(semestreId, { nombre })} onPlegarSemestre={(semestreId, plegado) => cambiarSemestre(semestreId, { plegado })}
+    onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} />;
   const contenidoUniversidad = <PanelUniversidad
     T={T} C={C} compacto={compacto} semestres={semestres} materiasTotal={datos.metaMateriasTotal || 0} materiasCompletadas={materiasCompletadas}
-    cantidadNotas={cantidadNotasUltimoSemestre} tareas={tareasUniversidad} eventos={eventosUniversidad}
-    evaluaciones={evaluacionesUniversidad} proyectos={proyectosUniversidad} asignaturas={asignaturasTodas} panelSemestres={panelSemestres}
-    ancho={ancho}
+    tareas={tareasUniversidad} eventos={eventosUniversidad}
+    evaluaciones={evaluacionesUniversidad} proyectos={proyectosUniversidad} asignaturas={asignaturasTodas}
+    seleccionada={materiaUniversidad} selectorMaterias={conMaterias || materiaElegida ? null : <View style={{ maxHeight: 230, flexDirection: 'row', borderBottomWidth: 1, borderColor: T.line }}>{columnaMaterias('100%')}</View>}
+    mazosEstudio={datos.mazosEstudio || []} preguntas={datos.preguntasEstudio || []} onAbrirMazos={() => verEnMateria('mazos')}
+    onAbrirApuntes={() => setVistaMateria({ tipo: 'nota', notaId: materiaElegida?.notas?.[0]?.id || null, crear: materiaElegida?.notas?.length ? undefined : {} })}
+    onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada}
+    onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion}
     colorProyecto={colorProyecto}
-    asignaturaMasAtencion={asignaturaMasAtencion} asignaturaMenosAtencion={asignaturaMenosAtencion}
     onCambiarMetaMaterias={cambiarMetaMaterias}
     onNuevaTarea={crearTareaUniversidad} onNuevoEvento={crearEventoUniversidad}
     onNuevoProyecto={crearProyectoUniversidad} onAlternarTarea={alternarTarea}
@@ -2085,27 +2119,30 @@ export default function Inicio() {
     onEliminarProyecto={eliminarProyecto}
     onAgregarBloque={agregarBloque}
   />;
+  // Igual que en Universidad: columna de proyectos, general, mazos y sus notas.
+  const [vistaProyecto, setVistaProyecto] = useState({ id: null, tipo: 'general', notaId: null, crear: undefined });
+  const proyectoElegido = (datos.proyectos || []).find(actual => actual.id === proyectoSeleccionadoId) || null;
+  const vistaDelElegido = vistaProyecto.id === proyectoSeleccionadoId ? vistaProyecto : { id: proyectoSeleccionadoId, tipo: 'general', notaId: null, crear: undefined };
+  const verEnProyecto = cambios => setVistaProyecto({ ...vistaDelElegido, crear: undefined, ...cambios });
+  const cerrarProyecto = () => { setProyectoSeleccionadoId(null); setBloqueNotasSeleccionadoId(null); };
+  const conProyectos = !compacto && anchoAdaptable - anchoNavegacion >= 720;
+  const elegirProyecto = proyectoId => { setProyectoSeleccionadoId(proyectoId); setBloqueNotasSeleccionadoId(null); setVistaProyecto({ id: proyectoId, tipo: 'general', notaId: null, crear: undefined }); };
+  const columnaProyectos = ancho => <ColumnaProyectos T={T} ancho={ancho} proyectos={datos.proyectos || []} colorDe={color => c(color, T)} seleccionado={proyectoSeleccionadoId}
+    onResumen={cerrarProyecto} onElegir={elegirProyecto} onCrear={agregarProyecto} onEliminar={eliminarProyecto}
+    onRenombrar={(proyectoId, nombre) => actualizarDato('proyectos', datos.proyectos.map(actual => actual.id === proyectoId ? { ...actual, nombre, actualizadoEn: Date.now() } : actual))} />;
+  const detalleProyecto = proyectoElegido && <DetalleProyectoUniversitario
+    proyecto={proyectoElegido} asignaturaNombre={(datos.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === proyectoElegido.asignaturaId)?.nombre}
+    registros={datos.registros || []} mazosEstudio={datos.mazosEstudio || []} T={T} compacto={compacto} bloqueSeleccionadoId={bloqueNotasSeleccionadoId}
+    onEditar={() => { setEdicion({ ...proyectoElegido }); setModal('proyecto'); }}
+    onCompletar={completado => completarProyectoUniversidad(proyectoElegido, completado)} onArchivar={archivado => archivarProyectoUniversidad(proyectoElegido, archivado)}
+    onEliminarProyecto={() => eliminarProyecto(proyectoElegido)} onAgregarBloque={() => agregarBloque(proyectoElegido)}
+    onEditarBloque={bloque => { setEdicion({ ...bloque }); setModal('bloque'); }}
+    onCambiarSubtarea={(bloqueId, subtareaId, hecha) => actualizarBloque(bloqueId, bloque => ({ ...bloque, subtareas: (bloque.subtareas || []).map(subtarea => subtarea.id === subtareaId ? { ...subtarea, hecha } : subtarea) }))}
+    onAbrirMazoProyecto={() => verEnProyecto({ tipo: 'mazos' })}
+  />;
   const contenidoProyectos = <View style={{ gap: 10 }}>
     <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>{tr('Proyectos')}</Text></View>
-    {(() => {
-      const proyecto = (datos.proyectos || []).find(actual => actual.id === proyectoSeleccionadoId);
-      if (!proyecto) return timelineAnual;
-      const asignatura = (datos.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === proyecto.asignaturaId);
-      return <DetalleProyectoUniversitario
-        proyecto={proyecto} asignaturaNombre={asignatura?.nombre} registros={datos.registros || []} mazosEstudio={datos.mazosEstudio || []} T={T} C={C} compacto={compacto} ancho={ancho}
-        contenidosNotas={contenidosNotas} estadoGuardado={estadoGuardado} bloqueSeleccionadoId={bloqueNotasSeleccionadoId}
-        onSeleccionarBloque={bloqueId => {
-          if (bloqueId && !proyecto.bloques.some(bloque => bloque.id === bloqueId)) { setAviso(tr('El bloque ya no existe.')); return; }
-          setBloqueNotasSeleccionadoId(bloqueId || null);
-        }}
-        onBack={() => { setProyectoSeleccionadoId(null); setBloqueNotasSeleccionadoId(null); }}
-        onEditar={() => { setEdicion({ ...proyecto }); setModal('proyecto'); }}
-        onEliminarProyecto={() => eliminarProyecto(proyecto)} onAgregarBloque={() => agregarBloque(proyecto)}
-        onEditarBloque={bloque => { setEdicion({ ...bloque }); setModal('bloque'); }}
-        onCambiarSubtarea={(bloqueId, subtareaId, hecha) => actualizarBloque(bloqueId, bloque => ({ ...bloque, subtareas: (bloque.subtareas || []).map(subtarea => subtarea.id === subtareaId ? { ...subtarea, hecha } : subtarea) }))}
-        onAbrirApuntes={(notaId, crear) => abrirApuntesProyecto(proyecto, notaId, crear)} onAbrirMazoProyecto={abrirMazoProyecto}
-      />;
-    })()}
+    {timelineAnual}
   </View>;
   const abrirApunte = nota => {
     if (nota.tipo === 'proyecto') {
@@ -2164,7 +2201,7 @@ export default function Inicio() {
           setDatos(normalizarDatos(inicial));
           setCargaSegura(true);
           setEstadoGuardado(tr('Datos nuevos listos para guardar'));
-        })} style={[C.button, {
+        }, undefined, { doble: true })} style={[C.button, {
           backgroundColor: T.danger
         }]}><Text style={{
             color: T.onDanger,
@@ -2178,14 +2215,13 @@ export default function Inicio() {
     setEstadoGuardado(tr('Guardando nota…'));
     temporizadoresNotasRef.current[notaId] = setTimeout(async () => {
       const pendiente = contenidosPendientesRef.current[notaId];
+      if (pendiente === undefined) return;
       setContenidosNotas(actual => ({
         ...actual,
         [notaId]: pendiente
       }));
       try {
-        const ok = await guardarContenidoNota(CLAVE_ALMACENAMIENTO, notaId, pendiente);
-        if (!ok) throw new Error(tr('No se pudo escribir en IndexedDB ni en el almacenamiento de respaldo.'));
-        delete contenidosPendientesRef.current[notaId];
+        await guardarNotaPendiente(contenidosPendientesRef.current, notaId, (nota, texto) => guardarContenidoNota(CLAVE_ALMACENAMIENTO, nota, texto));
         const editadaEn = Date.now();
         setDatos(prev => {
           if (!(prev.proyectos || []).some(proyecto => (proyecto.notas || []).some(nota => nota.id === notaId))) {
@@ -2217,7 +2253,7 @@ export default function Inicio() {
     setAsignaturaAbierta(materia ? { asignaturaId: materia.id, notaId } : { proyectoId: proyecto.id, notaId });
   };
   const apuntes = useApuntes({
-    abierta: asignaturaAbierta, setAbierta: setAsignaturaAbierta, datos, setDatos, contenidosNotas, setContenidosNotas,
+    abierta: asignaturaAbierta, setAbierta: setAsignaturaAbierta, datos, setDatos, contenidosNotas, setContenidosNotas, versionContenidos,
     contenidosPendientesRef, temporizadoresNotasRef, actualizarContenidoNotaPorId, persistirCambioConfirmado,
     pedirConfirmacion, setAviso, setEstadoGuardado
   });
@@ -2225,11 +2261,72 @@ export default function Inicio() {
   const enApuntes = Boolean(apuntes) || paginaActiva === 'apuntes';
   const conCuadernos = enApuntes && !compacto && anchoAdaptable - anchoNavegacion >= (apuntes ? 960 : 760);
   const propietarioApuntes = asignaturaAbierta?.asignaturaId || asignaturaAbierta?.proyectoId;
+  const enMateria = paginaActiva === 'universidad' && !apuntes && Boolean(materiaElegida);
+  const apuntesMateria = enMateria ? useApuntes({
+    abierta: { asignaturaId: materiaElegida.id, notaId: vistaMateria.notaId, crear: vistaMateria.crear },
+    setAbierta: cambio => {
+      if (typeof cambio !== 'function') { setMateriaUniversidad(null); return; }
+      setVistaMateria(actual => {
+        const siguiente = cambio({ asignaturaId: materiaElegida.id, notaId: actual.notaId, crear: actual.crear });
+        const otraNota = siguiente.notaId !== actual.notaId;
+        return { tipo: otraNota ? (siguiente.notaId ? 'nota' : 'general') : actual.tipo, notaId: siguiente.notaId, crear: siguiente.crear };
+      });
+    },
+    datos, setDatos, contenidosNotas, setContenidosNotas, versionContenidos, contenidosPendientesRef, temporizadoresNotasRef, actualizarContenidoNotaPorId, persistirCambioConfirmado,
+    pedirConfirmacion, setAviso, setEstadoGuardado
+  }) : null;
+  // Sin sitio para tres columnas se oculta la de materias y queda «Atrás».
+  const verColumnaMaterias = paginaActiva === 'universidad' && !apuntes && conMaterias && (!enMateria || anchoAdaptable - anchoNavegacion >= 900);
+  const acceso = (vista, ver, tipo, texto, Icono) => <Pressable dataSet={{ studyListRow: true, studySelected: vista === tipo ? 'true' : 'false' }} onPress={() => ver(tipo)} accessibilityRole="button" aria-current={vista === tipo ? 'true' : undefined} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: curva(8) }}><Icono size={14} color={vista === tipo ? T.accent : T.muted} /><Text style={{ color: vista === tipo ? T.text : T.muted, fontSize: 12, fontWeight: vista === tipo ? '800' : '600' }}>{texto}</Text></Pressable>;
+  const accesoMateria = (tipo, texto, Icono) => acceso(vistaMateria.tipo, verEnMateria, tipo, texto, Icono);
+  const accesoProyecto = (tipo, texto, Icono) => acceso(vistaDelElegido.tipo, valor => verEnProyecto({ tipo: valor }), tipo, texto, Icono);
+  const enProyecto = paginaActiva === 'proyectos' && !apuntes && Boolean(proyectoElegido);
+  const apuntesDeProyecto = enProyecto ? useApuntes({
+    abierta: { proyectoId: proyectoElegido.id, notaId: vistaDelElegido.notaId, crear: vistaDelElegido.crear },
+    setAbierta: cambio => {
+      if (typeof cambio !== 'function') { cerrarProyecto(); return; }
+      setVistaProyecto(guardada => {
+        const actual = guardada.id === proyectoElegido.id ? guardada : vistaDelElegido;
+        const siguiente = cambio({ proyectoId: proyectoElegido.id, notaId: actual.notaId, crear: actual.crear });
+        const otraNota = siguiente.notaId !== actual.notaId;
+        return { id: proyectoElegido.id, tipo: otraNota ? (siguiente.notaId ? 'nota' : 'general') : actual.tipo, notaId: siguiente.notaId, crear: siguiente.crear };
+      });
+    },
+    datos, setDatos, contenidosNotas, setContenidosNotas, versionContenidos, contenidosPendientesRef, temporizadoresNotasRef, actualizarContenidoNotaPorId, persistirCambioConfirmado,
+    pedirConfirmacion, setAviso, setEstadoGuardado
+  }) : null;
+  const verColumnaProyectos = paginaActiva === 'proyectos' && !apuntes && conProyectos && (!enProyecto || anchoAdaptable - anchoNavegacion >= 900);
+  const vistaDeMateria = apuntesMateria && <PantallaApuntes C={C} key={materiaElegida.id} {...apuntesMateria}
+    notaId={vistaMateria.tipo === 'nota' ? apuntesMateria.notaId : null} vista={vistaMateria.tipo}
+    onSeleccionar={notaId => setVistaMateria({ tipo: 'nota', notaId, crear: undefined })}
+    onVolver={verColumnaMaterias ? null : () => setMateriaUniversidad(null)}
+    // Con la columna de materias a la vista, repetir el nombre sobra.
+    titulo={verColumnaMaterias ? null : apuntesMateria.titulo}
+    accesos={<View style={{ gap: 2 }}>{accesoMateria('general', tr('General'), LayoutDashboard)}{accesoMateria('mazos', tr('Mazos'), Layers3)}</View>}
+    panel={vistaMateria.tipo === 'general' ? <ScrollView contentContainerStyle={{ paddingHorizontal: compacto ? 4 : 12, paddingBottom: 32 }}>{contenidoUniversidad}</ScrollView>
+      : vistaMateria.tipo === 'mazos' ? <PantallaMazos key={materiaElegida.id} T={T} compacto={compacto} anchos={anchos} fuente={fuenteEstudio} estiloControles={datos.estiloControles} soloMateria={materiaElegida}
+        alAbrirNota={notaId => { if ((materiaElegida.notas || []).some(item => item.id === notaId)) setVistaMateria({ tipo: 'nota', notaId, crear: undefined }); else abrirNotaDeMazo(notaId); }} /> : null}
+    T={T} compacto={compacto} ancho={ancho - (verColumnaMaterias ? anchos.de('materias') : 0)} anchos={anchos} />;
+  const vistaDeProyecto = apuntesDeProyecto && <PantallaApuntes C={C} key={proyectoElegido.id} {...apuntesDeProyecto}
+    notaId={vistaDelElegido.tipo === 'nota' ? apuntesDeProyecto.notaId : null} vista={vistaDelElegido.tipo}
+    onSeleccionar={notaId => verEnProyecto({ tipo: 'nota', notaId })}
+    onVolver={verColumnaProyectos ? null : cerrarProyecto}
+    titulo={verColumnaProyectos ? null : apuntesDeProyecto.titulo}
+    accesos={<View style={{ gap: 2 }}>{accesoProyecto('general', tr('General'), LayoutDashboard)}{accesoProyecto('mazos', tr('Mazos'), Layers3)}</View>}
+    panel={vistaDelElegido.tipo === 'general' ? <ScrollView contentContainerStyle={{ paddingHorizontal: compacto ? 4 : 12, paddingBottom: 32 }}>{detalleProyecto}</ScrollView>
+      : vistaDelElegido.tipo === 'mazos' ? <PantallaMazos key={proyectoElegido.id} T={T} compacto={compacto} anchos={anchos} fuente={fuenteEstudio} estiloControles={datos.estiloControles} soloMateria={{ id: proyectoElegido.id, nombre: proyectoElegido.nombre, tipo: 'proyecto' }}
+        alAbrirNota={notaId => { if ((proyectoElegido.notas || []).some(item => item.id === notaId)) verEnProyecto({ tipo: 'nota', notaId }); else abrirNotaDeMazo(notaId); }} /> : null}
+    T={T} compacto={compacto} ancho={ancho - (verColumnaProyectos ? anchos.de('materias') : 0)} anchos={anchos} />;
+  const vistaPropia = vistaDeMateria || vistaDeProyecto;
   const pantalla = <ContenidoDeslizable clave={enApuntes ? 'apuntes' : paginaActiva} style={{ flex: 1, minWidth: 0 }}><View style={{ flex: 1, minHeight: 0, flexDirection: 'row' }}>
+    {verColumnaMaterias && columnaMaterias(anchos.de('materias'))}
+    {verColumnaMaterias && <Divisor panel="materias" etiqueta={tr('Ancho de semestres y materias')} ancho={anchos.de('materias')} anchos={anchos} />}
+    {verColumnaProyectos && columnaProyectos(anchos.de('materias'))}
+    {verColumnaProyectos && <Divisor panel="materias" etiqueta={tr('Ancho de la columna de proyectos')} ancho={anchos.de('materias')} anchos={anchos} />}
     {conCuadernos && <ColumnaCuadernos T={T} semestres={semestres} proyectos={proyectos} activoId={apuntes ? propietarioApuntes : null} ancho={anchos.de('cuadernos')} onTodas={() => seleccionarPagina('apuntes')} onAbrir={setAsignaturaAbierta} />}
     {conCuadernos && <Divisor panel="cuadernos" etiqueta={tr('Ancho de materias y proyectos')} ancho={anchos.de('cuadernos')} anchos={anchos} />}
-    <View style={{ flex: 1, minWidth: 0 }}>{apuntes ? <PantallaApuntes key={propietarioApuntes} {...apuntes} onVolver={conCuadernos && paginaActiva === 'apuntes' ? null : apuntes.onVolver} T={T} compacto={compacto} ancho={ancho} anchos={anchos} />
-      : paginaActiva === 'mazos' ? <PantallaMazos T={T} compacto={compacto} anchos={anchos} fuente={fuenteEstudio} estiloControles={datos.estiloControles} mazoInicial={mazoAbiertoRef.current} alElegirMazo={idMazo => { mazoAbiertoRef.current = idMazo; }} alAbrirNota={abrirNotaDeMazo} /> : tablero}</View>
+    <View style={{ flex: 1, minWidth: 0 }}>{vistaPropia ? (compacto ? <ScrollView contentContainerStyle={{ flexGrow: 1 }}>{vistaPropia}</ScrollView> : vistaPropia) : apuntes ? <PantallaApuntes C={C} key={propietarioApuntes} {...apuntes} onVolver={conCuadernos && paginaActiva === 'apuntes' ? null : apuntes.onVolver} T={T} compacto={compacto} ancho={ancho} anchos={anchos} />
+      : paginaActiva === 'mazos' ? <PantallaMazos T={T} compacto={compacto} anchos={anchos} fuente={fuenteEstudio} estiloControles={datos.estiloControles} mazoInicial={mazoAbiertoRef.current} crearPara={mazoPorCrearRef.current} alCrearParaAtendido={() => { mazoPorCrearRef.current = null; }} alElegirMazo={idMazo => { mazoAbiertoRef.current = idMazo; }} alAbrirNota={abrirNotaDeMazo} /> : tablero}</View>
   </View></ContenidoDeslizable>;
   // Marco de pantalla y formularios modales.
   const propsModales = {
@@ -2238,6 +2335,7 @@ export default function Inicio() {
     actualizarBloque,
     actualizarDato,
     agregarTarea,
+    editarTarea,
     ancho,
     asignaturas,
     aviso,
@@ -2329,9 +2427,9 @@ export default function Inicio() {
     window.addEventListener('keydown', alPresionarTecla);
     return () => window.removeEventListener('keydown', alPresionarTecla);
   }, [modal, confirmacion, compacto, panelLateralAbierto, paginaActiva]);
-  if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: 18, backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12, marginTop: 7 }}>{tr('Cargando tu espacio de estudio…')}</Text><View accessibilityRole="progressbar" accessibilityLabel={tr('Cargando Study On')} style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
+  if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: curva(18), backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12, marginTop: 7 }}>{tr('Cargando tu espacio de estudio…')}</Text><View accessibilityRole="progressbar" accessibilityLabel={tr('Cargando Study On')} style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />
-    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel={tr('Ir al día actual')} title={tr('Ir al día actual')} style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: 8, backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Hoy')}</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 12 }}>{estadoGuardado}</Text>}</>}>
+    <BarraTituloVentana T={T} titulo="Study On" acciones={<><Pressable dataSet={{ studyWindowAction: true }} onPress={irAHoy} accessibilityRole="button" accessibilityLabel={tr('Ir al día actual')} title={tr('Ir al día actual')} style={{ minHeight: 29, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: anchoAdaptable < 900 ? 6 : 8, borderRadius: curva(8), backgroundColor: T.accent + '16', borderWidth: 0 }}><CalendarDays size={12} color={T.accent} />{anchoAdaptable >= 900 && <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('Hoy')}</Text>}</Pressable>{anchoAdaptable >= 1050 && <Text numberOfLines={1} style={{ maxWidth: 170, color: T.muted, fontSize: 12 }}>{estadoGuardado}</Text>}</>}>
       <Pressable dataSet={{ studyMainMenu: true }} onPress={abrirPanelLateral} accessibilityRole="button" accessibilityLabel={panelLateralAbierto ? tr('Cerrar navegación') : tr('Abrir navegación')} title={panelLateralAbierto ? tr('Cerrar menú') : tr('Abrir menú')} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent', borderWidth: 0 }}><Menu size={17} color={T.text} /></Pressable>
       <TemporizadorEncabezado T={T} C={C} timer={temporizador} onStart={iniciarTemporizadorConAudio} onPause={pausarTemporizador} onResume={reanudarTemporizador} onStop={guardarTiempoEstudio} onComplete={completarCuentaAtras} contextoActual={contextoTimer} minutosIniciales={minutosTemporizador} onCambiarMinutos={setMinutosTemporizador} onOpenSettings={() => setModal('temporizador')} sinBordes />
       {apuntes && anchoAdaptable >= 900 && <Text numberOfLines={1} style={{ maxWidth: compacto ? 48 : 150, color: T.muted, fontSize: 12, fontWeight: '700' }}>{apuntes.titulo}</Text>}
@@ -2351,7 +2449,7 @@ export default function Inicio() {
       {panelLateralAbierto && !compacto && <Divisor panel="navegacion" etiqueta={tr('Ancho de la navegación')} ancho={anchoPanelLateral} original={anchoNavegacionOriginal} anchos={anchos} alFijar={valor => anchoPanelLateralAnimado.setValue(valor)} />}
       <View dataSet={{ studyActivePage: paginaActiva }} style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>
     </View>
-    {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View dataSet={{ studyDialog: true }} style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Guardando tus cambios')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 5 }}>{tr('La ventana se cerrará cuando termine.')}</Text></View></View>}
+    {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View dataSet={{ studyDialog: true }} style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Guardando tus cambios')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 5 }}>{tr('La ventana se cerrará cuando termine.')}</Text></View></View>}
     <ModalesInicio {...propsModales} />
   </SafeAreaView>;
 }

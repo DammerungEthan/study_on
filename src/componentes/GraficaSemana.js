@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { fechaKey } from '../datos/constantes';
 import { formatearAcumulado } from '../datos/normalizacion';
 import { lunesDeSemana } from '../datos/estadisticas';
+import { curva } from '../datos/curva';
 
 const ALTO = 96;
 
@@ -34,12 +35,12 @@ export function GraficaSemana({ T, dia, segundosPorFecha, metaMinutos = 0 }) {
     <View style={{ flexDirection: 'row', marginTop: 14, borderBottomWidth: 1, borderColor: T.line }}>
       {dias.map(item => <View key={item.clave} accessibilityRole="img" accessibilityLabel={`${item.nombre}: ${formatearAcumulado(item.segundos)}`} title={`${item.nombre}: ${formatearAcumulado(item.segundos)}`} onMouseEnter={() => setSenalado(item.clave)} onMouseLeave={() => setSenalado(null)} style={{ flex: 1, height: ALTO + 20, alignItems: 'center', justifyContent: 'flex-end' }}>
         {rotulado(item) ? <Text style={{ color: T.text, fontSize: 11, fontWeight: '700', marginBottom: 4, whiteSpace: 'nowrap' }}>{formatearAcumulado(item.segundos)}</Text> : null}
-        <View style={{ width: 24, maxWidth: '70%', height: item.segundos ? Math.max(3, item.segundos / escala * ALTO) : 0, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: T.accent }} />
+        <View style={{ width: 24, maxWidth: '70%', height: item.segundos ? Math.max(3, item.segundos / escala * ALTO) : 0, borderTopLeftRadius: curva(4), borderTopRightRadius: curva(4), backgroundColor: T.accent }} />
       </View>)}
     </View>
     <View style={{ flexDirection: 'row', marginTop: 6 }}>{dias.map(item => <Text key={item.clave} style={{ flex: 1, textAlign: 'center', color: item.clave === hoy ? T.text : T.muted, fontSize: 12, fontWeight: item.clave === hoy ? '800' : '500' }}>{item.inicial}</Text>)}</View>
     {meta ? <View style={{ gap: 6, marginTop: 12 }}>
-      <View style={{ height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: T.panel2 }}><View style={{ width: `${avance}%`, height: '100%', borderRadius: 3, backgroundColor: T.accent }} /></View>
+      <View style={{ height: 6, borderRadius: curva(3), overflow: 'hidden', backgroundColor: T.panel2 }}><View style={{ width: `${avance}%`, height: '100%', borderRadius: curva(3), backgroundColor: T.accent }} /></View>
       <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Meta semanal:') + ' '}{formatearAcumulado(meta)} · {Math.round(avance)}%</Text>
     </View> : null}
   </View>;

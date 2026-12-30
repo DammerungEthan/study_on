@@ -118,6 +118,11 @@ ipcMain.handle('enlace:externo', async (evento, entrada) => {
   return true;
 });
 
+ipcMain.handle('editor:pegar', evento => {
+  comprobarEmisorApp(evento);
+  evento.sender.paste();
+});
+
 ipcMain.handle('ventana:control', (evento, accion) => {
   const ventana = obtenerVentanaControlada(evento);
   if (accion === 'minimizar') ventana.minimize();
@@ -257,6 +262,20 @@ ipcMain.handle('configuracion:accion', async (evento, entrada) => {
       buttons: [tr('Cancelar'), tr('Continuar')], defaultId: 0, cancelId: 0, noLink: true
     });
     if (resultado.response !== 1) return { enviada: false, cancelada: true };
+    // Reemplazar los datos de este equipo pide una segunda confirmación con lo que se pierde.
+    if (accion.tipo === 'importar' || accion.tipo === 'restaurar') {
+      const r = contextoConfiguracion.resumen || {};
+      const segunda = await dialog.showMessageBox(ventanaConfiguracion, {
+        type: 'warning', title: tr('Confirmar acción'), message: tr('Se perderán los datos actuales de este equipo'),
+        detail: [
+          `${tr('Materias')}: ${r.materias || 0}`, `${tr('Apuntes')}: ${r.apuntes || 0}`, `${tr('Mazos')}: ${r.mazos || 0}`, `${tr('Tarjetas')}: ${r.tarjetas || 0}`,
+          `${tr('Proyectos')}: ${r.proyectos || 0}`, `${tr('Tareas')}: ${r.tareas || 0}`, `${tr('Evaluaciones')}: ${r.evaluaciones || 0}`, `${tr('Sesiones de estudio')}: ${r.sesiones || 0}`,
+          '', tr('Solo se recuperan si tienes un respaldo.')
+        ].join('\n'),
+        buttons: [tr('Cancelar'), tr('Reemplazar todo')], defaultId: 0, cancelId: 0, noLink: true
+      });
+      if (segunda.response !== 1) return { enviada: false, cancelada: true };
+    }
     accion.tipo = `${accion.tipo}Confirmado`;
   }
   const solicitudId = crypto.randomUUID();
@@ -618,7 +637,10 @@ function registrarProtocoloLocal() {
       return new Response('Solicitud inválida', { status: 400 });
     }
 
-    const archivo = resolverRutaProtocolo(carpetaWeb, rutaSolicitada);
+    // La exportación web no copia las fuentes de KaTeX: se sirven desde su paquete.
+    const fuenteKatex = rutaSolicitada.match(/^\/_expo\/static\/css\/fonts\/(KaTeX_[\w-]+\.(?:woff2?|ttf))$/);
+    const archivo = fuenteKatex ? path.join(carpetaAplicacion, 'node_modules', 'katex', 'dist', 'fonts', fuenteKatex[1])
+      : resolverRutaProtocolo(carpetaWeb, rutaSolicitada);
     if (!archivo) {
       return new Response('Acceso denegado', { status: 403 });
     }

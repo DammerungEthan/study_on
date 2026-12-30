@@ -7,7 +7,7 @@ import { validarNombreCarpetaProyecto, validarNotaProyecto } from '../datos/vali
 
 // Prepara la pantalla de apuntes abierta: `abierta` es { asignaturaId | proyectoId, notaId, crear }.
 export function useApuntes({
-  abierta, setAbierta, datos, setDatos, contenidosNotas, setContenidosNotas,
+  abierta, setAbierta, datos, setDatos, contenidosNotas, setContenidosNotas, versionContenidos,
   contenidosPendientesRef, temporizadoresNotasRef, actualizarContenidoNotaPorId,
   persistirCambioConfirmado, pedirConfirmacion, setAviso, setEstadoGuardado
 }) {
@@ -54,6 +54,7 @@ export function useApuntes({
     onSeleccionar: seleccionar,
     contenidoDe: nota => contenidosPendientesRef.current[nota.id] ?? contenidosNotas[nota.id] ?? nota.contenido ?? '',
     onOrden: ordenArbol => cambiar(actual => ({ ...actual, ordenArbol })),
+    versionContenidos,
     onContenido: actualizarContenidoNotaPorId,
     onCrearNota: (titulo, grupoId, html) => {
       const limpio = titulo.trim();
@@ -86,7 +87,7 @@ export function useApuntes({
     onPapelera: nota => pedirConfirmacion(tr('Mover nota a papelera'), tr('“{0}” se podrá restaurar desde la papelera.', nota.titulo || tr('Esta nota')), () => {
       const indice = notas.findIndex(item => item.id === nota.id);
       cambiar(actual => enviarAPapelera(actual, nota.id));
-      seleccionar((notas[indice + 1] || notas[indice - 1])?.id || null);
+      if (nota.id === abierta.notaId) seleccionar((notas[indice + 1] || notas[indice - 1])?.id || null);
       setEstadoGuardado(tr('Nota movida a papelera'));
     }, tr('Mover')),
     onRestaurar: nota => {
@@ -114,17 +115,24 @@ export function useApuntes({
       setDatos(prev => desvincularAsignaturas(prev, new Set(), [nota.id]));
       setContenidosNotas(actual => { const siguiente = { ...actual }; delete siguiente[nota.id]; return siguiente; });
       borrarContenidoNota(CLAVE_ALMACENAMIENTO, nota.id).catch(error => { console.error('No se pudo limpiar el contenido de una nota eliminada.', error?.name || 'Error'); setAviso(tr('La nota se eliminó, pero parte de su contenido no se pudo limpiar del almacenamiento local.')); });
+    }, undefined, {
+      doble: true,
+      sePierde: [[tr('Apuntes'), 1]],
+      seConserva: [[tr('Tarjetas'), (datos.preguntasEstudio || []).filter(tarjeta => tarjeta.notaId === nota.id).length]]
     }),
-    onCrearTarjeta: async ({ notaId: idNota, pregunta, respuesta }) => {
-      let mazo = '';
+    // Datos para abrir el mismo formulario de tarjeta que usa Mazos. Si aún no hay mazo, se crea al guardar.
+    mazosTarjeta: (() => {
+      const vinculados = (datos.mazosEstudio || []).filter(mazo => mazo.vinculoTipo === (esProyecto ? 'proyecto' : 'asignatura') && mazo.vinculoId === propietarioId);
+      return (vinculados.length ? vinculados : [{ id: `nuevo-${propietarioId}`, nombre: propietario.nombre }]).map(mazo => ({ id: mazo.id, nombre: mazo.nombre, notas: propietario.notas || [], tipoMazo: 'personal' }));
+    })(),
+    preguntasTarjeta: datos.preguntasEstudio || [],
+    historialTarjeta: datos.historialRepasosEstudio || [],
+    onCrearTarjeta: async ({ asignatura, nota, ...campos }) => {
       await persistirCambioConfirmado(prev => {
         const actual = buscar(prev);
         if (!actual) throw new Error(tr('No se guardó el cambio. Comprueba los datos y actualiza el mazo.'));
-        const resultado = crearTarjetaDesdeNota(prev, { tipo: esProyecto ? 'proyecto' : 'asignatura', propietarioId, nombre: actual.nombre, notaId: idNota, pregunta, respuesta });
-        mazo = resultado.mazo;
-        return resultado.datos;
+        return crearTarjetaDesdeNota(prev, { ...campos, tipo: esProyecto ? 'proyecto' : 'asignatura', propietarioId, nombre: actual.nombre, mazoId: asignatura?.id, notaId: nota?.id }).datos;
       });
-      return mazo;
     }
   };
   if (esProyecto) return comunes;

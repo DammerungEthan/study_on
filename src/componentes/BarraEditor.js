@@ -1,6 +1,7 @@
 import { tr } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { AlignLeft, Bold, ChevronDown, Ellipsis, ImagePlus, Italic, Link2, List, ListOrdered, Palette, Redo2, Sigma, Strikethrough, Table2, Underline, Undo2 } from 'lucide-react-native';
+import { AlignLeft, Bold, ChevronDown, Ellipsis, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, Minus, Palette, Redo2, RemoveFormatting, Search, SeparatorHorizontal, Shapes, Sigma, Strikethrough, Subscript, Superscript, Table2, Underline, Undo2 } from 'lucide-react-native';
+import { botonesVisibles } from '../datos/barraEditor';
 import { COLORES_HOJA, coloresResaltado, coloresTexto } from '../datos/coloresNota';
 
 export const ESTILOS_PARRAFO = [
@@ -69,7 +70,8 @@ function Desplegable({ nombre, abierto, alAbrir, etiqueta, contenido, ancho, chi
 const Separador = () => <span aria-hidden="true" className="editor-separador" />;
 const Rotulo = ({ children }) => <div aria-hidden="true" className="editor-rotulo">{children}</div>;
 
-export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer, acciones }) {
+export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer, acciones, ancho }) {
+  const caben = botonesVisibles(ancho);
   const barra = useRef(null);
   const [menu, setMenu] = useState(null);
   const oscura = COLORES_HOJA.find(color => color.id === colorHoja)?.oscura;
@@ -79,9 +81,31 @@ export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer,
   const desplegable = (nombre, etiqueta, contenido, ancho, children) => <Desplegable nombre={nombre} abierto={menu === nombre} alAbrir={setMenu} etiqueta={etiqueta} contenido={contenido} ancho={ancho}>{children}</Desplegable>;
   const botones = () => [...barra.current.querySelectorAll('[data-barra]')];
   // Una sola parada de tabulador; dentro se avanza con las flechas.
-  useEffect(() => { botones().forEach((boton, i) => { boton.tabIndex = i ? -1 : 0; }); }, []);
+  useEffect(() => { const lista = botones(); const actual = lista.includes(document.activeElement) ? document.activeElement : lista[0]; lista.forEach(boton => { boton.tabIndex = boton === actual ? 0 : -1; }); }, [caben.size]);
   const muestras = (colores, aplicar, nombrar) => <div className="editor-muestras">{colores.map(color => <Opcion key={color.nombre} className="editor-muestra" etiqueta={nombrar(color.nombre)} onClick={elegir(() => aplicar(color.valor))} style={{ background: color.valor }} />)}</div>;
   const nombreEstilo = ESTILOS_PARRAFO.find(([id]) => id === estado.estilo)?.[1] || tr('Texto normal');
+
+  // Cada botón está en la barra si cabe y, si no, en «Más opciones».
+  const sueltos = [
+    ['tachado', tr('Tachado'), Strikethrough, () => acciones.ejecutar('strikeThrough'), 'Ctrl+Shift+X', estado.strikeThrough],
+    ['vinetas', tr('Lista con viñetas'), List, () => acciones.ejecutar('insertUnorderedList'), 'Ctrl+Shift+8', estado.insertUnorderedList],
+    ['numerada', tr('Lista numerada'), ListOrdered, () => acciones.ejecutar('insertOrderedList'), 'Ctrl+Shift+7', estado.insertOrderedList],
+    ['sangriaMas', tr('Aumentar sangría'), IndentIncrease, () => acciones.sangria(1)],
+    ['sangriaMenos', tr('Reducir sangría'), IndentDecrease, () => acciones.sangria(-1)],
+    ['enlace', estado.enlace ? tr('Editar enlace') : tr('Insertar enlace'), Link2, acciones.enlace, undefined, estado.enlace],
+    ['formula', tr('Insertar fórmula matemática'), Sigma, acciones.formula, 'Ctrl+Shift+M'],
+    ['forma', tr('Insertar forma'), Shapes, acciones.forma],
+    ['tabla', tr('Insertar tabla'), Table2, acciones.tabla],
+    ['imagen', tr('Insertar imagen'), ImagePlus, acciones.imagen],
+    ['buscar', tr('Buscar y reemplazar'), Search, acciones.buscar, 'Ctrl+F'],
+    ['limpiar', tr('Quitar formato'), RemoveFormatting, acciones.limpiar],
+    ['superindice', tr('Superíndice'), Superscript, () => acciones.ejecutar('superscript')],
+    ['subindice', tr('Subíndice'), Subscript, () => acciones.ejecutar('subscript')],
+    ['linea', tr('Línea divisoria'), Minus, acciones.linea],
+    ['salto', tr('Salto de página'), SeparatorHorizontal, acciones.salto, 'Ctrl+Enter']
+  ];
+  const boton = id => { const [, etiqueta, Icono, accion, atajo, activo] = sueltos.find(item => item[0] === id); return caben.has(id) && <BotonBarra key={id} etiqueta={etiqueta} atajo={atajo} activo={activo} onClick={accion}>{icono(Icono)}</BotonBarra>; };
+  const tamanos = () => TAMANOS.map(tamano => <Opcion key={tamano} activa={estado.tamano === tamano} onClick={elegir(() => acciones.tamano(tamano))}>{tamano}</Opcion>);
 
   return <div ref={barra} role="toolbar" aria-label={tr('Formato del apunte')} className="editor-barra"
     onFocus={evento => { if (evento.target.dataset.barra) botones().forEach(boton => { boton.tabIndex = boton === evento.target ? 0 : -1; }); }}
@@ -89,16 +113,15 @@ export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer,
     <BotonBarra etiqueta={tr('Deshacer')} atajo="Ctrl+Z" desactivado={!puedeDeshacer} onClick={acciones.deshacer}>{icono(Undo2)}</BotonBarra>
     <BotonBarra etiqueta={tr('Rehacer')} atajo="Ctrl+Y" desactivado={!puedeRehacer} onClick={acciones.rehacer}>{icono(Redo2)}</BotonBarra>
     <Separador />
-    {desplegable('estilo', tr('Estilo de párrafo: {0}', nombreEstilo), <><span className="editor-estilo">{nombreEstilo}</span>{flecha}</>, 230,
+    {caben.has('estilo') && desplegable('estilo', tr('Estilo de párrafo: {0}', nombreEstilo), <><span className="editor-estilo">{nombreEstilo}</span>{flecha}</>, 230,
       ESTILOS_PARRAFO.map(([id, nombre, atajo]) => <Opcion key={id} activa={estado.estilo === id} atajo={atajo} onClick={elegir(() => acciones.estilo(id))}><span className={`editor-ejemplo-${id}`}>{nombre}</span></Opcion>))}
-    {desplegable('tamano', tr('Tamaño de texto: {0}', estado.tamano), <><span>{estado.tamano}</span>{flecha}</>, 90,
-      TAMANOS.map(tamano => <Opcion key={tamano} activa={estado.tamano === tamano} onClick={elegir(() => acciones.tamano(tamano))}>{tamano}</Opcion>))}
+    {caben.has('tamano') && desplegable('tamano', tr('Tamaño de texto: {0}', estado.tamano), <><span>{estado.tamano}</span>{flecha}</>, 90, tamanos())}
     <Separador />
     <BotonBarra etiqueta={tr('Negrita')} atajo="Ctrl+B" activo={estado.bold} onClick={() => acciones.ejecutar('bold')}>{icono(Bold)}</BotonBarra>
     <BotonBarra etiqueta={tr('Cursiva')} atajo="Ctrl+I" activo={estado.italic} onClick={() => acciones.ejecutar('italic')}>{icono(Italic)}</BotonBarra>
     <BotonBarra etiqueta={tr('Subrayado')} atajo="Ctrl+U" activo={estado.underline} onClick={() => acciones.ejecutar('underline')}>{icono(Underline)}</BotonBarra>
-    <BotonBarra etiqueta={tr('Tachado')} atajo="Ctrl+Shift+X" activo={estado.strikeThrough} onClick={() => acciones.ejecutar('strikeThrough')}>{icono(Strikethrough)}</BotonBarra>
-    {desplegable('color', tr('Color y resaltado'), <>{icono(Palette)}{flecha}</>, 194, <>
+    {boton('tachado')}
+    {caben.has('color') && desplegable('color', tr('Color y resaltado'), <>{icono(Palette)}{flecha}</>, 194, <>
       <Rotulo>{tr('Color del texto')}</Rotulo>
       {muestras(coloresTexto(oscura), acciones.color, nombre => tr('Texto: {0}', nombre))}
       <Opcion onClick={elegir(() => acciones.color(null))}>{tr('Color automático')}</Opcion>
@@ -108,29 +131,22 @@ export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer,
       <Opcion onClick={elegir(() => acciones.resaltar(null))}>{tr('Sin resaltado')}</Opcion>
     </>)}
     <Separador />
-    <BotonBarra etiqueta={tr('Lista con viñetas')} atajo="Ctrl+Shift+8" activo={estado.insertUnorderedList} onClick={() => acciones.ejecutar('insertUnorderedList')}>{icono(List)}</BotonBarra>
-    <BotonBarra etiqueta={tr('Lista numerada')} atajo="Ctrl+Shift+7" activo={estado.insertOrderedList} onClick={() => acciones.ejecutar('insertOrderedList')}>{icono(ListOrdered)}</BotonBarra>
-    {desplegable('parrafo', tr('Alineación y espaciado'), <>{icono(AlignLeft)}{flecha}</>, 210, <>
+    {boton('vinetas')}{boton('numerada')}
+    {caben.has('parrafo') && desplegable('parrafo', tr('Alineación y espaciado'), <>{icono(AlignLeft)}{flecha}</>, 210, <>
       {ALINEACIONES.map(([id, nombre]) => <Opcion key={id} activa={estado.alineacion === id} onClick={elegir(() => acciones.alinear(id))}>{nombre}</Opcion>)}
       <Rotulo>{tr('Espaciado entre líneas')}</Rotulo>
       {INTERLINEADOS.map(([id, nombre]) => <Opcion key={id} activa={estado.interlineado === id} onClick={elegir(() => acciones.interlineado(id))}>{nombre}</Opcion>)}
-      <Rotulo>{tr('Sangría')}</Rotulo>
-      <Opcion onClick={elegir(() => acciones.sangria(1))}>{tr('Aumentar sangría')}</Opcion>
-      <Opcion onClick={elegir(() => acciones.sangria(-1))}>{tr('Reducir sangría')}</Opcion>
     </>)}
+    {boton('sangriaMas')}{boton('sangriaMenos')}
     <Separador />
-    <BotonBarra etiqueta={estado.enlace ? tr('Editar enlace') : tr('Insertar enlace')} activo={estado.enlace} onClick={acciones.enlace}>{icono(Link2)}</BotonBarra>
-    <BotonBarra etiqueta={tr('Insertar fórmula matemática')} atajo="Ctrl+Shift+M" onClick={acciones.formula}>{icono(Sigma)}</BotonBarra>
-    <BotonBarra etiqueta={tr('Insertar tabla')} onClick={acciones.tabla}>{icono(Table2)}</BotonBarra>
-    <BotonBarra etiqueta={tr('Insertar imagen')} onClick={acciones.imagen}>{icono(ImagePlus)}</BotonBarra>
+    {['enlace', 'formula', 'forma', 'tabla', 'imagen', 'buscar', 'limpiar', 'superindice', 'subindice', 'linea', 'salto'].map(boton)}
     {desplegable('mas', tr('Más opciones'), icono(Ellipsis), 260, <>
-      <Opcion atajo="Ctrl+F" onClick={elegir(acciones.buscar)}>{tr('Buscar y reemplazar')}</Opcion>
-      <Opcion onClick={elegir(acciones.limpiar)}>{tr('Quitar formato')}</Opcion>
-      <Opcion onClick={elegir(() => acciones.ejecutar('superscript'))}>{tr('Superíndice')}</Opcion>
-      <Opcion onClick={elegir(() => acciones.ejecutar('subscript'))}>{tr('Subíndice')}</Opcion>
-      <Opcion atajo="Ctrl+Enter" onClick={elegir(acciones.salto)}>{tr('Salto de página')}</Opcion>
-      <Opcion onClick={elegir(acciones.linea)}>{tr('Línea divisoria')}</Opcion>
+      {sueltos.filter(([id]) => !caben.has(id)).map(([id, etiqueta, , accion, atajo, activo]) => <Opcion key={id} etiqueta={etiqueta} activa={activo} atajo={atajo} onClick={elegir(accion)}>{etiqueta}</Opcion>)}
       <Opcion onClick={elegir(acciones.convertir)}>{tr('Convertir $…$ en fórmulas')}</Opcion>
+      {!caben.has('estilo') && <><Rotulo>{tr('Estilo de párrafo')}</Rotulo>{ESTILOS_PARRAFO.map(([id, nombre]) => <Opcion key={id} activa={estado.estilo === id} onClick={elegir(() => acciones.estilo(id))}>{nombre}</Opcion>)}</>}
+      {!caben.has('tamano') && <><Rotulo>{tr('Tamaño')}</Rotulo>{tamanos()}</>}
+      {!caben.has('parrafo') && <><Rotulo>{tr('Alineación y espaciado')}</Rotulo>{ALINEACIONES.map(([id, nombre]) => <Opcion key={id} activa={estado.alineacion === id} onClick={elegir(() => acciones.alinear(id))}>{nombre}</Opcion>)}
+        {INTERLINEADOS.map(([id, nombre]) => <Opcion key={id} activa={estado.interlineado === id} onClick={elegir(() => acciones.interlineado(id))}>{nombre}</Opcion>)}</>}
       <Rotulo>{tr('Exportar nota')}</Rotulo>
       {[['pdf', tr('Documento PDF')], ['md', tr('Markdown (.md)')], ['txt', tr('Texto plano (.txt)')]].map(([id, nombre]) => <Opcion key={id} onClick={elegir(() => acciones.exportar(id))}>{nombre}</Opcion>)}
       <Rotulo>{tr('Color de la hoja')}</Rotulo>

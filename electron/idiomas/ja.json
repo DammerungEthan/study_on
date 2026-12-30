@@ -155,5 +155,16 @@
   "No se pudo guardar el cambio.": "変更を保存できませんでした。",
   "Guardar archivo": "ファイルを保存",
   "La contraseña debe tener entre 8 y 200 caracteres.": "パスワードは 8～200 文字にしてください。",
-  "Solo la ventana principal puede cambiar los mazos.": "デッキを変更できるのはメインウィンドウだけです。"
+  "Solo la ventana principal puede cambiar los mazos.": "デッキを変更できるのはメインウィンドウだけです。",
+  "Materias": "科目",
+  "Apuntes": "ノート",
+  "Mazos": "デッキ",
+  "Tarjetas": "カード",
+  "Proyectos": "プロジェクト",
+  "Tareas": "タスク",
+  "Evaluaciones": "評価",
+  "Sesiones de estudio": "学習記録",
+  "Se perderán los datos actuales de este equipo": "このパソコンの現在のデータは失われます",
+  "Solo se recuperan si tienes un respaldo.": "バックアップがある場合のみ復元できます。",
+  "Reemplazar todo": "すべて置き換える"
 }

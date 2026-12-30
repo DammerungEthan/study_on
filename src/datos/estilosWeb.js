@@ -9,7 +9,7 @@ export const estilosDocumentoNota = (raiz, { borde, suave, acento }) => `
     ${raiz} ul, ${raiz} ol { padding-left: 1.8em; } ${raiz} li > ul, ${raiz} li > ol, ${raiz} ul > ul, ${raiz} ol > ol { margin-bottom: 0; }
     ${raiz} blockquote { padding: 2px 0 2px 14px; border-left: 3px solid ${acento}; }
     ${raiz} blockquote > :last-child { margin-bottom: 0; }
-    ${raiz} pre, ${raiz} code { background: ${suave}; border-radius: 6px; font-family: ui-monospace, monospace; font-size: .93em; }
+    ${raiz} pre, ${raiz} code { background: ${suave}; border-radius: calc(6px * var(--curva, 1)); font-family: ui-monospace, monospace; font-size: .93em; }
     ${raiz} pre { padding: 10px 12px; white-space: pre-wrap; } ${raiz} code { padding: 1px 4px; }
     ${raiz} hr { margin: 1.1em 0; border: 0; border-top: 1px solid ${borde}; }
     ${raiz} table { width: 100%; margin: 12px 0; border-collapse: collapse; }
@@ -34,6 +34,9 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
   `).join('\n');
   const estilosMovimientoReducido = reducirMovimiento ? `*, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }` : '';
   return `
+    /* Todas las esquinas de la app son proporcionales al estilo elegido. */
+    :root { --curva: ${controles.curva}; }
+    ${controles.curva ? '' : '*, *::before, *::after { box-shadow: none !important; }'}
     html, body, #root {
       min-height: 100%;
       margin: 0;
@@ -89,18 +92,27 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     [data-study-dialog] { border-radius: ${controles.radioDialogo}px !important; }
     select { border-radius: ${controles.radioControl}px !important; }
     ${controles.radioControl ? '' : '#root [role="button"], #root button, [data-study-dialog] [role="button"] { border-radius: 0 !important; }'}
+    /* Zona de clic de al menos 24 px aunque el icono sea menor, sin mover nada. */
+    [role="button"]::after, [role="checkbox"]::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%); }
     [data-study-dialog] [data-study-choice] { border-radius: ${Math.min(10, controles.radioControl)}px !important; }
     .divisor { position: absolute; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none !important; }
     .divisor::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: ${tema.accent}; opacity: 0; transition: opacity 120ms ease; }
     .divisor:hover::after, .divisor:focus-visible::after, .divisor[data-arrastrando]::after { opacity: 1; }
     ${estilosPrevia}
     ${estilosMovimientoReducido}
-    #root [data-study-project-tree-row] { border: 0 !important; border-radius: 10px !important; }
+    #root [data-study-project-tree-row] { border: 0 !important; border-radius: calc(10px * var(--curva, 1)) !important; }
     /* Lists use spacing instead of a stack of outlined cards. */
     #root [data-study-list-row], #root [data-study-tree-row], #root [data-study-project-card] {
       border: 0 !important; border-width: 0 !important; border-style: none !important;
       box-shadow: none !important; background: transparent !important;
     }
+    /* Las acciones de una fila y los «+» de una sección aparecen al pasar el ratón o al llegar con el teclado. */
+    [data-study-acciones], [data-study-mas] { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+    [data-study-zona]:hover [data-study-acciones], [data-study-zona]:focus-within [data-study-acciones],
+    [data-study-seccion]:hover [data-study-mas], [data-study-seccion]:focus-within [data-study-mas] { opacity: 1; pointer-events: auto; }
+    /* El título se desvanece bajo los iconos, sin ponerles un fondo. */
+    ${[2, 3, 4].map(n => `[data-study-zona]:hover [data-study-titulo="${n}"], [data-study-zona]:focus-within [data-study-titulo="${n}"] { -webkit-mask-image: linear-gradient(to right, black calc(100% - ${n * 28 + 16}px), transparent calc(100% - ${n * 28 - 4}px)); }`).join('\n    ')}
+    @media (hover: none) { [data-study-acciones], [data-study-mas] { opacity: 1; pointer-events: auto; } }
     #root [data-study-list-row][data-study-divider="true"] {
       border-bottom: 1px solid ${tema.line} !important;
     }
@@ -120,13 +132,13 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       box-sizing: border-box !important; width: 28px !important; min-width: 28px !important;
       height: 28px !important; min-height: 28px !important; max-height: 28px !important;
       padding: 0 !important; border: 0 !important; border-width: 0 !important; border-style: none !important;
-      border-radius: 8px !important; background: transparent !important;
+      border-radius: calc(8px * var(--curva, 1)) !important; background: transparent !important;
       box-shadow: none !important;
     }
     #root [data-study-note-toolbar-button] {
       width: 30px !important; height: 30px !important; min-height: 30px !important;
       padding: 0 !important; border: 0 !important; border-width: 0 !important;
-      border-radius: 8px !important; box-shadow: none !important;
+      border-radius: calc(8px * var(--curva, 1)) !important; box-shadow: none !important;
     }
     #root [data-study-settings-back], #root [data-study-main-menu], #root [data-study-timer-mode],
     #root [data-study-degree-goal-link] {
@@ -140,7 +152,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       background: transparent !important;
     }
     #root [data-study-music-track-action] {
-      min-height: 0 !important; border-radius: 6px !important; background: transparent !important;
+      min-height: 0 !important; border-radius: calc(6px * var(--curva, 1)) !important; background: transparent !important;
     }
     #root [data-study-settings-back], #root [data-study-degree-goal-link] {
       min-height: 0 !important; background: transparent !important;
@@ -270,9 +282,9 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     .editor-hoja .formula-matematica:not(.formula-linea), .editor-hoja .study-mindmap { width: 100%; box-sizing: border-box; }
     .editor-hoja .formula-matematica[data-larga] { overflow: visible; }
     .editor-hoja * { -webkit-user-select: text; user-select: text; }
-    .editor-hoja ::selection, .editor-hoja::selection { background: ${tema.accent}55; color: inherit; }
+    .editor-hoja ::selection, .editor-hoja::selection { background: ${tema.accent}; color: ${tema.onAccent}; }
     ${estilosDocumentoNota('.editor-hoja', { borde: 'var(--hoja-borde)', suave: 'color-mix(in srgb, var(--hoja-tinta) 7%, transparent)', acento: tema.accent })}
-    .editor-hoja .formula-matematica { cursor: pointer; border-radius: 5px; }
+    .editor-hoja .formula-matematica { cursor: pointer; border-radius: calc(5px * var(--curva, 1)); }
     .editor-hoja .formula-matematica:hover { background: ${tema.accent}18; }
     .editor-hoja img { cursor: pointer; }
     .editor-hoja [data-activa] { outline: 2px solid ${tema.accent}; outline-offset: 2px; }
@@ -305,13 +317,24 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     .editor-simbolo { min-width: 36px; min-height: 34px; padding: 3px 7px; border-radius: ${Math.min(9, controles.radioControl)}px; background: ${tema.panel2}; font-size: 13px; }
     .editor-simbolo:hover { background: ${tema.accent}2e; }
     .editor-simbolo * { pointer-events: none; }
+    .editor-rejilla { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); grid-auto-rows: max-content; gap: 6px; overflow-y: auto; padding: 2px; }
+    .editor-rejilla.simbolos { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); }
+    .editor-rejilla.formas { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); max-height: min(380px, 48vh); }
+    .editor-ficha { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; min-height: 46px; padding: 6px; border: 1px solid ${tema.line}; border-radius: ${Math.min(9, controles.radioControl)}px; background: transparent; color: ${tema.text}; font-family: ${tipografia.familia}; cursor: pointer; }
+    .editor-ficha:hover, .editor-ficha:focus-visible { border-color: ${tema.accent}; background: ${tema.accent}18; }
+    .editor-ficha * { pointer-events: none; }
+    .editor-ficha-dibujo { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; min-height: 32px; overflow: hidden; font-size: 13px; line-height: 1.2; }
+    .editor-rejilla.formas .editor-ficha-dibujo { height: 92px; flex: none; border-radius: ${Math.min(7, controles.radioControl)}px; }
+    .editor-ficha-dibujo svg:not(.katex svg) { max-width: 100%; max-height: 100%; }
+    .editor-rejilla.formas .editor-ficha-dibujo svg { width: 120px; height: 90px; }
+    .editor-ficha-nombre { color: ${tema.muted}; font-size: 11px; text-align: center; }
     .editor-formula-previa { min-height: 74px; max-height: 170px; box-sizing: border-box; padding: 12px; overflow: auto; border-radius: ${Math.min(9, controles.radioControl)}px; font-size: 18px; }
 
     .study-mindmap {
       margin: 20px auto;
       padding: 20px 18px;
       border: 1px solid ${tema.accent}66;
-      border-radius: 16px;
+      border-radius: calc(16px * var(--curva, 1));
       text-align: center;
       page-break-inside: avoid;
       transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -322,7 +345,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       max-width: 90%;
       padding: 10px 18px;
       border: 1px solid ${tema.accent};
-      border-radius: 14px;
+      border-radius: calc(14px * var(--curva, 1));
       background: ${tema.accent};
       color: #fff;
       font-weight: 800;
@@ -343,7 +366,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       max-width: 220px;
       padding: 10px 12px;
       border: 1px solid ${tema.line};
-      border-radius: 11px;
+      border-radius: calc(11px * var(--curva, 1));
       background: ${tema.panel2};
       color: ${tema.text};
     }
@@ -358,7 +381,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     }
     .study-mindmap-child {
       padding: 5px 7px;
-      border-radius: 7px;
+      border-radius: calc(7px * var(--curva, 1));
       background: ${tema.bg};
       color: ${tema.muted};
       font-size: .88em;

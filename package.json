@@ -1,6 +1,7 @@
 {
   "name": "study-on",
   "version": "1.6.0",
+  "license": "GPL-3.0-or-later",
   "description": "Gestor local de estudio con timeline, tareas, temporizadores y apuntes",
   "author": "Study On",
   "desktopName": "study-on",
@@ -58,7 +59,8 @@
       "electron/**/*",
       "dist/**/*",
       "node_modules/katex/dist/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "linux": {
       "icon": "build/icon.png",

@@ -9,7 +9,7 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
     const descripcionesIconos = {
-      'lucide-plus': tr('Agregar'), 'lucide-trash': tr('Eliminar'), 'lucide-trash-2': tr('Eliminar'),
+      'lucide-info': tr('Acerca de'), 'lucide-more-horizontal': tr('Más acciones'), 'lucide-graduation-cap': tr('Notas'), 'lucide-layout-dashboard': tr('Resumen'), 'lucide-plus': tr('Agregar'), 'lucide-trash': tr('Eliminar'), 'lucide-trash-2': tr('Eliminar'),
       'lucide-x': tr('Cerrar'), 'lucide-pencil': tr('Editar'), 'lucide-edit': tr('Editar'),
       'lucide-search': tr('Buscar'), 'lucide-settings': tr('Abrir configuración'), 'lucide-menu': tr('Abrir o cerrar el menú'),
       'lucide-chevron-left': tr('Anterior'), 'lucide-chevron-right': tr('Siguiente'),
@@ -21,7 +21,9 @@ export default function App() {
       'lucide-calendar': tr('Abrir calendario'), 'lucide-clock': tr('Temporizador'),
       'lucide-arrow-down': tr('Mover hacia abajo'), 'lucide-arrow-up': tr('Mover hacia arriba'),
       'lucide-volume-2': tr('Controlar música'), 'lucide-accessibility': tr('Accesibilidad'), 'lucide-house': tr('Inicio'), 'lucide-cloud': tr('Sincronización'), 'lucide-database': tr('Datos y respaldos'), 'lucide-music': tr('Música'), 'lucide-sliders-horizontal': tr('General'), 'lucide-target': tr('Metas y paneles'), 'lucide-music-2': tr('Abrir música'),
-      'lucide-grip-vertical': tr('Mover o reordenar'), 'lucide-layers-3': tr('Abrir mazo'),
+      'lucide-grip-vertical': tr('Mover o reordenar'), 'lucide-layers-3': tr('Abrir mazo'), 'lucide-copy': tr('Copiar'), 'lucide-scissors': tr('Cortar'),
+      'lucide-shapes': tr('Insertar forma'), 'lucide-clipboard-paste': tr('Pegar'), 'lucide-clipboard-type': tr('Pegar sin formato'), 'lucide-text-select': tr('Seleccionar todo'), 'lucide-highlighter': tr('Resaltar'),
+      'lucide-bold': tr('Negrita'), 'lucide-italic': tr('Cursiva'), 'lucide-underline': tr('Subrayado'), 'lucide-remove-formatting': tr('Quitar formato'), 'lucide-indent-increase': tr('Aumentar sangría'), 'lucide-indent-decrease': tr('Reducir sangría'), 'lucide-minus': tr('Línea divisoria'), 'lucide-separator-horizontal': tr('Salto de página'), 'lucide-superscript': tr('Superíndice'), 'lucide-subscript': tr('Subíndice'),
       'lucide-book-open': tr('Abrir apuntes'), 'lucide-book-open-check': tr('Revisar aprendizaje'),
       'lucide-calendar-days': tr('Abrir calendario'), 'lucide-calendar-clock': tr('Ver horario'),
       'lucide-link-2': tr('Mostrar enlaces'), 'lucide-archive': tr('Archivar'),
@@ -57,6 +59,10 @@ export default function App() {
       const texto = (boton.textContent || '').replace(/\s+/g, ' ').trim();
       const icono = boton.querySelector('svg')?.getAttribute('class')?.split(/\s+/).find(clase => clase.startsWith('lucide-'));
       const descripcion = accesible || (texto && texto.length <= 100 ? texto : '') || descripcionesIconos[icono] || tr('Acción de Study On');
+      if (texto && descripcion === texto && texto.length <= 28) {
+        if (boton.dataset.studyTooltip === 'true') { boton.removeAttribute('title'); delete boton.dataset.studyTooltip; }
+        return;
+      }
       boton.setAttribute('title', descripcion);
       boton.dataset.studyTooltip = 'true';
     };

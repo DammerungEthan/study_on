@@ -3,19 +3,25 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { BotonDialogo, Dialogo, PieDialogo } from './Dialogo';
 import { DialogoFormula } from './DialogoFormula';
+import { DialogoFormas } from './DialogoFormas';
+import { archivoDeForma } from '../datos/formas';
 import { DialogoTabla, DialogoEnlace } from './DialogosEditorNotas';
 import { BarraEditor, BarraImagen, BarraTabla, BuscadorNota } from './BarraEditor';
 import { escaparHtml, htmlFormula, obtenerCssKatex, pintarFormulas } from '../datos/formulas';
 import { htmlDesdeTexto } from '../datos/latexNotas';
 import { alternarLista, aplicarEstiloParrafo, bloqueDe, bloquesSeleccionados, borrarSeleccion, buscarEnNota, celdaVecina, cercano, conservandoSeleccion, contarPalabras, convertirLatex, elementoDe, envolverTextoSuelto, estaVacio, guardarCursor, insertarFragmento, limpiarPegado, montarNota, operarTabla, recuperarCursor, sacarBloquesDeParrafos, sangrarElemento, serializarNota, textoConFormulas } from '../datos/documentoNota';
 import { HOJA, hojaDe, paginar, posicionEnHojas } from '../datos/paginasNota';
-import { COLORES_HOJA } from '../datos/coloresNota';
+import { COLORES_HOJA, coloresResaltado } from '../datos/coloresNota';
 import { estilosDocumentoNota } from '../datos/estilosWeb';
 import { nombreArchivoNota, descargarArchivo, htmlANotaMarkdown } from '../datos/exportacionNotas';
 import { CLAVE_ALMACENAMIENTO, id } from '../datos/constantes';
-import { guardarImagenNota, leerImagenNota, incluirImagenesEnHtml } from '../datos/almacenamiento';
+import { guardarImagenNota, leerImagenNota, incluirImagenesEnHtml, migrarNodosImagenBase64, retenerImagen } from '../datos/almacenamiento';
+import { Bold, ClipboardPaste, ClipboardType, Copy, Highlighter, ImagePlus, Italic, Layers3, Link2, Plus, RemoveFormatting, Scissors, Shapes, Sigma, Strikethrough, Table2, TextSelect, Underline } from 'lucide-react-native';
+import { MenuContextual } from './MenuContextual';
+import { MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
 import { normalizarDimensionesTabla } from '../datos/tablasNotas';
+import { curva } from '../datos/curva';
 
 class LimiteErroresEditor extends React.Component {
   state = {
@@ -40,7 +46,7 @@ class LimiteErroresEditor extends React.Component {
       backgroundColor: this.props.T.panel2,
       borderWidth: 1,
       borderColor: this.props.T.danger,
-      borderRadius: 10
+      borderRadius: curva(10)
       }}><Text style={{
         color: this.props.T.text,
         fontSize: 14,
@@ -54,7 +60,7 @@ class LimiteErroresEditor extends React.Component {
         alignSelf: 'flex-start',
         paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 8,
+        borderRadius: curva(8),
         backgroundColor: this.props.T.accent
       }}><Text style={{
           color: this.props.T.onAccent,
@@ -78,7 +84,7 @@ const MAX_CARACTERES_HISTORIAL = 30_000_000;
 
 function ContenidoEditorNotas({
   notaId, titulo = tr('Apuntes'), valor, esHtml, colorHoja = 'blanco', colorTexto = '#202838',
-  onChange, onColorHojaChange, onColorTextoChange, T, ancho = 1000, compacto = false
+  onChange, onColorHojaChange, onColorTextoChange, onCrearTarjeta, T, ancho = 1000, compacto = false
 }) {
   const contenedorRef = useRef(null);
   const editorRef = useRef(null);
@@ -91,7 +97,10 @@ function ContenidoEditorNotas({
   const sinEntregarDesdeRef = useRef(0);
   const temporizadorAvisoRef = useRef(null);
   const urlsImagenRef = useRef(new Map());
+  const cerradoRef = useRef(false);
   const rangoRef = useRef(null);
+  // Menú de clic derecho: posición, selección y lo que se llevaría a una tarjeta.
+  const [menuContextual, setMenuContextual] = useState(null);
   const historialRef = useRef({ pasos: [], indice: -1 });
   const activoRef = useRef(null);
   const formulaEditadaRef = useRef(null);
@@ -106,6 +115,8 @@ function ContenidoEditorNotas({
   const [tabla, setTabla] = useState(null);
   const [enlace, setEnlace] = useState(null);
   const [formula, setFormula] = useState(null);
+  const [formas, setFormas] = useState(false);
+  const pegarPlanoRef = useRef(false);
   const [busqueda, setBusqueda] = useState(null);
   const [enlacePendiente, setEnlacePendiente] = useState('');
   const [aviso, setAviso] = useState('');
@@ -165,6 +176,7 @@ function ContenidoEditorNotas({
     desactivar();
     montarNota(editor, destino.html);
     preparar(editor);
+    void cargarImagenes(editor);
     editor.focus({ preventScroll: true });
     const rango = recuperarCursor(destino.cursor, editor);
     ponerCursor(rango);
@@ -182,15 +194,30 @@ function ContenidoEditorNotas({
     envolverTextoSuelto(editor);
     pintarFormulas(editor, tr('Doble clic para editar la fórmula'));
     editor.querySelectorAll('.study-mindmap').forEach(mapa => mapa.setAttribute('contenteditable', 'false'));
-    editor.querySelectorAll('img[src^="study-on-media:"]').forEach(nodo => {
-      const url = urlsImagenRef.current.get(nodo.getAttribute('data-study-media') || nodo.getAttribute('src').slice('study-on-media:'.length));
-      if (url) nodo.src = url;
-    });
+  };
+  // Pone la imagen real a cada referencia: al abrir, al pegar y al deshacer.
+  const cargarImagenes = async editor => {
+    let faltan = 0;
+    for (const nodo of [...editor.querySelectorAll('img[src^="study-on-media:"]')]) {
+      const imagenId = nodo.getAttribute('data-study-media') || nodo.getAttribute('src').slice('study-on-media:'.length);
+      nodo.setAttribute('data-study-media', imagenId);
+      retenerImagen(imagenId);
+      let url = urlsImagenRef.current.get(imagenId);
+      if (!url) {
+        let blob = null;
+        try { blob = await leerImagenNota(CLAVE_ALMACENAMIENTO, imagenId); } catch { /* Se cuenta como no disponible. */ }
+        if (cerradoRef.current) return faltan;
+        if (!(blob instanceof Blob)) { faltan += 1; continue; }
+        url = urlsImagenRef.current.get(imagenId) || URL.createObjectURL(blob);
+        urlsImagenRef.current.set(imagenId, url);
+      }
+      nodo.src = url;
+    }
+    return faltan;
   };
   useEffect(() => {
     if (Platform.OS !== 'web' || !editorRef.current) return undefined;
     const editor = editorRef.current;
-    let cancelado = false;
     document.execCommand('defaultParagraphSeparator', false, 'p');
     document.execCommand('styleWithCSS', false, true);
     editor.innerHTML = htmlSeguro;
@@ -198,24 +225,21 @@ function ContenidoEditorNotas({
     // Abrir una nota no la modifica: solo se anota el punto de partida.
     historialRef.current = { pasos: [{ html: serializarNota(editor), cursor: null }], indice: 0 };
     actualizarResumen(editor);
-    const cargarImagenes = async () => {
-      let faltan = 0;
-      for (const nodo of editor.querySelectorAll('img[src^="study-on-media:"]')) {
-        const imagenId = nodo.getAttribute('data-study-media') || nodo.getAttribute('src').slice('study-on-media:'.length);
-        let blob = null;
-        try { blob = await leerImagenNota(CLAVE_ALMACENAMIENTO, imagenId); } catch { /* Se cuenta como no disponible. */ }
-        if (cancelado) return;
-        if (!(blob instanceof Blob)) { faltan += 1; continue; }
-        const url = URL.createObjectURL(blob);
-        urlsImagenRef.current.set(imagenId, url);
-        nodo.setAttribute('data-study-media', imagenId);
-        editor.querySelectorAll(`img[src="study-on-media:${CSS.escape(imagenId)}"]`).forEach(igual => { igual.src = url; });
+    cerradoRef.current = false;
+    const abrirImagenes = async () => {
+      // Las de un respaldo importado vienen incrustadas: se apartan para no reescribirlas en cada guardado.
+      const incrustadas = [...editor.querySelectorAll('img[src^="data:image/"]')];
+      if (incrustadas.length) {
+        await migrarNodosImagenBase64(incrustadas, CLAVE_ALMACENAMIENTO, notaId);
+        const { pasos } = historialRef.current;
+        if (pasos.length === 1) pasos[0].html = serializarNota(editor);
       }
+      const faltan = await cargarImagenes(editor);
       if (faltan) avisar(tr('{0} imagen(es) de este apunte no están disponibles. El resto del contenido sigue editable.', faltan), 8000);
     };
-    cargarImagenes().catch(() => { if (!cancelado) avisar(tr('No se pudieron cargar algunas imágenes. El resto del apunte sigue editable.'), 8000); });
+    abrirImagenes().catch(() => { if (!cerradoRef.current) avisar(tr('No se pudieron cargar algunas imágenes. El resto del apunte sigue editable.'), 8000); });
     return () => {
-      cancelado = true;
+      cerradoRef.current = true;
       if (temporizadorRef.current) confirmar(editor);
       clearTimeout(temporizadorAvisoRef.current);
       urlsImagenRef.current.forEach(url => URL.revokeObjectURL(url));
@@ -399,8 +423,8 @@ function ContenidoEditorNotas({
   // --- Insertar ---
   const insertarHtml = html => orden(editor => {
     ponerCursor(insertarFragmento(rangoActual(), editor, html));
-    envolverTextoSuelto(editor);
-    pintarFormulas(editor, tr('Doble clic para editar la fórmula'));
+    preparar(editor);
+    void cargarImagenes(editor);
   });
   // Tablas y líneas van entre bloques del apunte, nunca dentro de una lista o cita.
   const bloqueSuperior = nodo => {
@@ -552,7 +576,8 @@ function ContenidoEditorNotas({
     });
   };
 
-  const insertarImagen = archivo => {
+  // Las formas se guardan en PNG para no perder la transparencia.
+  const insertarImagen = (archivo, { tipo = 'image/jpeg', ancho = '75%', alt = '' } = {}) => {
     if (!archivo || !editorRef.current) return;
     if (!String(archivo.type || '').startsWith('image/')) {
       avisar(tr('Selecciona un archivo de imagen compatible.'), 7000);
@@ -573,6 +598,8 @@ function ContenidoEditorNotas({
         lienzo.height = Math.round(imagen.height * escala);
         const contexto = lienzo.getContext('2d');
         if (!contexto) throw new Error('canvas');
+        // JPEG no tiene transparencia: sin fondo blanco saldría negra.
+        if (tipo === 'image/jpeg') { contexto.fillStyle = 'white'; contexto.fillRect(0, 0, lienzo.width, lienzo.height); }
         contexto.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
         const editor = editorRef.current;
         enfocar();
@@ -580,25 +607,27 @@ function ContenidoEditorNotas({
         const rango = window.getSelection().getRangeAt(0);
         const insertarBlob = async blob => {
           const nuevaImagen = document.createElement('img');
-          nuevaImagen.alt = '';
-          nuevaImagen.style.cssText = 'display:block;width:75%;max-width:100%;height:auto;margin:14px auto;border-radius:5px';
+          nuevaImagen.alt = alt;
+          nuevaImagen.style.cssText = 'display:block;width:' + ancho + ';max-width:100%;height:auto;margin:14px auto;border-radius:5px';
           let imagenGuardada = false;
           if (blob) {
             const imagenId = `${notaId}-${id()}`;
             try { imagenGuardada = await guardarImagenNota(CLAVE_ALMACENAMIENTO, imagenId, blob, notaId); }
             catch { imagenGuardada = false; }
             if (imagenGuardada) {
+              retenerImagen(imagenId);
               const url = URL.createObjectURL(blob);
               urlsImagenRef.current.set(imagenId, url);
               nuevaImagen.dataset.studyMedia = imagenId;
               nuevaImagen.src = url;
             }
           }
-          if (!nuevaImagen.src) nuevaImagen.src = lienzo.toDataURL('image/jpeg', 0.82);
+          if (!nuevaImagen.src) nuevaImagen.src = lienzo.toDataURL(tipo, 0.82);
           if (editor.contains(rango.commonAncestorContainer)) { rango.collapse(false); rango.insertNode(nuevaImagen); } else editor.append(nuevaImagen);
           envolverTextoSuelto(editor);
-          activar(nuevaImagen);
-          confirmar();
+          // Si entretanto se cambió de nota, se guarda igualmente en la suya.
+          if (editor.isConnected) activar(nuevaImagen);
+          confirmar(editor);
           if (!imagenGuardada) {
             avisar(tr('La imagen se insertó en el apunte, pero no se guardó por separado. Guarda y exporta un respaldo para conservarla.'), 8000);
           }
@@ -606,7 +635,7 @@ function ContenidoEditorNotas({
         if (typeof lienzo.toBlob === 'function') {
           lienzo.toBlob(blob => insertarBlob(blob).catch(() => {
             avisar(tr('No se pudo insertar la imagen. El texto del apunte sigue intacto; comprueba el espacio disponible.'), 8000);
-          }), 'image/jpeg', 0.82);
+          }), tipo, 0.82);
         } else insertarBlob(null).catch(() => {
           avisar(tr('No se pudo insertar la imagen. El texto del apunte sigue intacto; comprueba el espacio disponible.'), 8000);
         });
@@ -625,12 +654,21 @@ function ContenidoEditorNotas({
     lector.readAsDataURL(archivo);
   };
 
+  const insertarForma = async (forma, opciones) => {
+    setFormas(false);
+    try { insertarImagen(await archivoDeForma(forma, opciones), { tipo: 'image/png', ancho: '45%', alt: forma.nombre }); }
+    catch { avisar(tr('No se pudo dibujar la forma. Vuelve a intentarlo.')); }
+  };
+  const cerrarFormas = () => { setFormas(false); setTimeout(enfocar, 0); };
+
   // --- Portapapeles y arrastre ---
   const pegar = evento => {
     evento.preventDefault();
     const datos = evento.clipboardData;
+    const plano = pegarPlanoRef.current;
+    pegarPlanoRef.current = false;
     const archivo = [...(datos?.items || [])].find(item => item.kind === 'file' && /^image\/(png|jpeg|gif|webp)$/i.test(item.type))?.getAsFile();
-    const html = datos?.getData('text/html') || '';
+    const html = plano ? '' : datos?.getData('text/html') || '';
     const texto = datos?.getData('text/plain') || '';
     leerEstado();
     if (archivo && !texto.trim()) { insertarImagen(archivo); return; }
@@ -646,15 +684,87 @@ function ContenidoEditorNotas({
   };
   const copiar = (evento, cortar) => {
     const seleccion = window.getSelection();
-    if (!seleccion.rangeCount || seleccion.isCollapsed && !activoRef.current?.matches(FORMULA)) return;
+    const elegido = activoRef.current?.matches(`${FORMULA},${SELECTOR_IMAGEN}`) ? activoRef.current : null;
+    if (!seleccion.rangeCount || seleccion.isCollapsed && !elegido) return;
     evento.preventDefault();
     const caja = document.createElement('div');
-    if (activoRef.current?.matches(FORMULA) && seleccion.isCollapsed) caja.append(activoRef.current.cloneNode(true)); else caja.append(seleccion.getRangeAt(0).cloneContents());
+    if (elegido && seleccion.isCollapsed) caja.append(elegido.cloneNode(true)); else caja.append(seleccion.getRangeAt(0).cloneContents());
     evento.clipboardData.setData('text/plain', textoConFormulas(caja));
     evento.clipboardData.setData('text/html', `<div data-study-nota="1">${serializarNota(caja)}</div>`);
     if (!cortar) return;
     if (seleccion.isCollapsed) eliminarActivo(); else borrarElegido();
   };
+  // Texto (con las fórmulas como LaTeX) y nodos de imagen de lo elegido al hacer clic derecho.
+  const abrirMenuContextual = evento => {
+    evento.preventDefault();
+    const seleccion = window.getSelection();
+    const rango = seleccion.rangeCount && editorRef.current.contains(seleccion.anchorNode) ? seleccion.getRangeAt(0).cloneRange() : null;
+    const caja = document.createElement('div');
+    if (rango && !rango.collapsed) caja.append(rango.cloneContents());
+    else {
+      const nodo = evento.target.closest?.(`${FORMULA},${SELECTOR_IMAGEN}`);
+      if (nodo) caja.append(nodo.cloneNode(true));
+    }
+    // Con el teclado no hay puntero: el menú sale junto al cursor de texto.
+    let { clientX: x, clientY: y } = evento;
+    if (!x && !y) { const marca = rango?.getBoundingClientRect(); const marco = editorRef.current.getBoundingClientRect(); x = marca?.left || marco.left; y = marca?.bottom || marco.top; }
+    setMenuContextual({ x, y, rango, texto: textoConFormulas(caja).trim(), imagenes: [...caja.querySelectorAll(SELECTOR_IMAGEN)].map(imagen => ({ id: imagen.getAttribute('data-study-media'), src: imagen.getAttribute('src') || '' })), seleccionado: Boolean(rango && !rango.collapsed) });
+  };
+  // Las imágenes de la nota se copian a la tarjeta como datos, si su formato y tamaño lo permiten.
+  const imagenesParaTarjeta = async imagenes => {
+    const listas = [];
+    let omitidas = 0;
+    for (const imagen of imagenes) {
+      try {
+        const idImagen = imagen.id || (imagen.src.startsWith('study-on-media:') ? imagen.src.slice('study-on-media:'.length) : '');
+        let datos = imagen.src.startsWith('data:image/') ? imagen.src : '';
+        if (idImagen) {
+          const blob = await leerImagenNota(CLAVE_ALMACENAMIENTO, idImagen);
+          datos = typeof blob === 'string' ? blob : await new Promise((resolver, rechazar) => { const lector = new FileReader(); lector.onload = () => resolver(String(lector.result)); lector.onerror = rechazar; lector.readAsDataURL(blob); });
+        }
+        if (listas.length >= MAX_IMAGENES_POR_LADO_TARJETA) throw new Error('limite');
+        validarImagenesTarjeta([...listas, datos], []);
+        listas.push(datos);
+      } catch { omitidas += 1; }
+    }
+    return { listas, omitidas };
+  };
+  const tarjetaDesdeSeleccion = async lado => {
+    const { texto, imagenes } = menuContextual;
+    if (!lado) return onCrearTarjeta({});
+    const { listas, omitidas } = await imagenesParaTarjeta(imagenes);
+    onCrearTarjeta({ lado, texto, imagenes: listas, omitidas });
+  };
+  const copiarDesdeMenu = comando => {
+    const { rango } = menuContextual;
+    setTimeout(() => {
+      editorRef.current?.focus();
+      const seleccion = window.getSelection();
+      seleccion.removeAllRanges();
+      seleccion.addRange(rango);
+      document.execCommand(comando);
+    }, 0);
+  };
+  // El menú quita el foco: se repone la selección antes de cada orden.
+  const conSeleccion = accion => () => {
+    const { rango } = menuContextual;
+    setTimeout(() => {
+      if (rango) rangoRef.current = rango;
+      enfocar();
+      accion();
+    }, 0);
+  };
+  const pegarDesdeMenu = plano => conSeleccion(() => {
+    pegarPlanoRef.current = plano;
+    void window.electronAPI.pasteInEditor().catch(() => avisar(tr('No se pudo pegar. Usa Ctrl+V.')));
+  });
+  const seleccionarTodo = conSeleccion(() => { desactivar(); const total = document.createRange(); total.selectNodeContents(editorRef.current); ponerCursor(total); });
+  const formulaDesdeSeleccion = conSeleccion(() => {
+    const texto = menuContextual.texto.replace(/^\$+|\$+$/g, '').trim();
+    formulaEditadaRef.current = null;
+    confirmar();
+    setFormula({ latex: texto, bloque: !texto || texto.includes('\n') });
+  });
   const borrarElegido = () => orden(editor => {
     const rango = rangoActual();
     if (abarcaTodo(rango)) { editor.innerHTML = '<p><br></p>'; cursorEn(editor.firstElementChild); return; }
@@ -757,6 +867,7 @@ function ContenidoEditorNotas({
       else if (evento.altKey && /^Digit[0-3]$/.test(evento.code)) hacer(() => aplicarEstilo(evento.code === 'Digit0' ? 'p' : `h${evento.code.at(-1)}`));
       else if (evento.altKey) return;
       else if (evento.shiftKey && tecla === 'x') hacer(() => ejecutar('strikeThrough'));
+      else if (evento.shiftKey && tecla === 'v') { pegarPlanoRef.current = true; setTimeout(() => { pegarPlanoRef.current = false; }, 500); }
       else if (evento.shiftKey && tecla === 'm') hacer(() => abrirFormula(null));
       else if (evento.shiftKey && evento.code === 'Digit7') hacer(() => ejecutar('insertOrderedList'));
       else if (evento.shiftKey && evento.code === 'Digit8') hacer(() => ejecutar('insertUnorderedList'));
@@ -941,7 +1052,9 @@ function ContenidoEditorNotas({
     try {
       confirmar();
       const temporal = document.createElement('div');
+      let imagenesPerdidas = 0;
       temporal.innerHTML = await incluirImagenesEnHtml(serializarNota(editorRef.current), CLAVE_ALMACENAMIENTO);
+      temporal.querySelectorAll('img[src^="study-on-media:"]').forEach(imagen => { imagenesPerdidas += 1; imagen.replaceWith(`[${tr('Imagen no disponible')}]`); });
       let contenido, extension;
       let formulaSinEstilos = false;
       if (formato === 'txt') {
@@ -1011,7 +1124,7 @@ function ContenidoEditorNotas({
           if (guardado && guardado.success === false) {
             throw new Error('fallo-exportacion');
           }
-          avisar(tr('Nota exportada: {0}{1}', guardado.filePath || nombreSugerido, formulaSinEstilos ? tr(' No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.') : ''), 5000);
+          avisar(tr('Nota exportada: {0}{1}', guardado.filePath || nombreSugerido, (formulaSinEstilos ? tr(' No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.') : '') + (imagenesPerdidas ? ` ${tr('Faltaban {0} imagen(es) en este apunte.', imagenesPerdidas)}` : '')), 5000);
           return;
         } catch (electronError) {
           console.error('Falló la exportación de la nota en Electron.');
@@ -1022,7 +1135,7 @@ function ContenidoEditorNotas({
 
       // Fallback web: descarga directa del navegador.
       descargarArchivo(contenido, mimeType, nombreArchivoNota(titulo, extension));
-      avisar(tr('Nota exportada mediante descarga del navegador.{0}', formulaSinEstilos ? tr(' No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.') : ''), 5000);
+      avisar(tr('Nota exportada mediante descarga del navegador.{0}', (formulaSinEstilos ? tr(' No se pudo cargar el estilo de las fórmulas; revisa el archivo exportado.') : '') + (imagenesPerdidas ? ` ${tr('Faltaban {0} imagen(es) en este apunte.', imagenesPerdidas)}` : '')), 5000);
     } catch (error) {
       console.error('No se pudo preparar la exportación del apunte.');
       avisar(tr('No se pudo preparar la exportación del apunte. Comprueba su contenido y vuelve a intentarlo.'), 7000);
@@ -1033,13 +1146,13 @@ function ContenidoEditorNotas({
     enfocar, ejecutar, exportar: exportarNota, alinear, enlace: abrirEnlace, linea: () => insertarLinea(), salto: () => insertarLinea(true), limpiar: quitarFormato, convertir: convertirNota, buscar: abrirBuscador,
     deshacer: () => viajar(-1), rehacer: () => viajar(1), estilo: aplicarEstilo, tamano: aplicarTamano, interlineado: aplicarInterlineado, sangria: cambiarSangria,
     color: color => aplicarColor('foreColor', 'color', color), resaltar: color => aplicarColor('hiliteColor', 'background-color', color),
-    colorPropio: () => entradaColorRef.current?.click(), formula: () => abrirFormula(null), tabla: () => setTabla({ filas: '3', columnas: '3' }), imagen: () => entradaImagenRef.current?.click(),
+    colorPropio: () => entradaColorRef.current?.click(), formula: () => abrirFormula(null), forma: () => { confirmar(); setFormas(true); }, tabla: () => setTabla({ filas: '3', columnas: '3' }), imagen: () => entradaImagenRef.current?.click(),
     hoja: color => onColorHojaChange?.(color)
   };
   const oculto = { display: 'none' };
   return <View ref={contenedorRef} onLayout={evento => setMedida(evento.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, flexDirection: 'column', overflow: 'visible', backgroundColor: 'transparent' }}>
     <View style={{ flexShrink: 0, zIndex: 30, borderBottomWidth: 1, borderBottomColor: T.line }}>
-      <BarraEditor T={T} estado={estado} colorHoja={temaHoja.id} puedeDeshacer={resumen.deshacer} puedeRehacer={resumen.rehacer} acciones={acciones} />
+      <BarraEditor T={T} ancho={medida} estado={estado} colorHoja={temaHoja.id} puedeDeshacer={resumen.deshacer} puedeRehacer={resumen.rehacer} acciones={acciones} />
       {busqueda && <BuscadorNota total={hallados.length} actual={indiceHallado} consulta={busqueda.consulta} alConsultar={consulta => setBusqueda({ consulta, actual: 0 })}
         alIr={paso => setBusqueda({ ...busqueda, actual: hallados.length ? (indiceHallado + paso + hallados.length) % hallados.length : 0 })} alReemplazar={reemplazar} alCerrar={cerrarBuscador} />}
       {imagen ? <BarraImagen imagen={imagen} alCambiar={cambiarImagen} alEliminar={eliminarActivo} /> : estado.tabla ? <BarraTabla alOperar={operarEnTabla} /> : null}
@@ -1052,6 +1165,7 @@ function ContenidoEditorNotas({
         <div ref={cortesRef} aria-hidden="true" />
         <div ref={editorRef} className="editor-hoja" contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-multiline="true" aria-label={tr('Editor de apuntes')} aria-describedby="editor-ayuda"
           onClick={alPulsar} onDoubleClick={evento => { const nodo = evento.target.closest?.(FORMULA); if (nodo) abrirFormula(nodo); }}
+          onContextMenu={abrirMenuContextual}
           onPaste={pegar} onCopy={evento => copiar(evento, false)} onCut={evento => copiar(evento, true)}
           onKeyDown={alTeclear} onInput={alEscribir} onBlur={() => { if (temporizadorRef.current) confirmar(); }}
           onDragStart={evento => { const nodo = evento.target.closest?.(FORMULA); if (!nodo) return; formulaArrastradaRef.current = nodo; evento.dataTransfer.effectAllowed = 'move'; evento.dataTransfer.setData('text/plain', nodo.getAttribute('data-latex')); }}
@@ -1063,6 +1177,33 @@ function ContenidoEditorNotas({
       <Text nativeID="editor-ayuda" numberOfLines={1} style={{ flexShrink: 1, color: T.muted, fontSize: 12 }}>{tr('Escribe $x^2$ para una fórmula. Alt+F10: barra. Escape y Tab: salir.')}</Text>
       <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Hoja {0} de {1}', Math.min(hojas.actual, hojas.total), hojas.total)} · {resumen.palabras === 1 ? tr('1 palabra') : tr('{0} palabras', resumen.palabras)}</Text>
     </View>
+    {menuContextual && <MenuContextual T={T} x={menuContextual.x} y={menuContextual.y} etiqueta={tr('Opciones de la nota')} onCerrar={() => setMenuContextual(null)} iconos={[
+      { etiqueta: tr('Negrita'), Icono: Bold, onPress: conSeleccion(() => acciones.ejecutar('bold')) },
+      { etiqueta: tr('Cursiva'), Icono: Italic, onPress: conSeleccion(() => acciones.ejecutar('italic')) },
+      { etiqueta: tr('Subrayado'), Icono: Underline, onPress: conSeleccion(() => acciones.ejecutar('underline')) },
+      { etiqueta: tr('Tachado'), Icono: Strikethrough, onPress: conSeleccion(() => acciones.ejecutar('strikeThrough')) },
+      { etiqueta: tr('Resaltar'), Icono: Highlighter, desactivada: !menuContextual.seleccionado, onPress: conSeleccion(() => acciones.resaltar(coloresResaltado(temaHoja.oscura)[2].valor)) },
+      { etiqueta: tr('Quitar formato'), Icono: RemoveFormatting, desactivada: !menuContextual.seleccionado, onPress: conSeleccion(quitarFormato) }
+    ]} opciones={[
+      { texto: tr('Cortar'), Icono: Scissors, atajo: 'Ctrl+X', desactivada: !menuContextual.seleccionado, onPress: () => copiarDesdeMenu('cut') },
+      { texto: tr('Copiar'), Icono: Copy, atajo: 'Ctrl+C', desactivada: !menuContextual.seleccionado, onPress: () => copiarDesdeMenu('copy') },
+      ...(window.electronAPI?.pasteInEditor ? [
+        { texto: tr('Pegar'), Icono: ClipboardPaste, atajo: 'Ctrl+V', onPress: pegarDesdeMenu(false) },
+        { texto: tr('Pegar sin formato'), Icono: ClipboardType, atajo: 'Ctrl+Shift+V', onPress: pegarDesdeMenu(true) }
+      ] : []),
+      { texto: tr('Seleccionar todo'), Icono: TextSelect, atajo: 'Ctrl+A', onPress: seleccionarTodo },
+      ...(onCrearTarjeta ? [
+        { texto: tr('Tarjeta: usar como pregunta'), Icono: Layers3, separada: true, desactivada: !menuContextual.texto && !menuContextual.imagenes.length, onPress: () => void tarjetaDesdeSeleccion('pregunta') },
+        { texto: tr('Tarjeta: usar como respuesta'), Icono: Layers3, desactivada: !menuContextual.texto && !menuContextual.imagenes.length, onPress: () => void tarjetaDesdeSeleccion('respuesta') },
+        { texto: tr('Crear tarjeta en blanco'), Icono: Plus, onPress: () => void tarjetaDesdeSeleccion(null) }
+      ] : []),
+      { texto: menuContextual.texto ? tr('Convertir selección en fórmula') : tr('Insertar fórmula matemática'), Icono: Sigma, separada: true, onPress: formulaDesdeSeleccion },
+      { texto: tr('Insertar forma'), Icono: Shapes, onPress: conSeleccion(() => setFormas(true)) },
+      { texto: tr('Insertar tabla'), Icono: Table2, onPress: conSeleccion(acciones.tabla) },
+      { texto: tr('Insertar imagen'), Icono: ImagePlus, onPress: conSeleccion(acciones.imagen) },
+      { texto: tr('Insertar enlace'), Icono: Link2, onPress: conSeleccion(abrirEnlace) }
+    ]} />}
+    {formas && <DialogoFormas T={T} tinta={temaHoja.tinta} fondo={temaHoja.fondo} oscura={temaHoja.oscura} alElegir={insertarForma} alCerrar={cerrarFormas} />}
     <DialogoTabla visible={Boolean(tabla)} T={T} compacto={compacto} filas={tabla?.filas} alCambiarFilas={filas => setTabla({ ...tabla, filas })} columnas={tabla?.columnas} alCambiarColumnas={columnas => setTabla({ ...tabla, columnas })} alInsertar={insertarTabla} alCerrar={() => { setTabla(null); setTimeout(enfocar, 0); }} />
     <DialogoEnlace visible={Boolean(enlace)} T={T} editando={Boolean(enlace?.nodo)} url={enlace?.url} error={enlace?.error} alCambiarUrl={url => setEnlace({ ...enlace, url, error: '' })} texto={enlace?.texto} alCambiarTexto={texto => setEnlace({ ...enlace, texto })} alInsertar={insertarEnlace} alQuitar={quitarEnlace} alCerrar={() => { setEnlace(null); setTimeout(enfocar, 0); }} />
     <DialogoFormula visible={Boolean(formula)} formula={formula?.latex || ''} onChange={latex => setFormula(previa => ({ ...previa, latex }))} bloque={formula?.bloque !== false} alCambiarModo={bloque => setFormula(previa => ({ ...previa, bloque }))} editando={Boolean(formulaEditadaRef.current)} alCerrar={() => cerrarFormula()} alInsertar={insertarFormula} T={T} temaHoja={temaHoja} />
@@ -1073,7 +1214,7 @@ function ContenidoEditorNotas({
         <BotonDialogo T={T} principal texto={tr('Abrir enlace')} onPress={() => { const href = enlacePendiente; setEnlacePendiente(''); if (window.electronAPI?.openExternal) void window.electronAPI.openExternal(href); else window.open(href, '_blank', 'noopener,noreferrer'); }} />
       </PieDialogo>
     </Dialogo> : null}
-    {aviso ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 30, alignItems: 'center', zIndex: 60 }}><View accessibilityLiveRegion="polite" style={{ maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 12 }}>{aviso}</Text></View></View> : null}
+    {aviso ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 30, alignItems: 'center', zIndex: 60 }}><View accessibilityLiveRegion="polite" style={{ maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: curva(10), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 12 }}>{aviso}</Text></View></View> : null}
   </View>;
 }
 export function EditorNotas(props) {

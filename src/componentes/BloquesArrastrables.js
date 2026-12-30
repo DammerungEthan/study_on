@@ -3,6 +3,7 @@ import { tr, locale } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import { diasEntre, horaTexto, parseFecha } from '../datos/constantes';
+import { curva } from '../datos/curva';
 
 export function EventoSemanalArrastrable({
   evento,
@@ -103,7 +104,7 @@ export function EventoSemanalArrastrable({
     left: 3,
     right: 3,
     height: visibleHeight,
-    borderRadius: 7,
+    borderRadius: curva(7),
     backgroundColor: colorEvento + (arrastre.activo ? '55' : '35'),
     borderLeftWidth: 3,
     borderLeftColor: colorEvento,
@@ -275,7 +276,7 @@ export function BloqueTimelineArrastrable({
     top: 7,
     width: diasVista !== null ? Math.max(24, previewDays * 24 - 2) : Math.max(24, width - 2),
     height: 39,
-    borderRadius: 8,
+    borderRadius: curva(8),
     backgroundColor: col + (moving || diasVista !== null ? '55' : '38'),
     borderLeftWidth: 3,
     borderLeftColor: col,

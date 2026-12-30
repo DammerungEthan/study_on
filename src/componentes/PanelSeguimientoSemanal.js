@@ -6,6 +6,7 @@ import { CalendarClock } from 'lucide-react-native';
 import { parseFecha } from '../datos/constantes';
 import { formatearAcumulado } from '../datos/normalizacion';
 import { milisegundosTranscurridos } from '../datos/estadisticas';
+import { curva } from '../datos/curva';
 
 const minutosEvento = evento => {
   const [horaInicio, minutoInicio] = String(evento.horaInicio || '').split(':').map(Number);
@@ -47,8 +48,8 @@ export function PanelSeguimientoSemanal({ registros, tareas, eventos, rango, tem
   const fechaLunes = parseFecha(rango[0]);
   const etiquetaSemana = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(fechaLunes);
 
-  const barra = porcentaje => <View style={{ height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: T.panel2 }}>
-    <View style={{ width: `${porcentaje}%`, height: '100%', borderRadius: 3, backgroundColor: T.accent }} />
+  const barra = porcentaje => <View style={{ height: 6, borderRadius: curva(3), overflow: 'hidden', backgroundColor: T.panel2 }}>
+    <View style={{ width: `${porcentaje}%`, height: '100%', borderRadius: curva(3), backgroundColor: T.accent }} />
   </View>;
 
   return <View style={[C.panel, { backgroundColor: 'transparent', borderBottomWidth: 1, borderColor: T.line, borderRadius: 0, padding: 14, gap: 10 }]}>

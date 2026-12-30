@@ -41,7 +41,9 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 
 - Interfaz en español, inglés, portugués (Brasil), francés, alemán, chino simplificado o japonés. Se elige en **Configuración → Apariencia y legibilidad** y se aplica al reiniciar. Tus apuntes, tarjetas y nombres no se traducen.
 - Una pantalla principal con estadísticas por año, mes, semana y día; proyectos y tareas siguientes; calendario, timeline y mapa de calor.
-- Cinco áreas: Inicio, Calendario, Universidad, Apuntes (con búsqueda en todas las notas) y Proyectos, con navegación en el panel lateral.
+- Seis áreas: Inicio, Calendario, Universidad, Apuntes (con búsqueda en todas las notas), Proyectos y Mazos, con navegación en el panel lateral.
+- En Universidad y Proyectos, una columna junto a la materia o el proyecto da acceso a su resumen, sus mazos y sus apuntes sin salir de la pantalla.
+- Los borrados importantes piden dos confirmaciones y muestran cuánto se pierde y qué se conserva.
 - Semestres con asignaturas editables, navegación tipo diapositiva y registro de tiempo por materia.
 - El timeline se abre en el día actual; muestra los días numerados y los meses, con desplazamiento horizontal al día seleccionado.
 - Bloques de uno o varios días, con opción para habilitar su arrastre.
@@ -49,7 +51,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Cronómetro y temporizador regresivo con pausa, reanudación y parada.
 - Temporizadores individuales en tareas y subtareas.
 - Proyectos universitarios asociados a asignaturas, con sus bloques, sesiones y notas independientes.
-- Apuntes enriquecidos con fórmulas, tablas e imágenes; las tablas se limitan a 120 celdas. Mapas mentales guardados en notas anteriores se conservan en modo de solo lectura.
+- Apuntes por hojas tamaño carta, con fórmulas (ventana con categorías y búsqueda), formas, tablas, imágenes, menú de clic derecho y exportación a PDF, Markdown y texto. Las tablas se limitan a 120 celdas. Mapas mentales guardados en notas anteriores se conservan en modo de solo lectura.
 - Materias y proyectos comparten pantalla de apuntes: lista y editor, carpetas en las materias y bloques en los proyectos, plantillas, papelera y creación de tarjetas a partir del texto seleccionado; desde la tarjeta se puede volver al apunte.
 - Nota breve de reanudación por actividad, conservada al pausar o cerrar una sesión.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
@@ -89,4 +91,6 @@ Está oculta porque solo admite el repositorio de datos del autor (fijo en `elec
 
 ## Licencia
 
-MIT. Consulta `LICENSE`.
+[GNU GPL v3 o posterior](LICENSE) (`GPL-3.0-or-later`). Las versiones que distribuyas deben conservar esta licencia y ofrecer su código fuente.
+
+Las versiones publicadas anteriormente bajo MIT conservan esa licencia.

@@ -46,9 +46,12 @@ function normalizarContextoConfiguracion(entrada = {}) {
       preferenciasMetricas: { orden: lista(preferenciasMetricas.orden), visibles: lista(preferenciasMetricas.visibles) },
       sincronizacionGithub: datos.sincronizacionGithub !== false
     },
+    resumen: Object.fromEntries(CAMPOS_RESUMEN.map(campo => [campo, Math.max(0, Math.round(Number(entrada?.resumen?.[campo]) || 0))])),
     github
   };
 }
+
+const CAMPOS_RESUMEN = ['materias', 'apuntes', 'mazos', 'tarjetas', 'proyectos', 'tareas', 'evaluaciones', 'sesiones'];
 
 function normalizarAccionConfiguracion(entrada) {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) throw new Error(tr('La acción de Configuración no es válida.'));

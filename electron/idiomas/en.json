@@ -155,5 +155,16 @@
   "No se pudo guardar el cambio.": "The change could not be saved.",
   "Guardar archivo": "Save file",
   "La contraseña debe tener entre 8 y 200 caracteres.": "The password must be 8 to 200 characters long.",
-  "Solo la ventana principal puede cambiar los mazos.": "Only the main window can change decks."
+  "Solo la ventana principal puede cambiar los mazos.": "Only the main window can change decks.",
+  "Materias": "Subjects",
+  "Apuntes": "Notes",
+  "Mazos": "Decks",
+  "Tarjetas": "Cards",
+  "Proyectos": "Projects",
+  "Tareas": "Tasks",
+  "Evaluaciones": "Assessments",
+  "Sesiones de estudio": "Study sessions",
+  "Se perderán los datos actuales de este equipo": "The current data on this computer will be lost",
+  "Solo se recuperan si tienes un respaldo.": "They can only be recovered from a backup.",
+  "Reemplazar todo": "Replace everything"
 }

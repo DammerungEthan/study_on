@@ -3,12 +3,13 @@ import { tr } from '../i18n';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { BookOpen, FolderOpen, NotebookPen } from 'lucide-react-native';
+import { curva } from '../datos/curva';
 
 export function ColumnaCuadernos({ T, semestres, proyectos, activoId, ancho, onTodas, onAbrir }) {
   const total = [...semestres.flatMap(semestre => semestre.asignaturas || []), ...proyectos].reduce((suma, item) => suma + (item.notas || []).length, 0);
   const fila = (id, nombre, cantidad, Icono, alPulsar) => {
     const elegida = activoId === id;
-    return <Pressable key={id || 'todas'} dataSet={{ studyListRow: true, studySelected: elegida ? 'true' : 'false' }} onPress={alPulsar} accessibilityRole="button" aria-current={elegida ? 'true' : undefined} accessibilityLabel={`${nombre}, ${cantidad === 1 ? tr('1 nota') : tr('{0} notas', cantidad)}`} title={nombre} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: 8 }}>
+    return <Pressable key={id || 'todas'} dataSet={{ studyListRow: true, studySelected: elegida ? 'true' : 'false' }} onPress={alPulsar} accessibilityRole="button" aria-current={elegida ? 'true' : undefined} accessibilityLabel={`${nombre}, ${cantidad === 1 ? tr('1 nota') : tr('{0} notas', cantidad)}`} title={nombre} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: curva(8) }}>
       <Icono size={14} color={elegida ? T.accent : T.muted} />
       <Text numberOfLines={1} style={{ flex: 1, color: elegida ? T.text : T.muted, fontSize: 12, fontWeight: elegida ? '800' : '600' }}>{nombre}</Text>
       <Text style={{ color: T.muted, fontSize: 11 }}>{cantidad}</Text>
