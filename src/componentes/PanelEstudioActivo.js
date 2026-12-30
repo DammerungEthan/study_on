@@ -8,7 +8,6 @@ import { avanzarSesionRepaso, guardarMetaDiariaMazo, guardarSesionRepaso, leerMe
 import { detectarSeparadorImportacion, LIMITE_ARCHIVO_IMPORTACION_TARJETAS, parsearTextoTabular, previsualizarImportacionTarjetas } from '../datos/importacionTarjetas';
 import { DialogoFormula } from './DialogoFormula';
 import { renderizarContenidoTarjeta } from '../datos/formulasTarjetas';
-import katex from 'katex';
 import { MAX_BYTES_IMAGEN_TARJETA, MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
 import { ModalRepasoTarjetas } from './ModalRepasoTarjetas';
 
@@ -187,7 +186,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const preguntasVisibles = preguntasOrdenadas.slice(0, limiteResultados);
   useEffect(() => { setLimiteResultados(50); }, [filtro]);
   const boton = (texto, accion, color = T.accent) => <Pressable key={texto} onPress={accion} accessibilityRole="button" style={{ flex: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, borderRadius: 9, backgroundColor: color + '20', borderWidth: 1, borderColor: color }}><Text style={{ color: color === T.accent ? T.accentText : color === T.danger ? T.dangerText : color, fontSize: 12, fontWeight: '800', textAlign: 'center' }}>{texto}</Text></Pressable>;
-  const campo = (valor, cambiar, etiqueta, multiline = false, maxLength = 200, plano = false) => <TextInput dataSet={etiqueta.startsWith('Buscar ') ? { studySearchInput: true } : undefined} value={valor} onChangeText={cambiar} placeholder={etiqueta} placeholderTextColor={T.muted} accessibilityLabel={etiqueta} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} maxLength={maxLength} style={[C.input, { minHeight: multiline ? 66 : 38, paddingHorizontal: plano ? 2 : 10, paddingVertical: 8, fontSize: 12, ...(multiline ? { minWidth: 0 } : {}), ...(plano ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, borderColor: T.line } : {}) }]} />;
+  const campo = (valor, cambiar, etiqueta, multiline = false, maxLength = 200, plano = false) => <TextInput dataSet={etiqueta.startsWith('Buscar ') ? { studySearchInput: true } : undefined} value={valor} onChangeText={cambiar} placeholder={etiqueta} placeholderTextColor={T.muted} accessibilityLabel={etiqueta} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} maxLength={maxLength} style={[C.input, { minHeight: multiline ? 66 : 38, paddingHorizontal: 10, paddingVertical: 8, fontSize: 12, ...(multiline ? { minWidth: 0 } : {}), ...(plano ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, borderColor: T.line } : {}) }]} />;
   const guardar = async () => {
     if (guardandoTarjeta) return;
     setError('');
@@ -281,7 +280,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap', paddingTop: 2 }}>{bloqueTexto(pregunta, 'pregunta')}{bloqueTexto(respuesta, 'respuesta')}</View>
     <View style={{ gap: 4 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Pista opcional')}</Text>{campo(pista, setPista, tr('Añade una pista (máximo 1.000 caracteres)'), true, 1000, true)}</View>
     {errorImagen ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{errorImagen}</Text> : null}
-    <DialogoFormula visible={editorFormula.visible} formula={editorFormula.valor} onChange={valor => setEditorFormula(actual => ({ ...actual, valor: typeof valor === 'function' ? valor(actual.valor) : valor }))} editando={false} alCerrar={() => setEditorFormula(actual => ({ ...actual, visible: false }))} alInsertar={insertarFormula} T={T} temaHoja={{ fondo: T.panel2, borde: T.line, tinta: T.text }} renderizarFormula={latex => katex.renderToString(latex, { displayMode: true, throwOnError: false, trust: false })} />
+    <DialogoFormula visible={editorFormula.visible} formula={editorFormula.valor} onChange={valor => setEditorFormula(actual => ({ ...actual, valor: typeof valor === 'function' ? valor(actual.valor) : valor }))} editando={false} alCerrar={() => setEditorFormula(actual => ({ ...actual, visible: false }))} alInsertar={insertarFormula} T={T} temaHoja={{ fondo: T.panel2, borde: T.line, tinta: T.text }} />
     {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
     <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: T.line }}><Pressable onPress={cerrarFormularioTarjeta} disabled={guardandoTarjeta} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, opacity: guardandoTarjeta ? .5 : 1 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Cancelar')}</Text></Pressable><Pressable onPress={guardar} disabled={!asignaturas.length || guardandoTarjeta} accessibilityRole="button" style={{ minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 16, borderRadius: 9, backgroundColor: T.accent, opacity: !asignaturas.length || guardandoTarjeta ? .5 : 1 }}>{editandoId ? <Save size={14} color={T.onAccent} /> : <Plus size={14} color={T.onAccent} />}<Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{guardandoTarjeta ? tr('Guardando…') : editandoId ? tr('Guardar cambios') : tr('Guardar tarjeta')}</Text></Pressable></View>
   </View>;
@@ -413,7 +412,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     </>}
     <Modal transparent animationType="fade" visible={modalTarjetaVisible} onRequestClose={cerrarFormularioTarjeta}>
       <Pressable onPress={cerrarFormularioTarjeta} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: '#0009' }}>
-        <Pressable onPress={evento => evento.stopPropagation()} accessibilityViewIsModal style={{ width: '100%', maxWidth: 940, maxHeight: '92%', borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, overflow: 'hidden' }}>
+        <Pressable onPress={evento => evento.stopPropagation()} accessibilityViewIsModal dataSet={{ studyDialog: true }} style={{ width: '100%', maxWidth: 940, maxHeight: '92%', borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, overflow: 'hidden' }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 0 }}>{formularioTarjeta}</ScrollView>
         </Pressable>
       </Pressable>

@@ -153,7 +153,7 @@ export function ModalesInicio(props) {
         justifyContent: 'center',
         backgroundColor: '#0009',
         padding: 18
-      }}><Pressable onPress={e => e.stopPropagation()} style={{
+      }}><Pressable onPress={e => e.stopPropagation()} dataSet={{ studyDialog: true }} style={{
           width: 360,
           maxWidth: '100%',
           padding: 18,

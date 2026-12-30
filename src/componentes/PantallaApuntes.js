@@ -6,6 +6,9 @@ import { EditorNotas } from './EditorNotas';
 import { estiloPestana } from './ElementosBase';
 import { esNotaHtml } from '../datos/formatoNotas';
 import { plegar } from '../datos/busquedaNotas';
+import { BotonDialogo, Dialogo, estiloCampo as campoDialogo, PieDialogo } from './Dialogo';
+import { Divisor } from './Divisor';
+import { textoConFormulas } from '../datos/documentoNota';
 import { PLANTILLAS_NOTA } from '../datos/plantillasNota';
 import { LIMITE_TEXTO_PREGUNTA, LIMITE_TEXTO_RESPUESTA } from '../datos/repasoEstudio';
 
@@ -15,39 +18,20 @@ const ordenar = (lista, orden) => orden === 'manual' ? lista : [...lista].sort((
   : orden === 'antiguas' ? creada(a) - creada(b)
     : String(a.titulo || a.nombre || '').localeCompare(String(b.titulo || b.nombre || ''), locale));
 
-// Las fórmulas se copian como $latex$, que es lo que entienden las tarjetas.
+// Las fórmulas se copian como $LaTeX$, que es lo que entienden las tarjetas.
 const textoDeSeleccion = seleccion => {
   if (!seleccion.rangeCount) return '';
-  const copia = document.createElement('div');
-  copia.appendChild(seleccion.getRangeAt(0).cloneContents());
-  copia.querySelectorAll('.formula-matematica').forEach(formula => formula.replaceWith(` $${formula.getAttribute('data-latex') || ''}$ `));
-  copia.querySelectorAll('br,p,div,li,h1,h2,h3,tr').forEach(bloque => bloque.append('\n'));
-  return copia.textContent.replace(/[ \t]*\n\s*/g, '\n');
+  return textoConFormulas(seleccion.getRangeAt(0).cloneContents());
 };
 
-function Dialogo({ T, compacto, titulo, onCerrar, conservar, children }) {
-  return <Modal transparent animationType="fade" visible onRequestClose={onCerrar}>
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0009', padding: 18 }}>
-      <Pressable accessible={false} onPress={conservar ? undefined : onCerrar} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
-      <View style={{ width: compacto ? '100%' : 440, maxWidth: 440, maxHeight: '90%', padding: 18, gap: 10, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text accessibilityRole="header" style={{ flex: 1, color: T.text, fontSize: 15, fontWeight: '800' }}>{titulo}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr('Cerrar')} onPress={onCerrar} style={{ padding: 5 }}><X size={15} color={T.muted} /></Pressable>
-        </View>
-        {children}
-      </View>
-    </View>
-  </Modal>;
-}
-
-const Opcion = ({ T, activa, texto, onPress }) => <Pressable accessibilityRole="button" aria-selected={activa} dataSet={{ studyPlainButton: true }} onPress={onPress}
+const Opcion = ({ T, activa, texto, onPress }) => <Pressable accessibilityRole="button" aria-selected={activa} dataSet={{ studyPlainButton: true, studyChoice: true }} onPress={onPress}
   style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: activa ? T.accent : T.line, backgroundColor: activa ? T.accent + '25' : 'transparent' }}>
   <Text numberOfLines={1} style={{ color: activa ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{texto}</Text>
 </Pressable>;
 
 // La misma pantalla sirve para materias (carpetas editables) y proyectos (bloques fijos).
 export function PantallaApuntes({
-  T, compacto, ancho, titulo, subtitulo, onVolver,
+  T, compacto, ancho, anchos, titulo, subtitulo, onVolver,
   notas, papelera, grupos, carpetas, campo, orden = 'manual', notaId, crearAlEntrar, onCrearConsumido,
   contenidoDe, onSeleccionar, onOrden, onCrearNota, onTitulo, onContenido, onCambiarNota, onMover,
   onPapelera, onRestaurar, onEliminarPermanente, onCrearTarjeta,
@@ -209,12 +193,13 @@ export function PantallaApuntes({
     setTarjeta({ pregunta: '', respuesta: seleccionRef.current.trim().slice(0, LIMITE_TEXTO_RESPUESTA), error: '' });
   };
 
-  const estiloCampo = { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: T.lineField, color: T.text, fontSize: 13 };
+  const estiloCampo = campoDialogo(T);
   const etiquetaCampo = { color: T.muted, fontSize: 12, fontWeight: '700' };
-  const botonPrincipal = (texto, onPress, desactivado) => <Pressable accessibilityRole="button" disabled={desactivado} onPress={onPress} style={{ alignSelf: 'flex-end', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 8, backgroundColor: T.accent, opacity: desactivado ? 0.6 : 1 }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{texto}</Text></Pressable>;
+  const botonPrincipal = (texto, onPress, desactivado) => <PieDialogo><BotonDialogo T={T} principal texto={texto} onPress={onPress} desactivado={desactivado} /></PieDialogo>;
 
+  const anchoNotas = anchos.de('notas');
   return <View style={{ flex: 1, padding: compacto ? 7 : 12, paddingTop: 6, flexDirection: compacto ? 'column' : 'row', gap: 8 }}>
-    <View style={{ width: compacto ? '100%' : 240, height: compacto ? 360 : undefined, borderRightWidth: compacto ? 0 : 1, borderBottomWidth: compacto ? 1 : 0, borderColor: T.line, paddingRight: compacto ? 0 : 8, gap: 6 }}>
+    <View style={{ width: compacto ? '100%' : anchoNotas, height: compacto ? 360 : undefined, borderRightWidth: compacto ? 0 : 1, borderBottomWidth: compacto ? 1 : 0, borderColor: T.line, paddingRight: compacto ? 0 : 8, gap: 6 }}>
       {onVolver ? <Pressable onPress={onVolver} accessibilityRole="button" dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 }}><ChevronLeft size={14} color={T.accent} /><Text style={{ color: T.accentText, fontWeight: '700', fontSize: 12 }}>{tr('Atrás')}</Text></Pressable> : null}
       <View><Text numberOfLines={2} style={{ color: T.text, fontSize: 17, fontWeight: '800' }}>{titulo}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{subtitulo}</Text></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: 1, borderColor: T.line, paddingTop: 8 }}>
@@ -245,6 +230,7 @@ export function PantallaApuntes({
         <Text style={{ color: T.muted, fontSize: 12 }}>{papelera.length}</Text>
       </Pressable>
     </View>
+    {!compacto && <Divisor panel="notas" etiqueta={tr('Ancho de la lista de notas')} ancho={anchoNotas} anchos={anchos} desplazar={-8} />}
 
     {verPapelera ? <ScrollView style={{ flex: 1, minWidth: 0 }} contentContainerStyle={{ gap: 4 }}>
       <Text accessibilityRole="header" style={{ color: T.text, fontSize: 15, fontWeight: '800', paddingVertical: 6 }}>{tr('Papelera')}</Text>
@@ -257,7 +243,7 @@ export function PantallaApuntes({
       {error ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{error}</Text> : null}
     </ScrollView> : nota ? <View style={{ flex: 1, minWidth: 0, minHeight: compacto ? 520 : 420, gap: 5 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <TextInput value={borradorTitulo} onChangeText={cambiarTitulo} onBlur={() => { if (error) { setBorradorTitulo(nota.titulo || ''); setError(''); } }} maxLength={80} accessibilityLabel={tr('Título de la nota')} placeholder={tr('Título de la nota')} placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 18, fontWeight: '800', backgroundColor: 'transparent', paddingHorizontal: 2, paddingVertical: 6 }} />
+        <TextInput value={borradorTitulo} onChangeText={cambiarTitulo} onBlur={() => { if (error) { setBorradorTitulo(nota.titulo || ''); setError(''); } }} maxLength={80} accessibilityLabel={tr('Título de la nota')} placeholder={tr('Título de la nota')} placeholderTextColor={T.muted} style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 18, fontWeight: '800', backgroundColor: 'transparent', paddingHorizontal: 9, paddingVertical: 6 }} />
         {grupos.length > 0 && <Pressable accessibilityRole="button" aria-expanded={eligiendoGrupo} accessibilityLabel={tr('Mover la nota')} dataSet={{ studyPlainButton: true }} onPress={() => setEligiendoGrupo(actual => !actual)} style={{ maxWidth: 190, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: T.line }}>
           <Folder size={12} color={T.accent} /><Text numberOfLines={1} style={{ color: T.text, fontSize: 12, fontWeight: '700', flexShrink: 1 }}>{nombreGrupo(grupoDe(nota))}</Text><ChevronDown size={11} color={T.muted} />
         </Pressable>}
@@ -275,7 +261,7 @@ export function PantallaApuntes({
         T={T} ancho={ancho - (compacto ? 20 : 300)} compacto={compacto} />
     </View> : <View style={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', gap: 8 }}><BookOpen size={20} color={T.accent} /><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Selecciona una nota o crea una nueva.')}</Text></View>}
 
-    {nueva && <Dialogo T={T} compacto={compacto} titulo={tr('Nueva nota')} onCerrar={() => setNueva(null)}>
+    {nueva && <Dialogo T={T} titulo={tr('Nueva nota')} onCerrar={() => setNueva(null)}>
       <Text style={etiquetaCampo}>{tr('Título de la nota')}</Text>
       <TextInput autoFocus selectTextOnFocus value={nueva.titulo} onChangeText={texto => setNueva({ ...nueva, titulo: texto, error: '' })} onSubmitEditing={confirmarNueva} maxLength={80} accessibilityLabel={tr('Título de la nota')} style={estiloCampo} />
       <Text style={etiquetaCampo}>{tr('Plantilla')}</Text>
@@ -286,7 +272,7 @@ export function PantallaApuntes({
       {botonPrincipal(tr('Crear nota'), confirmarNueva)}
     </Dialogo>}
 
-    {tarjeta && <Dialogo T={T} compacto={compacto} titulo={tr('Nueva tarjeta')} conservar={Boolean(tarjeta.pregunta)} onCerrar={() => setTarjeta(null)}>
+    {tarjeta && <Dialogo T={T} titulo={tr('Nueva tarjeta')} conservar={Boolean(tarjeta.pregunta)} onCerrar={() => setTarjeta(null)}>
       <Text style={etiquetaCampo}>{tr('Pregunta')}</Text>
       <TextInput autoFocus multiline value={tarjeta.pregunta} maxLength={LIMITE_TEXTO_PREGUNTA} onChangeText={pregunta => setTarjeta({ ...tarjeta, pregunta, error: '' })} accessibilityLabel={tr('Pregunta')} placeholder={tr('¿Qué quieres recordar de este apunte?')} placeholderTextColor={T.muted} style={[estiloCampo, { minHeight: 70 }]} />
       <Text style={etiquetaCampo}>{tr('Respuesta')}</Text>

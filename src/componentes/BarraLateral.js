@@ -21,7 +21,7 @@ const GRUPOS = [
 
 export function BarraLateral({
   T, riel, activa, proyectos, expandidos, proyectoId, bloqueId, colorDe,
-  onIr, onMazos, onBuscar, onConfiguracion, onCrearProyecto, onAlternarProyecto, onAbrirProyecto, onAgregarBloque
+  onIr, onBuscar, onConfiguracion, onCrearProyecto, onAlternarProyecto, onAbrirProyecto, onAgregarBloque
 }) {
   const rotulo = texto => <Text numberOfLines={1} style={{ flex: 1, color: T.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' }}>{texto}</Text>;
   const entrada = (id, titulo, Icono, alPulsar) => {
@@ -44,7 +44,7 @@ export function BarraLateral({
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 8, gap: 2 }} showsVerticalScrollIndicator={!riel}>
       {GRUPOS.map(([grupo, lista], indice) => <View key={grupo} style={{ gap: 2 }}>
         {riel ? (indice ? <View style={{ height: 1, backgroundColor: T.line, margin: 8 }} /> : null) : <View style={{ flexDirection: 'row', paddingHorizontal: 10, paddingTop: 12, paddingBottom: 4 }}>{rotulo(grupo)}</View>}
-        {lista.map(([id, titulo, Icono]) => entrada(id, titulo, Icono, id === 'mazos' ? onMazos : () => onIr(id)))}
+        {lista.map(([id, titulo, Icono]) => entrada(id, titulo, Icono, () => onIr(id)))}
       </View>)}
       {riel ? null : <>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingRight: 4, paddingTop: 12 }}>

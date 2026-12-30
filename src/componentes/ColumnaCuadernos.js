@@ -4,7 +4,7 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { BookOpen, FolderOpen, NotebookPen } from 'lucide-react-native';
 
-export function ColumnaCuadernos({ T, semestres, proyectos, activoId, onTodas, onAbrir }) {
+export function ColumnaCuadernos({ T, semestres, proyectos, activoId, ancho, onTodas, onAbrir }) {
   const total = [...semestres.flatMap(semestre => semestre.asignaturas || []), ...proyectos].reduce((suma, item) => suma + (item.notas || []).length, 0);
   const fila = (id, nombre, cantidad, Icono, alPulsar) => {
     const elegida = activoId === id;
@@ -20,7 +20,7 @@ export function ColumnaCuadernos({ T, semestres, proyectos, activoId, onTodas, o
   </View> : null;
   const visibles = proyectos.filter(proyecto => !proyecto.archivado || (proyecto.notas || []).length || proyecto.id === activoId);
 
-  return <View accessibilityLabel={tr('Materias y proyectos')} style={{ width: 196, borderRightWidth: 1, borderColor: T.line }}>
+  return <View accessibilityLabel={tr('Materias y proyectos')} style={{ width: ancho, flexShrink: 0, borderRightWidth: 1, borderColor: T.line }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 8, gap: 2 }}>
       {fila(null, tr('Todas las notas'), total, NotebookPen, onTodas)}
       {[...semestres].reverse().map((semestre, indice) => grupo(semestre.id, semestre.nombre || tr('Semestre {0}', semestres.length - indice),

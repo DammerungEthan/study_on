@@ -57,17 +57,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   githubDisconnect: async () => ipcRenderer.invoke('github:desconectar'),
   githubSync: async (contenido, forzar = false) => ipcRenderer.invoke('github:sincronizar', { contenido, forzar }),
   githubDownload: async () => ipcRenderer.invoke('github:descargar'),
-  openStudyWindow: contexto => ipcRenderer.invoke('estudio:abrir', contexto),
-  getStudyContext: () => ipcRenderer.invoke('estudio:contexto'),
   updateStudyContext: contexto => ipcRenderer.invoke('estudio:actualizar', contexto),
   studyAction: accion => ipcRenderer.invoke('estudio:accion', accion),
   importApkg: () => ipcRenderer.invoke('estudio:importar-apkg'),
-  openStudyNote: notaId => ipcRenderer.invoke('estudio:abrir-nota', notaId),
-  onOpenStudyNote: callback => {
-    const listener = (_evento, notaId) => callback(notaId);
-    ipcRenderer.on('estudio:abrir-nota', listener);
-    return () => ipcRenderer.removeListener('estudio:abrir-nota', listener);
-  },
   replyStudyAction: respuesta => ipcRenderer.invoke('estudio:responder-accion', respuesta),
   updateTimer: timer => ipcRenderer.invoke('temporizador:actualizar', timer),
   listMusic: () => ipcRenderer.invoke('musica:listar'),
@@ -80,13 +72,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const listener = (_evento, detalle) => callback(detalle);
     ipcRenderer.on('temporizador:vencido', listener);
     return () => ipcRenderer.removeListener('temporizador:vencido', listener);
-  },
-  closeStudyWindow: () => ipcRenderer.invoke('estudio:cerrar'),
-  returnToMainWindow: () => ipcRenderer.invoke('estudio:volver'),
-  onStudyUpdate: callback => {
-    const listener = (_evento, contexto) => callback(contexto);
-    ipcRenderer.on('estudio:actualizar', listener);
-    return () => ipcRenderer.removeListener('estudio:actualizar', listener);
   },
   onStudyAction: callback => {
     const listener = (_evento, accion) => callback(accion);

@@ -1,22 +1,23 @@
-import katex from 'katex';
+import { htmlFormula, renderizarLatex } from './latexNotas';
 import 'katex/dist/katex.min.css';
 const escaparHtml = texto => String(texto || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
-const vistaPreviaFormula = entrada => {
-  try {
-    return katex.renderToString(entrada || '\\ ', {
-      displayMode: true,
-      throwOnError: false,
-      trust: false,
-      strict: 'ignore'
-    });
-  } catch {
-    return `<span class="katex-error" title="La expresión todavía está incompleta">${escaparHtml(entrada || '')}</span>`;
-  }
+const vistaPreviaFormula = (entrada, bloque = true) => {
+  try { return renderizarLatex(entrada, bloque); }
+  catch { return `<span class="katex-error">${escaparHtml(entrada)}</span>`; }
 };
-const htmlFormula = latex => {
-  const seguro = String(latex || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `<div class="formula-matematica" data-latex="${seguro}" contenteditable="false" draggable="true" title="Arrastra para mover · clic para seleccionar · doble clic para editar" style="display:block;max-width:100%;overflow-x:auto;text-align:center;margin:6px 0;padding:3px 2px;cursor:grab">${vistaPreviaFormula(latex)}</div>`;
-};
+
+// Dibuja las fórmulas guardadas como LaTeX. Las de versiones anteriores traían
+// el dibujo dentro del HTML: se sustituye por uno nuevo.
+const pintarFormulas = (raiz, ayuda = '') => raiz.querySelectorAll('.formula-matematica[data-latex]').forEach(nodo => {
+  const latex = nodo.getAttribute('data-latex');
+  if (nodo.latexPintado === latex) return;
+  nodo.latexPintado = latex;
+  nodo.removeAttribute('style');
+  nodo.setAttribute('contenteditable', 'false');
+  nodo.setAttribute('draggable', 'true');
+  if (ayuda) nodo.setAttribute('title', ayuda); else nodo.removeAttribute('title');
+  nodo.innerHTML = vistaPreviaFormula(latex, !nodo.classList.contains('formula-linea'));
+});
 
 // Obtiene el CSS de KaTeX (con sus fuentes incrustadas cuando corre en Electron)
 // para que las fórmulas se vean igual en el PDF exportado que en el editor.
@@ -47,4 +48,4 @@ const obtenerCssKatex = async () => {
     return '';
   }
 };
-export { escaparHtml, vistaPreviaFormula, htmlFormula, obtenerCssKatex };
+export { escaparHtml, vistaPreviaFormula, htmlFormula, pintarFormulas, obtenerCssKatex };

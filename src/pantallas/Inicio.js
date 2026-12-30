@@ -41,6 +41,8 @@ import { PantallaApuntes } from '../componentes/PantallaApuntes';
 import { PanelApuntes } from '../componentes/PanelApuntes';
 import { ANCHO_RIEL, BarraLateral } from '../componentes/BarraLateral';
 import { ColumnaCuadernos } from '../componentes/ColumnaCuadernos';
+import { PantallaMazos } from './PantallaMazos';
+import { Divisor, useAnchos } from '../componentes/Divisor';
 import { GraficaSemana } from '../componentes/GraficaSemana';
 import { PanelUniversidad } from '../componentes/PanelUniversidad';
 import { MapaCalorEstudio } from '../componentes/MapaCalorEstudio';
@@ -123,7 +125,6 @@ export default function Inicio() {
   const temporizadorActualRef = useRef(temporizador);
   const prepararCierreRef = useRef(null);
   const bloquearPersistenciaTemporizadorRef = useRef(false);
-  const errorContextoEstudioMostradoRef = useRef(false);
   datosActualesRef.current = datos;
   const setDatos = useCallback(actualizar => {
     const siguiente = typeof actualizar === 'function' ? actualizar(datosActualesRef.current) : actualizar;
@@ -191,7 +192,9 @@ export default function Inicio() {
   const panelLateralAbierto = compacto ? navegacionCompacta : navegacionAmplia;
   const setPanelLateralAbierto = compacto ? setNavegacionCompacta : setNavegacionAmplia;
   useEffect(() => { if (!compacto) setNavegacionCompacta(false); }, [compacto]);
-  const anchoPanelLateral = ancho < 760 ? ancho * 0.58 : Math.min(248, Math.max(220, ancho * 0.18));
+  const anchos = useAnchos(ancho || anchoVentana);
+  const anchoNavegacionOriginal = Math.min(248, Math.max(220, ancho * 0.18));
+  const anchoPanelLateral = ancho < 760 ? ancho * 0.58 : anchos.de('navegacion', anchoNavegacionOriginal);
   // Con sitio suficiente, cerrar la navegación deja los iconos; en ventanas estrechas la oculta.
   const anchoNombresTimeline = compacto ? 90 : 130;
   const anchoNavegacion = panelLateralAbierto ? anchoPanelLateral : compacto ? 0 : ANCHO_RIEL;
@@ -1402,35 +1405,17 @@ export default function Inicio() {
     setPaginaActiva(pagina => pagina === 'apuntes' ? pagina : 'universidad');
     setAsignaturaAbierta({ asignaturaId: idAsignatura, notaId: null, crear: {} });
   };
-  const abrirEstudioActivo = async asignaturaId => {
-    const api = typeof window !== 'undefined' ? window.electronAPI : null;
-    if (!api?.openStudyWindow) { setAviso(tr('Estudio activo en ventana independiente está disponible en Study On para escritorio.')); return; }
-    try {
-      const actual = datosActualesRef.current;
-      const deck = (actual.mazosEstudio || []).find(item => item.id === asignaturaId);
-      const tipoFuente = (actual.proyectos || []).some(item => item.id === asignaturaId) ? 'proyecto' : (actual.semestres || []).some(semestre => (semestre.asignaturas || []).some(item => item.id === asignaturaId)) ? 'asignatura' : null;
-      const mazoVinculado = tipoFuente ? (actual.mazosEstudio || []).find(item => item.vinculoTipo === tipoFuente && item.vinculoId === asignaturaId) : null;
-      const materia = tipoFuente === 'asignatura' ? (actual.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => item.id === asignaturaId) : null;
-      const proyecto = tipoFuente === 'proyecto' ? (actual.proyectos || []).find(item => item.id === asignaturaId) : null;
-      await api.openStudyWindow({
-        asignaturaId: deck?.id || mazoVinculado?.id || null,
-        crearMazoVinculo: null,
-        tema: actual.tema,
-        estiloControles: actual.estiloControles,
-        tipografia: actual.tipografia,
-        escalaTexto: actual.escalaTexto,
-        reducirMovimiento: actual.reducirMovimiento,
-        asignaturas: asignaturasEstudio,
-        materias: fuentesMazos.materias,
-        proyectos: fuentesMazos.proyectos,
-        preguntas: soltarNotasBorradas(actual.preguntasEstudio || [], reunirTitulosDeNotas(actual.semestres, actual.proyectos)),
-        historialRepasos: actual.historialRepasosEstudio || []
-      });
-    } catch (error) { console.error('No se pudo abrir Estudio activo.', error?.name || 'Error'); setAviso(tr('No se pudo abrir Estudio activo. Cierra otras ventanas de Study On y vuelve a intentarlo.')); }
+  // Acepta el mazo o la materia o el proyecto al que está vinculado; sin él, vuelve al último abierto.
+  const mazoAbiertoRef = useRef(null);
+  const abrirMazos = idOrigen => {
+    const mazos = datosActualesRef.current.mazosEstudio || [];
+    const mazo = idOrigen && (mazos.find(item => item.id === idOrigen) || mazos.find(item => item.vinculoId === idOrigen));
+    if (mazo) mazoAbiertoRef.current = mazo.id;
+    seleccionarPagina('mazos');
   };
-  const abrirMazoProyecto = async proyecto => abrirEstudioActivo(proyecto.id);
+  const abrirMazoProyecto = proyecto => abrirMazos(proyecto.id);
   const abrirApuntesProyecto = (proyecto, notaId = null, crear = undefined) => setAsignaturaAbierta({ proyectoId: proyecto.id, notaId, crear });
-  const panelSemestres = <PanelSemestres semestres={semestres} mazosEstudio={datos.mazosEstudio || []} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirEstudioActivo} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
+  const panelSemestres = <PanelSemestres semestres={semestres} mazosEstudio={datos.mazosEstudio || []} activoId={semestreActual?.id} ancho="100%" T={T} C={C} onSeleccionar={seleccionarSemestre} onCrear={crearSemestre} onEliminarSemestre={eliminarSemestre} onAgregarAsignatura={agregarAsignatura} onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada} onAgregarCalificacion={agregarCalificacion} onEditarCalificacion={editarCalificacion} onEliminarCalificacion={eliminarCalificacion} onAbrirEstudioActivo={abrirMazos} onAbrirAsignatura={idAsignatura => setAsignaturaAbierta({
     asignaturaId: idAsignatura,
     notaId: null
   })} onCrearNota={crearNotaEnAsignatura} />;
@@ -1886,16 +1871,10 @@ export default function Inicio() {
     if (!(prev.preguntasEstudio || []).some(pregunta => pregunta.id === preguntaId)) throw new Error(tr('La tarjeta ya no está disponible; actualiza el mazo.'));
     return { ...prev, preguntasEstudio: (prev.preguntasEstudio || []).filter(pregunta => pregunta.id !== preguntaId) };
   });
-  useEffect(() => {
-    if (cargando || !cargaSegura || typeof window === 'undefined' || !window.electronAPI?.updateStudyContext) return;
-    window.electronAPI.updateStudyContext({ asignaturas: asignaturasEstudio, materias: fuentesMazos.materias, proyectos: fuentesMazos.proyectos, preguntas: preguntasVigentes, historialRepasos: datos.historialRepasosEstudio || [], tema: datos.tema, estiloControles: datos.estiloControles, tipografia: datos.tipografia, escalaTexto: datos.escalaTexto, reducirMovimiento: datos.reducirMovimiento })
-      .then(() => { errorContextoEstudioMostradoRef.current = false; })
-      .catch(error => {
-        console.error('No se pudo actualizar la ventana de Estudio activo.', error?.name || 'Error');
-        if (!errorContextoEstudioMostradoRef.current) setAviso(tr('No se pudo actualizar Estudio activo. Tus cambios siguen en la ventana principal; cierra y vuelve a abrir el mazo para sincronizarlo.'));
-        errorContextoEstudioMostradoRef.current = true;
-      });
-  }, [datos, cargando, cargaSegura, asignaturasEstudio, fuentesMazos]);
+  const fuenteEstudio = useMemo(() => cargaSegura ? {
+    asignaturas: asignaturasEstudio, materias: fuentesMazos.materias, proyectos: fuentesMazos.proyectos,
+    preguntas: preguntasVigentes, historialRepasos: datos.historialRepasosEstudio || []
+  } : null, [cargaSegura, asignaturasEstudio, fuentesMazos, preguntasVigentes, datos.historialRepasosEstudio]);
   useEffect(() => {
     const api = typeof window !== 'undefined' ? window.electronAPI : null;
     if (!api?.onStudyAction) return undefined;
@@ -1949,7 +1928,8 @@ export default function Inicio() {
         console.error('No se pudo aplicar una acción de Estudio activo.', error?.name || 'Error');
         const mensaje = error?.code ? mensajePersistencia(error.code) : (error?.message || tr('No se guardó el cambio. Comprueba los datos y actualiza el mazo.'));
         confirmacionAccion = { solicitudId: accion.solicitudId, ok: false, error: mensaje };
-        setAviso(mensaje);
+        // Mazos muestra el resto de los errores junto a la acción.
+        if (error?.code) setAviso(mensaje);
       }
       if (accion.solicitudId) await window.electronAPI.replyStudyAction(confirmacionAccion).catch(error => {
         console.error('No se pudo confirmar la acción de Estudio activo.', error?.name || 'Error');
@@ -1968,13 +1948,14 @@ export default function Inicio() {
     mazos: datos.mazosEstudio || [], preguntas: datos.preguntasEstudio || [], historial: datos.historialRepasosEstudio || [],
     hoy: fechaKey(new Date()), almacenamiento: typeof window !== 'undefined' ? window.localStorage : null
   });
-  const tarjeta = [C.panel, { padding: 15 }];
-  const panelHoy = <PanelHoy T={T} compacto={compacto} tarjeta={tarjeta} plan={planHoy} alAbrirPlan={item => abrirEstudioActivo(item.mazoId)} elementos={[{
+  // Como el resto de la app: fondo continuo y divisiones finas, sin bloques rellenos.
+  const seccionInicio = { paddingVertical: 16, borderTopWidth: 1, borderColor: T.line };
+  const panelHoy = <PanelHoy T={T} compacto={compacto} plan={planHoy} alAbrirPlan={item => abrirMazos(item.mazoId)} elementos={[{
     titulo: tr('Tarjetas'),
     valor: tarjetasPorRepasar ? tr('{0} por repasar', tarjetasPorRepasar) : tr('Sin repasos pendientes'),
     detalle: tarjetasNuevas ? tr('{0} sin estrenar', tarjetasNuevas) : tr('Abrir mazos'),
     Icono: Layers3,
-    alPulsar: () => abrirEstudioActivo(null)
+    alPulsar: () => abrirMazos(null)
   }, {
     titulo: tr('Tarea siguiente'),
     valor: tareaSiguiente?.texto || tr('Sin tareas pendientes'),
@@ -1991,30 +1972,30 @@ export default function Inicio() {
   // Sin actividad registrada, las estadísticas solo serían ceros.
   const hayActividad = registros.length > 0 || (datos.historialRepasosEstudio || []).length > 0 || Boolean(temporizador?.running);
   const resumenes = [asignaturasOrdenadas.length > 0 && resumenAsignaturas, proyectos.length > 0 && resumenAhora].filter(Boolean);
-  const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 14 }}>
-    <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+  const contenidoInicio = <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: compacto ? 0 : 20 }}>
+    <View style={{ flex: compacto ? undefined : 1, minWidth: 0 }}>
       {panelHoy}
       {!hayActividad ? <>
-        {proyectos.length > 0 && <View style={tarjeta}>{resumenAhora}</View>}
-        <View style={tarjeta}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Tus estadísticas aparecerán aquí cuando registres una sesión o repases una tarjeta.')}</Text></View>
+        {proyectos.length > 0 && <View style={seccionInicio}>{resumenAhora}</View>}
+        <View style={seccionInicio}><Text style={{ color: T.muted, fontSize: 12 }}>{tr('Tus estadísticas aparecerán aquí cuando registres una sesión o repases una tarjeta.')}</Text></View>
       </> : <>
-      <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 12 }}>
-        <View style={[tarjeta, { flex: compacto ? undefined : 3, minWidth: 0 }]}>{graficaSemanal}</View>
-        {resumenes.length > 0 && <View style={[tarjeta, { flex: compacto ? undefined : 2, minWidth: 0, gap: 6, justifyContent: 'space-around' }]}>{resumenes.map((resumen, indice) => <React.Fragment key={indice}>{resumen}</React.Fragment>)}</View>}
+      <View style={[seccionInicio, { flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 12 }]}>
+        <View style={{ flex: compacto ? undefined : 3, minWidth: 0 }}>{graficaSemanal}</View>
+        {resumenes.length > 0 && <View style={{ flex: compacto ? undefined : 2, minWidth: 0, gap: 6, justifyContent: 'space-around', paddingLeft: compacto ? 0 : 8, borderLeftWidth: compacto ? 0 : 1, borderColor: T.line }}>{resumenes.map((resumen, indice) => <React.Fragment key={indice}>{resumen}</React.Fragment>)}</View>}
       </View>
-      <View style={tarjeta}>
-        {stats}
-        <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} aria-expanded={revisionDetallada} dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', paddingTop: 12, paddingHorizontal: 8 }}>
+      <View style={seccionInicio}>
+        <View style={{ marginHorizontal: -10 }}>{stats}</View>
+        <Pressable onPress={() => setRevisionDetallada(abierta => !abierta)} accessibilityRole="button" accessibilityState={{ expanded: revisionDetallada }} aria-expanded={revisionDetallada} dataSet={{ studyPlainButton: true }} style={{ alignSelf: 'flex-start', paddingTop: 12 }}>
           <Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{revisionDetallada ? tr('Ocultar sesiones registradas') : tr('Ver sesiones registradas')}</Text>
         </Pressable>
         {revisionDetallada && panelSesiones}
       </View>
-      <View style={tarjeta}>{mapaCalorInicio}</View>
+      <View style={seccionInicio}>{mapaCalorInicio}</View>
       </>}
     </View>
-    <View style={[tarjeta, { width: compacto ? '100%' : Math.min(330, Math.max(270, ancho * 0.25)), height: compacto ? Math.min(520, Math.max(300, Dimensions.get('window').height * 0.58)) : Math.max(440, Dimensions.get('window').height - 112) }]}>
+    <View style={[compacto ? seccionInicio : { paddingLeft: 20, borderLeftWidth: 1, borderColor: T.line }, { width: compacto ? '100%' : Math.min(330, Math.max(270, ancho * 0.25)) }]}><View style={{ height: compacto ? Math.min(520, Math.max(300, Dimensions.get('window').height * 0.58)) : Math.max(440, Dimensions.get('window').height - 112) }}>
       {panelTareas}
-    </View>
+    </View></View>
   </View>;
   const contenidoCalendario = <View style={{ gap: 10 }}>
     <View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800' }}>{tr('Calendario')}</Text></View>
@@ -2226,15 +2207,15 @@ export default function Inicio() {
       }
     }, 350);
   }
-  useEffect(() => window.electronAPI?.onOpenStudyNote?.(notaId => {
+  const abrirNotaDeMazo = notaId => {
     const actual = datosActualesRef.current;
     const tiene = lista => (lista || []).some(nota => nota.id === notaId);
     const materia = (actual.semestres || []).flatMap(semestre => semestre.asignaturas || []).find(item => tiene(item.notas));
     const proyecto = (actual.proyectos || []).find(item => tiene(item.notas));
     if (!materia && !proyecto) { setAviso(tr('Ese apunte está en la papelera o ya no existe.')); return; }
-    setModal('');
+    setPaginaActiva('apuntes');
     setAsignaturaAbierta(materia ? { asignaturaId: materia.id, notaId } : { proyectoId: proyecto.id, notaId });
-  }), []);
+  };
   const apuntes = useApuntes({
     abierta: asignaturaAbierta, setAbierta: setAsignaturaAbierta, datos, setDatos, contenidosNotas, setContenidosNotas,
     contenidosPendientesRef, temporizadoresNotasRef, actualizarContenidoNotaPorId, persistirCambioConfirmado,
@@ -2245,8 +2226,10 @@ export default function Inicio() {
   const conCuadernos = enApuntes && !compacto && anchoAdaptable - anchoNavegacion >= (apuntes ? 960 : 760);
   const propietarioApuntes = asignaturaAbierta?.asignaturaId || asignaturaAbierta?.proyectoId;
   const pantalla = <ContenidoDeslizable clave={enApuntes ? 'apuntes' : paginaActiva} style={{ flex: 1, minWidth: 0 }}><View style={{ flex: 1, minHeight: 0, flexDirection: 'row' }}>
-    {conCuadernos && <ColumnaCuadernos T={T} semestres={semestres} proyectos={proyectos} activoId={apuntes ? propietarioApuntes : null} onTodas={() => seleccionarPagina('apuntes')} onAbrir={setAsignaturaAbierta} />}
-    <View style={{ flex: 1, minWidth: 0 }}>{apuntes ? <PantallaApuntes key={propietarioApuntes} {...apuntes} onVolver={conCuadernos && paginaActiva === 'apuntes' ? null : apuntes.onVolver} T={T} compacto={compacto} ancho={ancho} /> : tablero}</View>
+    {conCuadernos && <ColumnaCuadernos T={T} semestres={semestres} proyectos={proyectos} activoId={apuntes ? propietarioApuntes : null} ancho={anchos.de('cuadernos')} onTodas={() => seleccionarPagina('apuntes')} onAbrir={setAsignaturaAbierta} />}
+    {conCuadernos && <Divisor panel="cuadernos" etiqueta={tr('Ancho de materias y proyectos')} ancho={anchos.de('cuadernos')} anchos={anchos} />}
+    <View style={{ flex: 1, minWidth: 0 }}>{apuntes ? <PantallaApuntes key={propietarioApuntes} {...apuntes} onVolver={conCuadernos && paginaActiva === 'apuntes' ? null : apuntes.onVolver} T={T} compacto={compacto} ancho={ancho} anchos={anchos} />
+      : paginaActiva === 'mazos' ? <PantallaMazos T={T} compacto={compacto} anchos={anchos} fuente={fuenteEstudio} estiloControles={datos.estiloControles} mazoInicial={mazoAbiertoRef.current} alElegirMazo={idMazo => { mazoAbiertoRef.current = idMazo; }} alAbrirNota={abrirNotaDeMazo} /> : tablero}</View>
   </View></ContenidoDeslizable>;
   // Marco de pantalla y formularios modales.
   const propsModales = {
@@ -2309,6 +2292,8 @@ export default function Inicio() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
     const alPresionarTecla = evento => {
+      // Cambiar de página con un diálogo abierto perdería lo que se está escribiendo en él.
+      if ((evento.ctrlKey || evento.metaKey) && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const destino = evento.target;
       const nombreEtiqueta = destino?.tagName?.toLowerCase();
       const escribiendo = ['input', 'textarea', 'select'].includes(nombreEtiqueta)
@@ -2328,7 +2313,7 @@ export default function Inicio() {
         return;
       }
       if (!(evento.ctrlKey || evento.metaKey) || evento.altKey) return;
-      const paginas = ['inicio', 'calendario', 'universidad', 'apuntes', 'proyectos'];
+      const paginas = ['inicio', 'calendario', 'proyectos', 'universidad', 'apuntes', 'mazos'];
       if (evento.key === 'Tab') {
         evento.preventDefault();
         const indiceActual = Math.max(0, paginas.indexOf(paginaActiva));
@@ -2357,15 +2342,16 @@ export default function Inicio() {
         <View dataSet={{ studyNavigationDrawer: true }} style={{ width: panelLateralAbierto || compacto ? anchoPanelLateral : ANCHO_RIEL, height: '100%' }}>
           <BarraLateral T={T} riel={!panelLateralAbierto && !compacto} activa={enApuntes ? 'apuntes' : paginaActiva} proyectos={proyectos} expandidos={proyectosExpandido}
             proyectoId={paginaActiva === 'proyectos' ? proyectoSeleccionadoId : null} bloqueId={bloqueNotasSeleccionadoId} colorDe={color => c(color, T)}
-            onIr={seleccionarPagina} onMazos={() => abrirEstudioActivo(null)} onBuscar={buscarEnApuntes} onConfiguracion={abrirVentanaConfiguracion}
+            onIr={seleccionarPagina} onBuscar={buscarEnApuntes} onConfiguracion={abrirVentanaConfiguracion}
             onCrearProyecto={() => { seleccionarPagina('proyectos'); agregarProyecto(); }}
             onAlternarProyecto={idProyecto => setProyectosExpandido(actual => ({ ...actual, [idProyecto]: !actual[idProyecto] }))}
             onAbrirProyecto={abrirNotasProyecto} onAgregarBloque={proyecto => { setPaginaActiva('proyectos'); agregarBloque(proyecto); }} />
         </View>
       </Animated.View>
+      {panelLateralAbierto && !compacto && <Divisor panel="navegacion" etiqueta={tr('Ancho de la navegación')} ancho={anchoPanelLateral} original={anchoNavegacionOriginal} anchos={anchos} alFijar={valor => anchoPanelLateralAnimado.setValue(valor)} />}
       <View dataSet={{ studyActivePage: paginaActiva }} style={{ flex: 1, minWidth: 0 }}>{pantalla}</View>
     </View>
-    {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Guardando tus cambios')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 5 }}>{tr('La ventana se cerrará cuando termine.')}</Text></View></View>}
+    {cerrandoApp && <View style={{ position: 'absolute', top: 40, right: 0, bottom: 0, left: 0, zIndex: 10000, alignItems: 'center', justifyContent: 'center', backgroundColor: T.bg + 'E8' }}><View dataSet={{ studyDialog: true }} style={{ paddingHorizontal: 22, paddingVertical: 16, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Guardando tus cambios')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 5 }}>{tr('La ventana se cerrará cuando termine.')}</Text></View></View>}
     <ModalesInicio {...propsModales} />
   </SafeAreaView>;
 }

@@ -93,7 +93,7 @@ test('los estilos de borde no fuerzan radios sobre cada elemento interno de las 
   assert.match(estilos, /border-radius:\s*\$\{controles\.radioControl\}px/);
   assert.match(estilos, /input, textarea/);
   assert.doesNotMatch(presentacion, /radioGlobal/);
-  for (const ventana of ['Inicio', 'VentanaConfiguracion', 'VentanaEstudioActivo']) {
+  for (const ventana of ['Inicio', 'VentanaConfiguracion']) {
     const codigo = fs.readFileSync(`src/pantallas/${ventana}.js`, 'utf8');
     assert.match(codigo, /crearEstilosGlobales\(/, `${ventana} debe usar las mismas reglas globales`);
   }

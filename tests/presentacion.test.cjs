@@ -95,7 +95,7 @@ test('el smoke Electron usa un perfil aislado y selecciona la navegación latera
   assert.match(inicio, /dataSet=\{\{ studyActivePage: paginaActiva \}\}/);
   assert.match(codigoElectron, /capturePage\(\)/);
   assert.match(codigoElectron, /compacto-\$\{pagina\.toLowerCase\(\)\}/);
-  assert.match(codigoElectron, /guardarCaptura\('repaso', primeraVentanaEstudio\)/);
+  assert.match(codigoElectron, /guardarCaptura\('repaso', ventana\)/);
   assert.match(codigoElectron, /rm\(path\.join\(carpetaSmoke, 'profile'\)/);
 });
 
@@ -113,7 +113,7 @@ test('las vistas compactas reordenan calendario, métricas y controles superiore
   assert.match(inicio, /const compacto = anchoAdaptable < 900/);
   assert.match(inicio, /flexDirection: anchoAdaptable < 900 \? 'column' : 'row'/);
   assert.match(inicio, /anchoAdaptable >= 900 && <Text numberOfLines=\{1\} style=\{\{ maxWidth: compacto \? 48 : 150/);
-  assert.match(inicio, /flexDirection: compacto \? 'column' : 'row', alignItems: 'stretch', gap: 12 \}\}>[\s\S]{0,300}\{graficaSemanal\}[\s\S]{0,300}resumenes\.map/);
+  assert.match(inicio, /flexDirection: compacto \? 'column' : 'row', alignItems: 'stretch', gap: 12 \}\]\}>[\s\S]{0,300}\{graficaSemanal\}[\s\S]{0,300}resumenes\.map/);
 });
 
 test('la importación de tarjetas y sus vistas previas usan separadores en vez de bloques rellenos', () => {
@@ -141,26 +141,29 @@ test('Configuración agrupa las categorías en una barra lateral y el contenido 
 test('el editor de notas separa la barra con una línea y conserva la hoja como superficie de escritura', () => {
   const componente = leerFuente('src/componentes/EditorNotas.js');
   const inicio = componente.indexOf('return <View ref={contenedorRef}');
-  const fin = componente.indexOf("{boton('Deshacer'", inicio);
+  const fin = componente.indexOf('<BarraEditor', inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
   const marcoEditor = componente.slice(inicio, fin);
   assert.match(marcoEditor, /overflow: 'visible'/);
   assert.match(marcoEditor, /backgroundColor: 'transparent'/);
   assert.match(marcoEditor, /borderBottomWidth: 1/);
   assert.doesNotMatch(marcoEditor, /borderRadius: 12[\s\S]*borderWidth: 1/);
-  assert.match(componente, /backgroundColor: temaHoja\.fondo,[\s\S]{0,120}borderWidth: 1/);
+  assert.match(componente, /className="editor-hojas"[\s\S]{0,300}backgroundColor: temaHoja\.fondo/);
+  assert.match(leerFuente('src/datos/estilosWeb.js'), /\.editor-hojas \{[^}]*outline: 1px solid var\(--hoja-borde\)/);
 });
 
-test('los diálogos de notas mantienen una superficie modal y usan controles internos ligeros', () => {
-  const componente = leerFuente('src/componentes/DialogosEditorNotas.js');
-  assert.equal((componente.match(/backgroundColor: T\.panel,[\s\S]{0,70}borderWidth: 1/g) || []).length >= 3, true);
-  assert.equal((componente.match(/borderBottomWidth: 1/g) || []).length >= 3, true);
-  assert.match(componente, /backgroundColor: 'transparent',[\s\S]{0,70}borderBottomWidth: 1/);
-  assert.match(componente, /borderBottomWidth: 1,[\s\S]{0,100}backgroundColor: hovered \|\| pressed \? T\.accent \+ '18' : 'transparent'/);
-  assert.doesNotMatch(componente, /paddingVertical: 9,\s*borderRadius: 8,\s*backgroundColor: T\.panel2/);
+test('los diálogos de apuntes comparten marco y siguen el estilo de controles', () => {
+  for (const archivo of ['DialogosEditorNotas', 'DialogoFormula', 'EditorNotas', 'PantallaApuntes']) {
+    const componente = leerFuente(`src/componentes/${archivo}.js`);
+    assert.match(componente, /from '\.\/Dialogo'/);
+    assert.doesNotMatch(componente, /<Modal/);
+  }
+  assert.match(leerFuente('src/componentes/Dialogo.js'), /dataSet=\{\{ studyDialog: true \}\}/);
+  assert.match(leerFuente('src/datos/estilosWeb.js'), /\[data-study-dialog\] \{ border-radius: \$\{controles\.radioDialogo\}px/);
 });
 
 test('las acciones principales de estudio activo usan tipografía legible y tamaño táctil', () => {
-  const ventana = leerFuente('src/pantallas/VentanaEstudioActivo.js');
+  const ventana = leerFuente('src/pantallas/PantallaMazos.js');
   const panel = leerFuente('src/componentes/PanelEstudioActivo.js');
   assert.ok(ventana.includes("fontSize: 12, fontWeight: activo ? '800' : '600'"));
   assert.ok(ventana.includes('minWidth: 118, minHeight: 38'));
@@ -187,7 +190,7 @@ test('los filtros de proyectos universitarios y acciones de evaluación son legi
 });
 
 test('el diálogo de creación de mazo usa la misma caja en texto y selectores', () => {
-  const ventana = leerFuente('src/pantallas/VentanaEstudioActivo.js');
+  const ventana = leerFuente('src/pantallas/PantallaMazos.js');
   assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: 14, backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
   assert.ok(ventana.includes('accessibilityLabel="Nombre del mazo" style={[C.input, { fontSize: 13 }]}'));
   assert.equal(ventana.split("border: `1px solid ${T.lineField}`, borderRadius: 9, background: T.input").length - 1, 2);

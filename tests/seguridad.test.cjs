@@ -95,8 +95,9 @@ test('pegado, visualización y restauración usan el mismo saneador antes de pre
   const editor = fs.readFileSync('src/componentes/EditorNotas.js', 'utf8');
   const inicio = fs.readFileSync('src/pantallas/Inicio.js', 'utf8');
   const codigoSeguridad = fs.readFileSync('src/datos/seguridad.js', 'utf8');
-  assert.match(editor, /document\.execCommand\('insertHTML', false, sanitizarHtmlNotas\(html\)\)/);
-  assert.match(editor, /document\.execCommand\('insertHTML', false, sanitizarHtmlNotas\(htmlPegado\)\)/);
+  assert.match(editor, /insertarHtml\(sanitizarHtmlNotas\(htmlDesdeTexto\(texto\)\)\)/);
+  assert.match(editor, /caja\.innerHTML = sanitizarHtmlNotas\(html\);/);
+  assert.equal(/execCommand\('insertHTML'/.test(editor), false);
   assert.match(editor, /useMemo\(\(\) => sanitizarHtmlNotas\(esHtml \? valor \|\| '' : escaparHtml\(valor \|\| ''\)\)/);
   assert.match(inicio, /sanearContenidoGuardado = async contenidoOriginal => sanitizarHtmlNotas/);
   assert.match(inicio, /sanitizar: sanitizarHtmlNotas/);
@@ -112,4 +113,14 @@ test('la sincronización explica que el JSON queda legible y exige repositorio p
   assert.match(principal, /if \(repo\.private !== true\) throw new Error/);
   assert.match(principal, /github:desconectar[\s\S]{0,400}unlink\(ARCHIVO_TOKEN_GITHUB\(\)\)[\s\S]{0,200}unlink\(ARCHIVO_CONFIG_GITHUB\(\)\)/);
   assert.match(principal, /La copia remota permanece en el repositorio/);
+});
+
+test('el saneador admite todo el formato que ofrece la barra de apuntes', () => {
+  // Hasta la 1.5 se perdían las viñetas, el subrayado y el tachado al reabrir.
+  const codigo = fs.readFileSync('src/datos/seguridad.js', 'utf8');
+  const lista = nombre => new Set([...codigo.split(`const ${nombre} = new Set([`)[1].split(']')[0].matchAll(/'([^']+)'/g)].map(([, valor]) => valor));
+  const etiquetas = lista('ETIQUETAS_PERMITIDAS');
+  const estilos = lista('ESTILOS_PERMITIDOS');
+  for (const etiqueta of ['p', 'h1', 'h2', 'h3', 'blockquote', 'pre', 'ul', 'ol', 'li', 'hr', 'a', 'table', 'th', 'td', 'img', 'sub', 'sup']) assert.ok(etiquetas.has(etiqueta), etiqueta);
+  for (const estilo of ['font-weight', 'font-style', 'text-decoration-line', 'vertical-align', 'font-size', 'color', 'background-color', 'line-height', 'text-align', 'margin-left', 'width', 'float']) assert.ok(estilos.has(estilo), estilo);
 });

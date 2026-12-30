@@ -7,8 +7,8 @@ const ETIQUETAS_PERMITIDAS = new Set([
   'dl', 'dt', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'li',
   'math', 'mfrac', 'mi', 'mn', 'mo', 'mrow', 'msqrt', 'mroot', 'msub', 'msup',
   'msubsup', 'mover', 'munder', 'munderover', 'mtext', 'mspace', 'mstyle', 'mtable',
-  'mtr', 'mtd', 'semantics', 'annotation', 'ol', 'p', 'pre', 's', 'small', 'span',
-  'strike', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead',
+  'mtr', 'mtd', 'semantics', 'annotation', 'ol', 'ul', 'p', 'pre', 's', 'small', 'span',
+  'del', 'ins', 'mark', 'strike', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead',
   'tr', 'u'
 ]);
 
@@ -20,11 +20,11 @@ const ATRIBUTOS_PERMITIDOS = new Set([
 ]);
 
 const ESTILOS_PERMITIDOS = new Set([
-  'background-color', 'border', 'border-radius', 'color', 'cursor', 'display',
+  'background-color', 'border', 'border-collapse', 'border-radius', 'color', 'cursor', 'display',
   'float', 'font-size', 'font-style', 'font-weight', 'height', 'line-height', 'margin',
   'margin-bottom', 'margin-left', 'margin-right', 'margin-top', 'max-width',
   'min-width', 'overflow-x', 'padding', 'padding-bottom', 'padding-left',
-  'padding-right', 'padding-top', 'text-align', 'text-decoration', 'vertical-align',
+  'padding-right', 'padding-top', 'text-align', 'text-decoration', 'text-decoration-line', 'vertical-align',
   'white-space', 'width'
 ]);
 

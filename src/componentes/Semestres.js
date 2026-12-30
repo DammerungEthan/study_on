@@ -105,7 +105,7 @@ export function PanelSemestres({
     </>}
     <Modal transparent animationType="fade" visible={Boolean(calificacionAbierta)} onRequestClose={() => { setCalificacionAbierta(null); limpiarEditorCalificacion(); }}>
       <View style={{ flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: 24 }}>
-        <View style={{ alignSelf: 'center', width: '100%', maxWidth: 430, maxHeight: '90%', padding: 18, borderRadius: 14, backgroundColor: T.panel, gap: 10 }}>
+        <View dataSet={{ studyDialog: true }} style={{ alignSelf: 'center', width: '100%', maxWidth: 430, maxHeight: '90%', padding: 18, borderRadius: 14, backgroundColor: T.panel, gap: 10 }}>
           <Text style={{ color: T.text, fontSize: 14, fontWeight: '800' }}>{tr('Notas y porcentajes ·') + ' '}{calificacionAbierta?.nombre}</Text>
           {(() => { const asignatura = semestre?.asignaturas?.find(item => item.id === calificacionAbierta?.asignaturaId); const lista = asignatura?.evaluaciones || []; const resumen = calcularPromedioMateria(lista); return <Text style={{ color: T.accent2Text, fontSize: 12, fontWeight: '700' }}>{tr('Aporte actual:') + ' '}{resumen.promedio.toFixed(2)}/5 · {resumen.porcentajeEvaluado}{tr('% evaluado')}</Text>; })()}
           <ScrollView style={{ maxHeight: 180 }} contentContainerStyle={{ gap: 6 }}>

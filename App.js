@@ -2,7 +2,6 @@ import { tr } from './src/i18n';
 // Punto de entrada Expo protegido por un fallback visible ante errores de render.
 import React, { useEffect } from 'react';
 import Inicio from './src/pantallas/Inicio';
-import { VentanaEstudioActivo } from './src/pantallas/VentanaEstudioActivo';
 import { VentanaConfiguracion } from './src/pantallas/VentanaConfiguracion';
 import { ErrorGlobal } from './src/componentes/ErrorGlobal';
 
@@ -48,7 +47,8 @@ export default function App() {
       'lucide-chevron-up': tr('Contraer opciones'), 'lucide-hourglass': tr('Temporizador'), 'lucide-timer': tr('Abrir temporizador'),
       'lucide-sigma': tr('Insertar fórmula'), 'lucide-bold': tr('Aplicar negrita'),
       'lucide-rotate-ccw': tr('Repasar o restaurar'),
-      'lucide-circle-check': tr('Marcar completado'), 'lucide-check-circle': tr('Marcar completado')
+      'lucide-circle-check': tr('Marcar completado'), 'lucide-check-circle': tr('Marcar completado'),
+      'lucide-ellipsis': tr('Más opciones'), 'lucide-strikethrough': tr('Tachado')
     };
     const describir = boton => {
       if (!(boton instanceof HTMLElement) || (boton.hasAttribute('title') && boton.dataset.studyTooltip !== 'true')) return;
@@ -76,8 +76,6 @@ export default function App() {
     return () => observador.disconnect();
   }, []);
   const vista = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('vista') : null;
-  const contenido = vista === 'estudio-activo' ? <VentanaEstudioActivo />
-    : vista === 'configuracion' ? <VentanaConfiguracion />
-      : <Inicio />;
+  const contenido = vista === 'configuracion' ? <VentanaConfiguracion /> : <Inicio />;
   return <ErrorGlobal>{contenido}</ErrorGlobal>;
 }

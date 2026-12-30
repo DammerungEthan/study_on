@@ -1,121 +1,66 @@
 import { tr } from '../i18n';
-import React from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-export function DialogoFormula({
-  visible,
-  formula,
-  onChange,
-  editando,
-  alCerrar,
-  alInsertar,
-  T,
-  temaHoja,
-  renderizarFormula
-}) {
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { BotonDialogo, Dialogo, PieDialogo } from './Dialogo';
+import { estiloPestana } from './ElementosBase';
+import { errorLatex, quitarDelimitadores, renderizarLatex } from '../datos/latexNotas';
+
+const PLANTILLAS = [
+  '\\frac{a}{b}', '\\sqrt{x}', '\\sqrt[n]{x}', 'x^{n}', 'x_{i}', '\\sum_{i=1}^{n}', '\\int_{a}^{b}', '\\lim_{x\\to 0}', '\\frac{d}{dx}', '\\partial', '\\nabla', '\\vec{v}',
+  '\\begin{bmatrix}a & b\\\\ c & d\\end{bmatrix}', '\\begin{cases}a & x>0\\\\ b & x\\le 0\\end{cases}', '\\alpha', '\\beta', '\\gamma', '\\Delta', '\\theta', '\\lambda', '\\mu', '\\pi', '\\sigma', '\\omega',
+  '\\infty', '\\pm', '\\times', '\\cdot', '\\div', '\\le', '\\ge', '\\ne', '\\approx', '\\Rightarrow', '\\to', '\\in', '\\subset', '\\cup', '\\cap', '\\forall', '\\exists', '\\log', '\\sin', '\\cos'
+];
+
+// `alCambiarModo` solo existe en los apuntes: las tarjetas usan siempre fórmulas centradas.
+export function DialogoFormula({ visible, formula, onChange, editando, alCerrar, alInsertar, T, temaHoja, bloque = true, alCambiarModo }) {
+  const entrada = useRef(null);
+  const cursor = useRef(null);
+  const error = useMemo(() => visible && formula.trim() ? errorLatex(formula, bloque) : '', [visible, formula, bloque]);
+  const muestras = useMemo(() => visible ? PLANTILLAS.map(plantilla => [plantilla, renderizarLatex(plantilla, false)]) : [], [visible]);
+  useEffect(() => {
+    if (!visible) return;
+    const campo = entrada.current;
+    campo?.focus();
+    campo?.setSelectionRange(campo.value.length, campo.value.length);
+  }, [visible]);
+  useEffect(() => {
+    if (cursor.current === null) return;
+    entrada.current?.focus();
+    entrada.current?.setSelectionRange(...cursor.current);
+    cursor.current = null;
+  }, [formula]);
   if (!visible) return null;
-  return <View onClick={evento => {
-    if (evento.target === evento.currentTarget) alCerrar();
-  }} style={{
-    position: 'fixed',
-    inset: 0,
-    zIndex: 1000,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0009',
-    padding: 18
-  }}><View onClick={evento => evento.stopPropagation()} style={{
-      width: 540,
-      maxWidth: '100%',
-      maxHeight: '90%',
-      padding: 18,
-      borderRadius: 14,
-      backgroundColor: T.panel,
-      borderWidth: 1,
-      borderColor: T.line,
-      gap: 12,
-      overflow: 'auto'
-    }}><Text style={{
-        color: T.text,
-        fontSize: 16,
-        fontWeight: '800'
-      }}>{editando ? tr('Editar fórmula matemática') : tr('Fórmula matemática')}</Text><Text style={{
-        color: T.muted,
-        fontSize: 12
-      }}>{tr('Escribe LaTeX; se renderiza igual en la vista previa y en la nota.')}</Text><TextInput value={formula} onChangeText={onChange} multiline placeholder="Ej.: \\int_{a}^{b} \\frac{\\sqrt{x}}{b}\\,dx" placeholderTextColor={T.muted} style={{
-        minHeight: 68,
-        color: T.text,
-        backgroundColor: T.panel2,
-        borderWidth: 1,
-        borderColor: T.line,
-        borderRadius: 8,
-        padding: 10,
-        fontSize: 14,
-        fontFamily: 'serif'
-      }} /><View style={{
-        gap: 6
-      }}><Text style={{
-          color: T.muted,
-          fontSize: 12,
-          fontWeight: '800',
-          textTransform: 'uppercase',
-          letterSpacing: 0.7
-        }}>{tr('Vista previa')}</Text><View style={{
-          minHeight: 76,
-          maxHeight: 145,
-          justifyContent: 'center',
-          overflow: 'auto',
-          backgroundColor: temaHoja.fondo,
-          borderWidth: 1,
-          borderColor: temaHoja.borde,
-          borderRadius: 9,
-          padding: 12
-        }}><div aria-label={tr('Previsualización de la fórmula')} dangerouslySetInnerHTML={{
-            __html: formula.trim() ? renderizarFormula(formula) : '<span style="color:#98a1af;font:12px Arial,sans-serif">La fórmula aparecerá aquí…</span>'
-          }} style={{
-            color: temaHoja.tinta,
-            fontFamily: 'Cambria Math, Cambria, serif',
-            fontSize: 22,
-            lineHeight: 1.7,
-            whiteSpace: 'normal',
-            overflowWrap: 'anywhere'
-          }} /></View></View><ScrollView style={{
-        maxHeight: 175
-      }} contentContainerStyle={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6
-      }}>{['\\frac{a}{b}', '\\sqrt{x}', 'x^{n}', 'x_{i}', '\\sum_{i=1}^{n}', '\\int_{a}^{b}', '\\lim_{x\\to 0}', '\\begin{bmatrix}a & b \\\\ c & d\\end{bmatrix}', '\\alpha', '\\beta', '\\theta', '\\pi', '\\infty', '\\pm', '\\times', '\\div', '\\le', '\\ge', '\\ne', '\\approx', '\\partial', '\\nabla', '\\log', '\\sin', '\\cos', '\\forall', '\\exists', '\\cup', '\\cap'].map(plantilla => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={plantilla} onPress={() => onChange(actual => actual ? `${actual} ${plantilla}` : plantilla)} style={{
-          paddingHorizontal: 9,
-          paddingVertical: 7,
-          borderRadius: 7,
-          backgroundColor: T.panel2,
-          borderWidth: 1,
-          borderColor: T.line
-        }}><Text style={{
-            color: T.text,
-            fontSize: 12,
-            fontFamily: 'serif'
-          }}>{plantilla}</Text></Pressable>)}</ScrollView><View style={{
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 8
-      }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alCerrar} style={{
-          paddingHorizontal: 12,
-          paddingVertical: 9,
-          borderRadius: 8,
-          backgroundColor: T.panel2
-        }}><Text style={{
-            color: T.muted,
-            fontSize: 12
-          }}>{tr('Cancelar')}</Text></Pressable><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={alInsertar} style={{
-          paddingHorizontal: 13,
-          paddingVertical: 9,
-          borderRadius: 8,
-          backgroundColor: T.accent
-        }}><Text style={{
-            color: T.onAccent,
-            fontSize: 12,
-            fontWeight: '800'
-          }}>{tr('Insertar fórmula')}</Text></Pressable></View></View></View>;
+  const escribir = texto => {
+    // Quien pega «$$…$$» no tiene que borrar los signos.
+    const { latex, bloque: centrada } = quitarDelimitadores(texto);
+    if (centrada === null) { onChange(texto); return; }
+    onChange(latex);
+    alCambiarModo?.(centrada);
+  };
+  const agregar = plantilla => {
+    const campo = entrada.current;
+    const [desde, hasta] = [campo.selectionStart, campo.selectionEnd];
+    const elegido = formula.slice(desde, hasta);
+    // Lo seleccionado ocupa el primer hueco: x → \frac{x}{b}.
+    const texto = elegido ? plantilla.replace(/\{[a-z]\}/, () => `{${elegido}}`) : plantilla;
+    const separa = desde && !/[\s{(]$/.test(formula.slice(0, desde)) ? ' ' : '';
+    const hueco = elegido ? -1 : texto.search(/\{[a-z]\}/);
+    const inicio = desde + separa.length;
+    cursor.current = hueco >= 0 ? [inicio + hueco + 1, inicio + hueco + 2] : [inicio + texto.length, inicio + texto.length];
+    onChange(formula.slice(0, desde) + separa + texto + formula.slice(hasta));
+  };
+  const insertar = () => { if (formula.trim() && !error) alInsertar(); };
+  const modo = alCambiarModo && <View accessibilityRole="radiogroup" accessibilityLabel={tr('Posición de la fórmula')} style={{ flexDirection: 'row', gap: 10 }}>
+    {[[true, tr('Centrada')], [false, tr('En línea')]].map(([valor, texto]) => <Pressable key={texto} accessibilityRole="radio" aria-checked={bloque === valor} dataSet={{ studyPlainButton: true }} onPress={() => alCambiarModo(valor)} style={estiloPestana(T, bloque === valor)}><Text style={{ color: bloque === valor ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{texto}</Text></Pressable>)}
+  </View>;
+  return <Dialogo T={T} titulo={editando ? tr('Editar fórmula matemática') : tr('Fórmula matemática')} ancho={560} conservar cabecera={modo} onCerrar={alCerrar}>
+    <textarea ref={entrada} value={formula} rows={3} spellCheck={false} aria-label={tr('Fórmula en LaTeX')} aria-invalid={Boolean(error)} aria-describedby="formula-estado" placeholder={'\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}'}
+          onChange={evento => escribir(evento.target.value)} onKeyDown={evento => { if (evento.key === 'Enter' && (evento.ctrlKey || evento.metaKey)) { evento.preventDefault(); insertar(); } }}
+          style={{ resize: 'vertical', minHeight: 68, padding: 10, color: T.text, background: T.input, border: `1px solid ${T.lineField}`, borderRadius: 8, font: '14px ui-monospace, monospace' }} />
+    <div className="editor-formula-previa" aria-label={tr('Vista previa')} style={{ color: temaHoja.tinta, background: temaHoja.fondo, border: `1px solid ${temaHoja.borde}`, textAlign: bloque ? 'center' : 'left' }}
+          dangerouslySetInnerHTML={{ __html: formula.trim() && !error ? renderizarLatex(formula, bloque) : '' }} />
+    <Text nativeID="formula-estado" accessibilityLiveRegion="polite" numberOfLines={2} style={{ minHeight: 16, color: error ? T.dangerText : T.muted, fontSize: 12 }}>{error ? tr('Revisa la fórmula: {0}', error) : tr('Escribe o pega LaTeX. Ctrl+Enter para insertar.')}</Text>
+    <ScrollView style={{ maxHeight: 150 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>{muestras.map(([plantilla, html]) => <button key={plantilla} type="button" data-study-plain-button="true" className="editor-simbolo" aria-label={plantilla} title={plantilla} onMouseDown={evento => evento.preventDefault()} onClick={() => agregar(plantilla)} dangerouslySetInnerHTML={{ __html: html }} />)}</ScrollView>
+    <PieDialogo><BotonDialogo T={T} texto={tr('Cancelar')} onPress={alCerrar} /><BotonDialogo T={T} principal texto={editando ? tr('Guardar cambios') : tr('Insertar fórmula')} onPress={insertar} desactivado={!formula.trim() || Boolean(error)} /></PieDialogo>
+  </Dialogo>;
 }

@@ -31,7 +31,6 @@ const REPOSITORIO_GITHUB = { owner: 'DammerungEthan', repo: 'study-on-data' };
 const RUTA_RESPALDO_GITHUB = 'respaldo.json';
 const MAX_BYTES_RESPALDO = 50 * 1024 * 1024;
 let ventanaPrincipal = null;
-let ventanaEstudioActivo = null;
 let ventanaConfiguracion = null;
 const solicitudesEstudioPendientes = crearRegistroSolicitudes();
 const solicitudesConfiguracionPendientes = crearRegistroSolicitudes();
@@ -52,7 +51,7 @@ function instalarEventosMarco(ventana) {
 function obtenerVentanaControlada(evento) {
   comprobarEmisorApp(evento);
   const ventana = BrowserWindow.fromWebContents(evento.sender);
-  if (!ventana || ![ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion].includes(ventana)) throw new Error(tr('Ventana no autorizada para controlar su marco.'));
+  if (!ventana || ![ventanaPrincipal, ventanaConfiguracion].includes(ventana)) throw new Error(tr('Ventana no autorizada para controlar su marco.'));
   return ventana;
 }
 const ARCHIVO_TOKEN_GITHUB = () => path.join(app.getPath('userData'), 'github-token.enc');
@@ -108,7 +107,7 @@ const POLITICA_CSP = [
 ipcMain.on('idioma:interfaz', (_evento, valor) => fijarIdioma(valor));
 ipcMain.handle('enlace:externo', async (evento, entrada) => {
   comprobarEmisorApp(evento);
-  if (ventanaPrincipal && evento.sender !== ventanaPrincipal.webContents && evento.sender !== ventanaEstudioActivo?.webContents && evento.sender !== ventanaConfiguracion?.webContents) {
+  if (ventanaPrincipal && evento.sender !== ventanaPrincipal.webContents && evento.sender !== ventanaConfiguracion?.webContents) {
     throw new Error(tr('Ventana no autorizada para abrir enlaces.'));
   }
   if (typeof entrada !== 'string' || entrada.length > 2048) throw new Error(tr('Enlace no válido.'));
@@ -140,10 +139,10 @@ function comprobarEmisorApp(evento) {
   }
 }
 
-function comprobarEmisorVentanaEstudio(evento) {
+function comprobarEmisorPrincipal(evento) {
   comprobarEmisorApp(evento);
-  if (!ventanaEstudioActivo || evento.sender !== ventanaEstudioActivo.webContents) {
-    throw new Error(tr('Esta operación solo está disponible desde la ventana de Estudio activo.'));
+  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) {
+    throw new Error(tr('Solo la ventana principal puede cambiar los mazos.'));
   }
 }
 
@@ -156,7 +155,7 @@ function comprobarEmisorVentanaConfiguracion(evento) {
 
 
 function aplicarEscalaInterfaz() {
-  for (const ventana of [ventanaPrincipal, ventanaEstudioActivo, ventanaConfiguracion]) {
+  for (const ventana of [ventanaPrincipal, ventanaConfiguracion]) {
     if (ventana && !ventana.isDestroyed()) ventana.webContents.setZoomFactor(escalaInterfaz);
   }
 }
@@ -292,79 +291,9 @@ ipcMain.handle('configuracion:volver', evento => {
   return true;
 });
 
-function actualizarContextoEstudioActivo(entrada) {
-  contextoEstudioActivo = combinarContextoEstudio(entrada, contextoEstudioActivo);
-  if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed() && ventanaEstudioActivo.webContents.isLoading() === false) {
-    ventanaEstudioActivo.webContents.send('estudio:actualizar', contextoEstudioActivo);
-  }
-  return contextoEstudioActivo;
-}
-
-function abrirVentanaEstudioActivo(entrada) {
-  contextoEstudioActivo = combinarContextoEstudio(entrada, contextoEstudioActivo);
-  if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) {
-    ventanaEstudioActivo.webContents.send('estudio:actualizar', contextoEstudioActivo);
-    if (ventanaEstudioActivo.isMinimized()) ventanaEstudioActivo.restore();
-    ventanaEstudioActivo.show();
-    ventanaEstudioActivo.focus();
-    return ventanaEstudioActivo;
-  }
-
-  const ventana = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 760,
-    minHeight: 560,
-    title: tr('Estudio activo · Study On'),
-    frame: false,
-    parent: ventanaPrincipal && !ventanaPrincipal.isDestroyed() ? ventanaPrincipal : undefined,
-    show: false,
-    backgroundColor: '#0B1020',
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false
-    }
-  });
-  ventanaEstudioActivo = ventana;
-  instalarEventosMarco(ventana);
-  ventana.webContents.setZoomFactor(escalaInterfaz);
-  ventana.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  ventana.webContents.on('will-attach-webview', evento => evento.preventDefault());
-  ventana.webContents.on('will-navigate', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
-  ventana.webContents.on('will-redirect', (evento, url) => { if (!esOrigenApp(url)) evento.preventDefault(); });
-  ventana.webContents.on('console-message', evento => {
-    if (evento.level === 'error') console.error(`[Estudio activo] ${evento.sourceId}:${evento.lineNumber} ${evento.message}`);
-  });
-  ventana.webContents.on('did-finish-load', () => ventana.webContents.send('estudio:actualizar', contextoEstudioActivo));
-  ventana.once('ready-to-show', () => { if (!ventana.isDestroyed()) ventana.show(); });
-  ventana.once('closed', () => { if (ventanaEstudioActivo === ventana) ventanaEstudioActivo = null; });
-  ventana.loadURL('study-on://app/?vista=estudio-activo').catch(error => {
-    console.error('No se pudo abrir Estudio activo.', error?.name || 'Error');
-    if (!ventana.isDestroyed()) ventana.close();
-  });
-  return ventana;
-}
-
-ipcMain.handle('estudio:abrir', (evento, contexto) => {
-  comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede abrir un mazo.'));
-  return Boolean(abrirVentanaEstudioActivo(contexto));
-});
-
-ipcMain.handle('estudio:contexto', evento => {
-  comprobarEmisorVentanaEstudio(evento);
-  return contextoEstudioActivo;
-});
-
 ipcMain.handle('estudio:importar-apkg', async evento => {
-  comprobarEmisorVentanaEstudio(evento);
-  const resultado = await dialog.showOpenDialog(ventanaEstudioActivo, {
+  comprobarEmisorPrincipal(evento);
+  const resultado = await dialog.showOpenDialog(ventanaPrincipal, {
     title: tr('Importar mazo Anki'),
     properties: ['openFile'],
     filters: [{ name: tr('Mazos Anki'), extensions: ['apkg'] }]
@@ -378,14 +307,13 @@ ipcMain.handle('estudio:importar-apkg', async evento => {
 });
 
 ipcMain.handle('estudio:actualizar', (evento, contexto) => {
-  comprobarEmisorApp(evento);
-  if (!ventanaPrincipal || evento.sender !== ventanaPrincipal.webContents) throw new Error(tr('Solo la ventana principal puede actualizar los mazos.'));
-  return actualizarContextoEstudioActivo(contexto);
+  comprobarEmisorPrincipal(evento);
+  contextoEstudioActivo = combinarContextoEstudio(contexto, contextoEstudioActivo);
+  return contextoEstudioActivo;
 });
 
 ipcMain.handle('estudio:accion', (evento, entrada) => {
-  comprobarEmisorVentanaEstudio(evento);
-  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error(tr('La ventana principal ya no está disponible.'));
+  comprobarEmisorPrincipal(evento);
   const accion = normalizarAccionEstudio(entrada);
   const preguntaActual = contextoEstudioActivo.preguntas.find(item => item.id === accion.preguntaId);
   if (accion.tipo === 'crear-mazo') {
@@ -576,35 +504,6 @@ ipcMain.handle('musica:eliminar', async (evento, idPista) => {
     playlists: Object.fromEntries(Object.entries(biblioteca.playlists).map(([clave, ids]) => [clave, ids.filter(id => id !== entrada.id)]))
   });
   return { eliminada: true };
-});
-
-ipcMain.handle('estudio:cerrar', evento => {
-  comprobarEmisorVentanaEstudio(evento);
-  ventanaEstudioActivo.close();
-  return true;
-});
-
-ipcMain.handle('estudio:abrir-nota', (evento, notaId) => {
-  comprobarEmisorVentanaEstudio(evento);
-  if (!contextoEstudioActivo.asignaturas.some(mazo => mazo.notas.some(nota => nota.id === notaId))) throw new Error(tr('La nota no pertenece a esta asignatura.'));
-  if (!ventanaPrincipal || ventanaPrincipal.isDestroyed()) throw new Error(tr('La ventana principal ya no está disponible.'));
-  ventanaEstudioActivo.close();
-  if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore();
-  ventanaPrincipal.show();
-  ventanaPrincipal.focus();
-  ventanaPrincipal.webContents.send('estudio:abrir-nota', notaId);
-  return true;
-});
-
-ipcMain.handle('estudio:volver', evento => {
-  comprobarEmisorVentanaEstudio(evento);
-  ventanaEstudioActivo.close();
-  if (ventanaPrincipal && !ventanaPrincipal.isDestroyed()) {
-    if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore();
-    ventanaPrincipal.show();
-    ventanaPrincipal.focus();
-  }
-  return true;
 });
 
 function configurarPermisosSesion() {
@@ -922,7 +821,6 @@ async function abrirVentana() {
   ventana.webContents.setZoomFactor(escalaInterfaz);
   ventana.once('closed', () => {
     if (ventanaPrincipal === ventana) ventanaPrincipal = null;
-    if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) ventanaEstudioActivo.close();
     solicitudesEstudioPendientes.rechazarTodas('Study On se cerró antes de guardar el cambio.');
     solicitudesConfiguracionPendientes.rechazarTodas('Study On se cerró antes de confirmar la acción de Configuración.');
     if (ventanaConfiguracion && !ventanaConfiguracion.isDestroyed()) ventanaConfiguracion.close();
@@ -1106,118 +1004,109 @@ async function abrirVentana() {
         } else await guardarCaptura('calendario-eventos', ventana);
       }
       if (process.exitCode !== 1) {
-        const resultadoAbrir = await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
-          asignaturaId: null,
-          asignaturas: [],
-          preguntas: []
-        })`);
+        const resultadoAbrir = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.getAttribute('aria-label') === 'Mazos'); boton?.click(); return Boolean(boton); })()`);
         if (resultadoAbrir !== true) {
-          console.error('Smoke test: IPC no abrió la ventana de Estudio activo.');
+          console.error('Smoke test: la navegación no abrió Mazos.');
           process.exitCode = 1;
         } else {
-          const primeraVentanaEstudio = ventanaEstudioActivo;
           let contenidoEstudio = '';
           for (let intento = 0; intento < 30 && !contenidoEstudio.includes('Crea tu primer mazo'); intento++) {
             await new Promise(resolve => setTimeout(resolve, 250));
-            contenidoEstudio = await primeraVentanaEstudio?.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') || '';
+            contenidoEstudio = await ventana?.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') || '';
           }
-          if (!primeraVentanaEstudio || primeraVentanaEstudio.isDestroyed() || !contenidoEstudio.includes('Crea tu primer mazo')) {
-            const diagnostico = primeraVentanaEstudio && !primeraVentanaEstudio.isDestroyed()
-              ? await primeraVentanaEstudio.webContents.executeJavaScript('({ url: location.href, estado: document.readyState, longitud: document.body?.innerText?.length || 0, electronAPI: typeof window.electronAPI?.getStudyContext })').catch(() => null)
+          if (!ventana || ventana.isDestroyed() || !contenidoEstudio.includes('Crea tu primer mazo')) {
+            const diagnostico = ventana && !ventana.isDestroyed()
+              ? await ventana.webContents.executeJavaScript('({ url: location.href, estado: document.readyState, longitud: document.body?.innerText?.length || 0 })').catch(() => null)
               : null;
-            console.error('Smoke test: la ventana independiente no mostró el estado vacío de mazos.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
+            console.error('Smoke test: Mazos no mostró el estado vacío de mazos.', JSON.stringify({ longitud: contenidoEstudio.length, diagnostico }));
             process.exitCode = 1;
           } else {
-            const crearMazo = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear mazo"]'); boton?.click(); return Boolean(boton); })()`);
+            const crearMazo = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear mazo"]'); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 180));
-            const mazoNombrado = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const input = document.querySelector('[aria-label="Nombre del mazo"]'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Mazo de prueba'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-            const guardarMazo = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Crear mazo'); boton?.click(); return Boolean(boton); })()`);
+            const mazoNombrado = await ventana.webContents.executeJavaScript(`(() => { const input = document.querySelector('[aria-label="Nombre del mazo"]'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Mazo de prueba'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+            const guardarMazo = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Crear mazo'); boton?.click(); return Boolean(boton); })()`);
             let idMazoSmoke = null;
             for (let intento = 0; intento < 30 && !idMazoSmoke; intento++) {
               await new Promise(resolve => setTimeout(resolve, 250));
-              const contextoMazo = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);
+              const contextoMazo = contextoEstudioActivo;
               idMazoSmoke = contextoMazo?.asignaturas?.find(item => item.nombre === 'Mazo de prueba')?.id || null;
             }
             if (!crearMazo || !mazoNombrado || !guardarMazo || !idMazoSmoke) {
-              console.error('Smoke test: no se pudo crear y sincronizar un mazo desde la ventana independiente.');
+              console.error('Smoke test: no se pudo crear y sincronizar un mazo desde Mazos.');
               process.exitCode = 1;
             }
           }
           if (process.exitCode !== 1) {
-            const primeraVentanaEstudio = ventanaEstudioActivo;
-            const crearTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear tarjeta"]'); boton?.click(); return Boolean(boton); })()`);
+              const crearTarjeta = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear tarjeta"]'); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 180));
-            const camposTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const poner = (selector, valor) => { const input = document.querySelector(selector); if (!input) return false; const prototipo = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototipo, 'value').set.call(input, valor); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return poner('[aria-label="Pregunta o concepto que debes recordar"]', 'Pregunta de prueba') && poner('[aria-label="Respuesta o explicación"]', 'Respuesta de prueba'); })()`);
-            const guardarTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar tarjeta'); boton?.click(); return Boolean(boton); })()`);
+            const camposTarjeta = await ventana.webContents.executeJavaScript(`(() => { const poner = (selector, valor) => { const input = document.querySelector(selector); if (!input) return false; const prototipo = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototipo, 'value').set.call(input, valor); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return poner('[aria-label="Pregunta o concepto que debes recordar"]', 'Pregunta de prueba') && poner('[aria-label="Respuesta o explicación"]', 'Respuesta de prueba'); })()`);
+            const guardarTarjeta = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar tarjeta'); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 700));
-            const crearSegundaTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear tarjeta"]'); boton?.click(); return Boolean(boton); })()`);
+            const crearSegundaTarjeta = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Crear tarjeta"]'); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 180));
-            const camposSegundaTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const poner = (selector, valor) => { const input = document.querySelector(selector); if (!input) return false; const prototipo = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototipo, 'value').set.call(input, valor); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return poner('[aria-label="Pregunta o concepto que debes recordar"]', 'Segunda pregunta de prueba') && poner('[aria-label="Respuesta o explicación"]', 'Segunda respuesta de prueba'); })()`);
-            const guardarSegundaTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar tarjeta'); boton?.click(); return Boolean(boton); })()`);
+            const camposSegundaTarjeta = await ventana.webContents.executeJavaScript(`(() => { const poner = (selector, valor) => { const input = document.querySelector(selector); if (!input) return false; const prototipo = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(prototipo, 'value').set.call(input, valor); input.dispatchEvent(new Event('input', { bubbles: true })); return true; }; return poner('[aria-label="Pregunta o concepto que debes recordar"]', 'Segunda pregunta de prueba') && poner('[aria-label="Respuesta o explicación"]', 'Segunda respuesta de prueba'); })()`);
+            const guardarSegundaTarjeta = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.trim() === 'Guardar tarjeta'); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 700));
-            const contextoRecibido = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);
+            const contextoRecibido = contextoEstudioActivo;
             const tarjetasRecibidas = ['Pregunta de prueba', 'Segunda pregunta de prueba'].every(pregunta => contextoRecibido?.preguntas?.some(item => item.pregunta === pregunta && contextoRecibido.asignaturas?.some(mazo => mazo.id === item.asignaturaId)));
             if (!crearTarjeta || !camposTarjeta || !guardarTarjeta || !crearSegundaTarjeta || !camposSegundaTarjeta || !guardarSegundaTarjeta || !tarjetasRecibidas) {
-              const diagnosticoTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript('({ texto: (document.body?.innerText || "").slice(-700), campos: [...document.querySelectorAll("input,textarea")].map(item => ({ etiqueta: item.getAttribute("aria-label"), valor: item.value })), asignaturaId: window.electronAPI.getStudyContext()?.asignaturaId, asignaturas: window.electronAPI.getStudyContext()?.asignaturas?.map(item => ({ id: item.id, nombre: item.nombre })) })').catch(() => null);
-              console.error('Smoke test: no se pudieron crear y persistir dos tarjetas desde la ventana independiente.', JSON.stringify({ crearTarjeta, camposTarjeta, guardarTarjeta, crearSegundaTarjeta, camposSegundaTarjeta, guardarSegundaTarjeta, tarjetasRecibidas, diagnosticoTarjeta }));
+              const diagnosticoTarjeta = await ventana.webContents.executeJavaScript('({ texto: (document.body?.innerText || "").slice(-700), campos: [...document.querySelectorAll("input,textarea")].map(item => ({ etiqueta: item.getAttribute("aria-label"), valor: item.value })) })').catch(() => null);
+              console.error('Smoke test: no se pudieron crear y persistir dos tarjetas desde Mazos.', JSON.stringify({ crearTarjeta, camposTarjeta, guardarTarjeta, crearSegundaTarjeta, camposSegundaTarjeta, guardarSegundaTarjeta, tarjetasRecibidas, diagnosticoTarjeta }));
               process.exitCode = 1;
             } else {
               const anioActualMapa = new Date().getFullYear();
-              const avanzarAnioMapa = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Año siguiente"]'); boton?.click(); return Boolean(boton); })()`);
+              const avanzarAnioMapa = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Año siguiente"]'); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 180));
-              const mapaVisitado = await primeraVentanaEstudio.webContents.executeJavaScript(`document.querySelector('[aria-label="Mapa anual de tarjetas ${anioActualMapa + 1}"]') !== null`).catch(() => false);
-              const cerrarVentanaEstudio = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.closeStudyWindow()').catch(() => false);
+              const mapaVisitado = await ventana.webContents.executeJavaScript(`document.querySelector('[aria-label="Mapa anual de tarjetas ${anioActualMapa + 1}"]') !== null`).catch(() => false);
+              const salirDeMazos = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.getAttribute('aria-label') === 'Inicio'); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 350));
-              const ventanaCerrada = !ventanaEstudioActivo || ventanaEstudioActivo.isDestroyed();
-              const abrirDeNuevo = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.textContent.trim() === 'Mazos'); boton?.click(); return Boolean(boton); })()`);
+              const mazosCerrados = await ventana.webContents.executeJavaScript(`!document.querySelector('[aria-label="Crear mazo"]')`);
+              const abrirDeNuevo = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.getAttribute('aria-label') === 'Mazos'); boton?.click(); return Boolean(boton); })()`);
               let textoMazoReabierto = '';
               for (let intento = 0; intento < 30 && !textoMazoReabierto.includes(`Mapa de calor de tarjetas · ${anioActualMapa}`); intento++) {
                 await new Promise(resolve => setTimeout(resolve, 200));
-                textoMazoReabierto = ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()
-                  ? await ventanaEstudioActivo.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '') : '';
+                textoMazoReabierto = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
               }
-              const contextoMazoReabierto = ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()
-                ? await ventanaEstudioActivo.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null) : null;
+              const contextoMazoReabierto = contextoEstudioActivo;
               const tarjetasPersistidasAlReabrir = ['Pregunta de prueba', 'Segunda pregunta de prueba'].every(pregunta => contextoMazoReabierto?.preguntas?.some(item => item.pregunta === pregunta));
-              if (!avanzarAnioMapa || !mapaVisitado || !cerrarVentanaEstudio || !ventanaCerrada || !abrirDeNuevo
+              if (!avanzarAnioMapa || !mapaVisitado || !salirDeMazos || !mazosCerrados || !abrirDeNuevo
                 || !textoMazoReabierto.includes(`Mapa de calor de tarjetas · ${anioActualMapa}`) || !tarjetasPersistidasAlReabrir) {
-                console.error('Smoke test: el mazo no volvió al año local actual o perdió tarjetas al cerrar y reabrir.', JSON.stringify({ avanzarAnioMapa, mapaVisitado, cerrarVentanaEstudio, ventanaCerrada, abrirDeNuevo, tarjetasPersistidasAlReabrir, textoMazo: textoMazoReabierto.slice(-350) }));
+                console.error('Smoke test: el mazo no volvió al año local actual o perdió tarjetas al salir y volver a entrar.', JSON.stringify({ avanzarAnioMapa, mapaVisitado, salirDeMazos, mazosCerrados, abrirDeNuevo, tarjetasPersistidasAlReabrir, textoMazo: textoMazoReabierto.slice(-350) }));
                 process.exitCode = 1;
               }
             }
           }
           if (process.exitCode !== 1) {
-            const primeraVentanaEstudio = ventanaEstudioActivo;
-            await guardarCaptura('mazo', primeraVentanaEstudio);
-            await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Practicar todo el mazo')); boton?.click(); return Boolean(boton); })()`);
+              await guardarCaptura('mazo', ventana);
+            await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Practicar todo el mazo')); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 700));
-            const contenidoTarjeta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+            const contenidoTarjeta = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
             if (!contenidoTarjeta.includes('Pregunta de prueba')) {
-              console.error('Smoke test: no se pudo iniciar el repaso del mazo independiente.');
+              console.error('Smoke test: no se pudo iniciar el repaso del mazo.');
               process.exitCode = 1;
             } else {
-              const cerrarRepaso = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Cerrar sesión de estudio"]'); boton?.click(); return Boolean(boton); })()`);
+              const cerrarRepaso = await ventana.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Cerrar sesión de estudio"]'); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 220));
-              const repasoConservado = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText.includes("Continuar repaso") || false').catch(() => false);
-              const reanudarRepaso = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Continuar repaso')); boton?.click(); return Boolean(boton); })()`);
+              const repasoConservado = await ventana.webContents.executeJavaScript('document.body?.innerText.includes("Continuar repaso") || false').catch(() => false);
+              const reanudarRepaso = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Continuar repaso')); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 300));
-              const repasoReanudado = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              await guardarCaptura('repaso', primeraVentanaEstudio);
-              const mostrarRespuesta = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Mostrar respuesta')); boton?.click(); return Boolean(boton); })()`);
+              const repasoReanudado = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              await guardarCaptura('repaso', ventana);
+              const mostrarRespuesta = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.includes('Mostrar respuesta')); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 250));
-              const respuestaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              if (respuestaVisible.includes('Respuesta de prueba')) await guardarCaptura('repaso-respuesta', primeraVentanaEstudio);
-              const calificar = await primeraVentanaEstudio.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.startsWith('Bien')); boton?.click(); return Boolean(boton); })()`);
+              const respuestaVisible = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              if (respuestaVisible.includes('Respuesta de prueba')) await guardarCaptura('repaso-respuesta', ventana);
+              const calificar = await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[role="button"]')].find(item => item.textContent.startsWith('Bien')); boton?.click(); return Boolean(boton); })()`);
               await new Promise(resolve => setTimeout(resolve, 500));
-              const siguientePregunta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              if (siguientePregunta.includes('Segunda pregunta de prueba')) await guardarCaptura('repaso-segunda', primeraVentanaEstudio);
-              const mostrarRespuestaSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); true`);
+              const siguientePregunta = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              if (siguientePregunta.includes('Segunda pregunta de prueba')) await guardarCaptura('repaso-segunda', ventana);
+              const mostrarRespuestaSegunda = await ventana.webContents.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); true`);
               await new Promise(resolve => setTimeout(resolve, 180));
-              const respuestaSegundaVisible = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              const calificarSegunda = await primeraVentanaEstudio.webContents.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true })); true`);
+              const respuestaSegundaVisible = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              const calificarSegunda = await ventana.webContents.executeJavaScript(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true })); true`);
               await new Promise(resolve => setTimeout(resolve, 700));
-              const sesionCompletada = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-              const contextoCalificado = await primeraVentanaEstudio.webContents.executeJavaScript('window.electronAPI.getStudyContext()').catch(() => null);
+              const sesionCompletada = await ventana.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
+              const contextoCalificado = contextoEstudioActivo;
               const calificacionPersistida = ['Pregunta de prueba', 'Segunda pregunta de prueba'].every(pregunta => contextoCalificado?.preguntas?.some(item => item.pregunta === pregunta && item.intentos > 0 && contextoCalificado.historialRepasos?.some(evento => evento.preguntaId === item.id)));
               if (!cerrarRepaso || !repasoConservado || !reanudarRepaso || !repasoReanudado.includes('Pregunta de prueba')
                 || !mostrarRespuesta || !respuestaVisible.includes('Respuesta de prueba') || !calificar
@@ -1227,15 +1116,15 @@ async function abrirVentana() {
                 console.error('Smoke test: falló conservar/reanudar la sesión, mostrar respuesta, guardar la calificación o cerrar el repaso.');
                 process.exitCode = 1;
               } else {
-                await guardarCaptura('repaso-completado', primeraVentanaEstudio);
+                await guardarCaptura('repaso-completado', ventana);
                 const ahoraMapa = new Date();
                 const fechaMapa = `${ahoraMapa.getFullYear()}-${String(ahoraMapa.getMonth() + 1).padStart(2, '0')}-${String(ahoraMapa.getDate()).padStart(2, '0')}`;
+                const mapaMazoSoloRepasos = await ventana.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[aria-label]')).some(item => item.getAttribute('aria-label') === ${JSON.stringify(`${fechaMapa}: 2 repasos de tarjetas`)})`).catch(() => false);
                 await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(item => item.textContent.trim() === 'Inicio')?.click()`);
                 let mapasSeparadosCorrectos = false;
                 for (let intento = 0; intento < 20 && !mapasSeparadosCorrectos; intento++) {
                   await new Promise(resolve => setTimeout(resolve, 200));
                   const mapaGeneralConRepasos = await ventana.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[aria-label]')).some(item => item.getAttribute('aria-label') === ${JSON.stringify(`${fechaMapa}: 0 minutos de estudio y 2 repasos de tarjetas`)})`).catch(() => false);
-                  const mapaMazoSoloRepasos = await primeraVentanaEstudio.webContents.executeJavaScript(`Array.from(document.querySelectorAll('[aria-label]')).some(item => item.getAttribute('aria-label') === ${JSON.stringify(`${fechaMapa}: 2 repasos de tarjetas`)})`).catch(() => false);
                   mapasSeparadosCorrectos = mapaGeneralConRepasos && mapaMazoSoloRepasos;
                 }
                 if (!mapasSeparadosCorrectos) {
@@ -1243,17 +1132,6 @@ async function abrirVentana() {
                   process.exitCode = 1;
                 }
               }
-            }
-            await ventana.webContents.executeJavaScript(`window.electronAPI.openStudyWindow({
-              asignaturaId: 'smoke-historia',
-              asignaturas: [{ id: 'smoke-historia', nombre: 'Historia de prueba', notas: [] }],
-              preguntas: []
-            })`);
-            await new Promise(resolve => setTimeout(resolve, 250));
-            const contenidoReabierta = await primeraVentanaEstudio.webContents.executeJavaScript('document.body?.innerText || ""').catch(() => '');
-            if (ventanaEstudioActivo !== primeraVentanaEstudio || !contenidoReabierta.includes('Historia de prueba')) {
-              console.error('Smoke test: la ventana no se reutilizó al cambiar de mazo.');
-              process.exitCode = 1;
             }
           }
         }
@@ -1326,11 +1204,9 @@ async function abrirVentana() {
           await new Promise(resolve => setTimeout(resolve, 350));
           const fondosClaro = await Promise.all([
             ventana.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => ''),
-            ventanaConfiguracion.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => ''),
-            ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()
-              ? ventanaEstudioActivo.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => '') : Promise.resolve('')
+            ventanaConfiguracion.webContents.executeJavaScript('getComputedStyle(document.body).backgroundColor').catch(() => '')
           ]);
-          const aplicacionesClarasCorrectas = fondosClaro.length === 3 && fondosClaro.every(color => {
+          const aplicacionesClarasCorrectas = fondosClaro.length === 2 && fondosClaro.every(color => {
             const canales = color.match(/\d+/g)?.slice(0, 3).map(Number) || [];
             return canales.length === 3 && canales.every(canal => canal >= 180);
           });
@@ -1342,10 +1218,9 @@ async function abrirVentana() {
             await ventana.webContents.executeJavaScript(`[...document.querySelectorAll('[data-study-list-row][role="button"]')].find(item => item.textContent.trim() === 'Inicio')?.click()`);
             await new Promise(resolve => setTimeout(resolve, 350));
             await guardarCaptura('inicio-tema-claro', ventana);
-            if (ventanaEstudioActivo && !ventanaEstudioActivo.isDestroyed()) {
-              await new Promise(resolve => setTimeout(resolve, 350));
-              await guardarCaptura('mazo-tema-claro', ventanaEstudioActivo);
-            }
+            await ventana.webContents.executeJavaScript(`(() => { const boton = [...document.querySelectorAll('[data-study-list-row][role="button"]')].find(fila => fila.getAttribute('aria-label') === 'Mazos'); boton?.click(); return Boolean(boton); })()`);
+            await new Promise(resolve => setTimeout(resolve, 600));
+            await guardarCaptura('mazo-tema-claro', ventana);
             const volverTemaOscuro = await ventanaConfiguracion.webContents.executeJavaScript(`(() => { const boton = document.querySelector('[aria-label="Usar tema Violeta profundo"]'); boton?.click(); return Boolean(boton); })()`);
             await new Promise(resolve => setTimeout(resolve, 350));
             const temaRestaurado = (await ventanaConfiguracion.webContents.executeJavaScript('window.electronAPI.getSettingsContext()').catch(() => null))?.datos?.tema;
@@ -1356,7 +1231,7 @@ async function abrirVentana() {
           }
         }
       }
-      if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación, serie de calendario/color/ocurrencia, creación de mazo/tarjetas, persistencia/reanudación/calificación del repaso, IPC seguro y reutilización.');
+      if (process.exitCode !== 1) console.log('Smoke test correcto: render, navegación, serie de calendario/color/ocurrencia, creación de mazo/tarjetas, persistencia/reanudación/calificación del repaso, e IPC seguro.');
       console.log(`Capturas de Electron (1366×768, compacto, mazo y repaso): ${carpetaCapturas}`);
     }
     const codigoSalidaSmoke = process.exitCode === 1 ? 1 : 0;

@@ -1,5 +1,26 @@
 import { ESTILOS_CONTROLES, obtenerEstiloControles, obtenerTipografia } from './presentacion';
 
+// Aspecto del contenido de un apunte: el mismo en el editor y en el PDF.
+export const estilosDocumentoNota = (raiz, { borde, suave, acento }) => `
+    ${raiz} p, ${raiz} ul, ${raiz} ol, ${raiz} blockquote, ${raiz} pre { margin: 0 0 .6em; }
+    ${raiz} h1, ${raiz} h2, ${raiz} h3 { margin: 1em 0 .4em; line-height: 1.3; font-weight: 700; }
+    ${raiz} > :first-child { margin-top: 0; }
+    ${raiz} h1 { font-size: 1.85em; } ${raiz} h2 { font-size: 1.45em; } ${raiz} h3 { font-size: 1.2em; }
+    ${raiz} ul, ${raiz} ol { padding-left: 1.8em; } ${raiz} li > ul, ${raiz} li > ol, ${raiz} ul > ul, ${raiz} ol > ol { margin-bottom: 0; }
+    ${raiz} blockquote { padding: 2px 0 2px 14px; border-left: 3px solid ${acento}; }
+    ${raiz} blockquote > :last-child { margin-bottom: 0; }
+    ${raiz} pre, ${raiz} code { background: ${suave}; border-radius: 6px; font-family: ui-monospace, monospace; font-size: .93em; }
+    ${raiz} pre { padding: 10px 12px; white-space: pre-wrap; } ${raiz} code { padding: 1px 4px; }
+    ${raiz} hr { margin: 1.1em 0; border: 0; border-top: 1px solid ${borde}; }
+    ${raiz} table { width: 100%; margin: 12px 0; border-collapse: collapse; }
+    ${raiz} td, ${raiz} th { min-width: 40px; padding: 7px 9px; border: 1px solid ${borde}; text-align: left; vertical-align: top; }
+    ${raiz} th { background: ${suave}; font-weight: 700; } ${raiz} td > p:last-child { margin-bottom: 0; }
+    ${raiz} img { max-width: 100%; max-height: 900px; }
+    ${raiz} a { color: ${acento}; }
+    ${raiz} sub, ${raiz} sup, ${raiz} [style*="vertical-align: su"] { font-size: .75em; line-height: 0; }
+    ${raiz} .formula-matematica:not(.formula-linea) { margin: 6px 0; padding: 3px 2px; overflow-x: auto; overflow-y: hidden; text-align: center; white-space: normal; }
+    ${raiz} .formula-linea { display: inline-block; max-width: 100%; padding: 0 2px; white-space: nowrap; }`;
+
 export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControlesId = 'clasico', reducirMovimiento = false, escalaTexto = 100) {
   const tipografia = obtenerTipografia(tipografiaId);
   const controles = obtenerEstiloControles(estiloControlesId);
@@ -64,6 +85,14 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       box-shadow: none !important;
       min-height: ${controles.altoBoton}px;
     }
+    /* Diálogos y desplegables siguen las esquinas del estilo elegido. */
+    [data-study-dialog] { border-radius: ${controles.radioDialogo}px !important; }
+    select { border-radius: ${controles.radioControl}px !important; }
+    ${controles.radioControl ? '' : '#root [role="button"], #root button, [data-study-dialog] [role="button"] { border-radius: 0 !important; }'}
+    [data-study-dialog] [data-study-choice] { border-radius: ${Math.min(10, controles.radioControl)}px !important; }
+    .divisor { position: absolute; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none !important; }
+    .divisor::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: ${tema.accent}; opacity: 0; transition: opacity 120ms ease; }
+    .divisor:hover::after, .divisor:focus-visible::after, .divisor[data-arrastrando]::after { opacity: 1; }
     ${estilosPrevia}
     ${estilosMovimientoReducido}
     #root [data-study-project-tree-row] { border: 0 !important; border-radius: 10px !important; }
@@ -226,6 +255,57 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     [data-study-project-card]:hover, [data-study-calendar-cell]:hover {
       transform: translateY(-1px);
     }
+
+    /* Editor de apuntes */
+    .editor-hoja { outline: none !important; font: 16px/1.65 Arial, sans-serif; overflow-wrap: anywhere; white-space: pre-wrap; tab-size: 4; }
+    .editor-hojas { position: relative; display: flow-root; flex-shrink: 0; box-sizing: border-box; min-height: 1056px; border: 0; outline: 1px solid var(--hoja-borde); cursor: text; }
+    .hoja-columna { float: left; clear: both; width: 0; height: 922px; }
+    .hoja-corte { position: relative; float: left; clear: both; width: 100%; height: 154px; pointer-events: none; }
+    .hoja-corte span { position: absolute; top: 67px; left: -69px; right: -69px; height: 20px; box-sizing: border-box; border: solid var(--hoja-borde); border-width: 1px 0; background: ${tema.bg}; }
+    .editor-hoja > hr[data-salto-pagina] { position: relative; margin: 0; border: 0; overflow: hidden; cursor: pointer; }
+    .editor-hoja > hr[data-salto-pagina]::before { content: ''; position: absolute; top: 10px; left: 0; right: 0; border-top: 1px dashed var(--hoja-tinta); opacity: .35; }
+    .editor-hoja table[data-larga], .editor-hoja table[data-larga] > tbody, .editor-hoja table[data-larga] > thead { display: block; }
+    .editor-hoja table[data-larga] tr { display: flex; width: 100%; } .editor-hoja table[data-larga] :is(td, th) { flex: 1 1 0; }
+    .editor-hoja table[data-larga] tr[data-larga], .editor-hoja tr[data-larga] > :is(td, th) { display: block; }
+    .editor-hoja .formula-matematica:not(.formula-linea), .editor-hoja .study-mindmap { width: 100%; box-sizing: border-box; }
+    .editor-hoja .formula-matematica[data-larga] { overflow: visible; }
+    .editor-hoja * { -webkit-user-select: text; user-select: text; }
+    .editor-hoja ::selection, .editor-hoja::selection { background: ${tema.accent}55; color: inherit; }
+    ${estilosDocumentoNota('.editor-hoja', { borde: 'var(--hoja-borde)', suave: 'color-mix(in srgb, var(--hoja-tinta) 7%, transparent)', acento: tema.accent })}
+    .editor-hoja .formula-matematica { cursor: pointer; border-radius: 5px; }
+    .editor-hoja .formula-matematica:hover { background: ${tema.accent}18; }
+    .editor-hoja img { cursor: pointer; }
+    .editor-hoja [data-activa] { outline: 2px solid ${tema.accent}; outline-offset: 2px; }
+    ::highlight(study-hallado) { background-color: ${tema.accent}44; }
+    ::highlight(study-actual) { background-color: ${tema.accent}; color: ${tema.onAccent}; }
+    .editor-barra, .editor-contexto { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 4px 0; font-family: ${tipografia.familia}; }
+    .editor-contexto { gap: 4px; padding: 5px 0; border-top: 1px solid ${tema.line}; color: ${tema.muted}; font-size: 12px; }
+    .editor-contexto strong { margin-right: 4px; color: ${tema.text}; }
+    .editor-contexto input[type="range"] { width: 110px; accent-color: ${tema.accent}; }
+    .editor-separador { width: 1px; height: 18px; margin: 0 2px; background: ${tema.line}; }
+    .editor-boton, .editor-texto, .editor-opcion, .editor-simbolo { border: 0; background: transparent; color: ${tema.text}; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .editor-boton { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 28px; height: 30px; padding: 0 5px; border-radius: ${Math.min(9, controles.radioControl)}px; }
+    .editor-texto { min-height: 28px; padding: 0 8px; border-radius: ${Math.min(9, controles.radioControl)}px; }
+    .editor-boton:hover, .editor-texto:hover, .editor-opcion:hover, .editor-simbolo:hover, .editor-boton[aria-expanded="true"] { background: ${tema.panel2}; }
+    .editor-boton[aria-pressed="true"], .editor-texto[aria-pressed="true"], .editor-opcion[aria-checked="true"] { background: ${tema.accent}2e; color: ${tema.accentText}; }
+    .editor-boton[aria-pressed="true"] svg { stroke: ${tema.accentText}; }
+    .editor-boton[aria-disabled="true"], .editor-texto:disabled { opacity: .4; cursor: default; background: transparent; }
+    .editor-estilo { width: 76px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+    .editor-desplegable { position: relative; }
+    .editor-menu { position: absolute; top: 34px; z-index: 40; box-sizing: border-box; max-height: min(520px, 65vh); overflow-y: auto; padding: 5px; border: 1px solid ${tema.line}; border-radius: ${Math.min(12, controles.radioDialogo)}px; background: ${tema.panel}; box-shadow: ${controles.sombra ? '0 6px 20px #0003' : 'none'}; }
+    .editor-opcion { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 32px; padding: 3px 9px; border-radius: ${Math.min(9, controles.radioControl)}px; text-align: left; }
+    .editor-opcion kbd { color: ${tema.muted}; font: inherit; font-weight: 400; }
+    .editor-ejemplo-h1 { font-size: 18px; font-weight: 800; } .editor-ejemplo-h2 { font-size: 16px; font-weight: 800; } .editor-ejemplo-h3 { font-size: 14px; font-weight: 800; }
+    .editor-ejemplo-blockquote { padding-left: 8px; border-left: 3px solid ${tema.line}; } .editor-ejemplo-pre { font-family: ui-monospace, monospace; }
+    .editor-rotulo { padding: 9px 9px 4px; color: ${tema.muted}; font-size: 12px; font-weight: 700; }
+    .editor-muestras { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 9px 6px; }
+    .editor-muestra { width: 24px; height: 24px; padding: 0; border: 1px solid ${tema.lineField}; border-radius: ${controles.radioControl ? '50%' : '0'}; cursor: pointer; }
+    .editor-muestra[aria-checked="true"] { outline: 2px solid ${tema.accent}; outline-offset: 2px; }
+    .editor-campo { width: 150px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid ${tema.lineField}; border-radius: ${Math.min(9, controles.radioControl)}px; background: ${tema.input}; color: ${tema.text}; font-size: 12px; }
+    .editor-simbolo { min-width: 36px; min-height: 34px; padding: 3px 7px; border-radius: ${Math.min(9, controles.radioControl)}px; background: ${tema.panel2}; font-size: 13px; }
+    .editor-simbolo:hover { background: ${tema.accent}2e; }
+    .editor-simbolo * { pointer-events: none; }
+    .editor-formula-previa { min-height: 74px; max-height: 170px; box-sizing: border-box; padding: 12px; overflow: auto; border-radius: ${Math.min(9, controles.radioControl)}px; font-size: 18px; }
 
     .study-mindmap {
       margin: 20px auto;
