@@ -60,7 +60,7 @@ export function BarraLateral({
           return <View key={proyecto.id} style={{ gap: 2 }}>
             <View dataSet={{ studySeccion: true, studyProjectTreeRow: true }} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 }}>
               <Pressable dataSet={{ studyProjectTreeToggle: true }} onPress={() => onAlternarProyecto(proyecto.id)} accessibilityRole="button" aria-expanded={abierto} accessibilityLabel={tr('{0} bloques de {1}', abierto ? tr('Contraer') : tr('Expandir'), proyecto.nombre)} style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}><ChevronRight size={13} color={T.muted} style={{ transform: [{ rotate: abierto ? '90deg' : '0deg' }] }} /></Pressable>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+              <View style={{ width: 8, height: 8, borderRadius: curva(4), backgroundColor: color }} />
               <Pressable dataSet={{ studyProjectTreeName: true }} onPress={() => onAbrirProyecto(proyecto)} accessibilityRole="button" accessibilityLabel={tr('Abrir notas de {0}', proyecto.nombre)} style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}><Text numberOfLines={1} style={{ color: proyectoId === proyecto.id ? T.text : T.muted, fontSize: 13, fontWeight: proyectoId === proyecto.id ? '800' : '600' }}>{proyecto.nombre}</Text></Pressable>
               <View dataSet={{ studyMas: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Agregar bloque a {0}', proyecto.nombre)} Icono={Plus} onPress={evento => { evento.stopPropagation?.(); onAgregarBloque(proyecto); }} /></View>
             </View>

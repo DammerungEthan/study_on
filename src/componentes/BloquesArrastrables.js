@@ -144,7 +144,7 @@ export function EventoSemanalArrastrable({
     }}><View style={{
         width: 18,
         height: 2,
-        borderRadius: 2,
+        borderRadius: curva(2),
         backgroundColor: colorEvento
       }} /></View></View>;
 }
@@ -313,7 +313,7 @@ export function BloqueTimelineArrastrable({
     }}><View style={{
         width: 2,
         height: 18,
-        borderRadius: 2,
+        borderRadius: curva(2),
         backgroundColor: enabled ? col : col + '66'
       }} /></View></View>;
 }

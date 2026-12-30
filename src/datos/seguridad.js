@@ -1,4 +1,6 @@
 import { decodificarMapaMental } from './mapasMentales';
+import { normalizarFigura } from './figura';
+import { normalizarLenguaje } from './resaltado';
 
 // Lista permitida para contenido editable de apuntes. Las fórmulas usan MathML
 // generado por KaTeX; no se aceptan SVG, scripts ni elementos personalizados.
@@ -14,7 +16,7 @@ const ETIQUETAS_PERMITIDAS = new Set([
 
 const ATRIBUTOS_PERMITIDOS = new Set([
   'alt', 'aria-hidden', 'class', 'colspan', 'contenteditable', 'data-latex', 'data-mindmap-json',
-  'data-salto-pagina', 'data-study-media', 'draggable', 'encoding', 'height',
+  'data-figura', 'data-hecho', 'data-lenguaje', 'data-salto-pagina', 'data-study-media', 'data-tareas', 'draggable', 'encoding', 'height',
   'href', 'mathvariant', 'rel', 'rowspan', 'src', 'start', 'style', 'target',
   'title', 'type', 'width', 'xmlns'
 ]);
@@ -93,6 +95,9 @@ export const sanitizarHtmlNotas = html => {
           }
           if (nombre === 'data-study-media' && !/^[\w.-]+$/.test(atributo.value)) hijo.removeAttribute(nombre);
           if (nombre === 'data-latex' && atributo.value.length > 10000) hijo.removeAttribute(nombre);
+          if (nombre === 'data-figura' && !normalizarFigura(atributo.value)) hijo.removeAttribute(nombre);
+          if (nombre === 'data-lenguaje' && normalizarLenguaje(atributo.value) !== atributo.value) hijo.removeAttribute(nombre);
+          if ((nombre === 'data-hecho' || nombre === 'data-tareas') && atributo.value !== 'true') hijo.removeAttribute(nombre);
           if (nombre === 'data-mindmap-json') {
             if (!decodificarMapaMental(atributo.value)) hijo.removeAttribute(nombre);
           }

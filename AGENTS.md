@@ -21,6 +21,10 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Universidad y Proyectos comparten esquema: columna de elementos (`ColumnaMaterias` / `ColumnaProyectos`), tercera columna con General, Mazos y notas (`PantallaApuntes` con `accesos`), y todo se abre sin salir de la pantalla. Un cambio en una va también en la otra.
 - Barra de apuntes: una sola línea; qué botones caben lo decide `datos/barraEditor.js` y el resto va a «Más opciones». Un botón nuevo se declara ahí.
 - Fórmulas y formas salen de `datos/catalogoFormulas.js` y `datos/formas.js`; las formas se insertan como PNG para que viajen en los respaldos.
+- Figuras editables (`datos/figura.js`, `DialogoFigura`): la imagen lleva su descripción en `data-figura`; las ya guardadas deben seguir abriéndose. Las funciones se leen con `datos/expresion.js`, nunca con `eval`.
+- Bloques de código: `pre[data-lenguaje]`; los colores son resaltados CSS (`datos/codigoNota.js`), no etiquetas dentro de la nota.
+- Atajos de escritura: se reconocen en `datos/atajosMarkdown.js`; al añadir uno, incluirlo en `datos/ayudaEditor.js` (Configuración → Editor de apuntes).
+- «Acerca de»: al publicar, cambiar `FECHA_ACTUALIZACION`. La consulta de versiones solo pide la última publicación a GitHub, sin datos del usuario.
 - Las fuentes de KaTeX no van en `dist/`: las sirve `electron/main.js` desde `node_modules/katex`.
 - Crear una tarjeta usa siempre el formulario completo de `PanelEstudioActivo` (desde una nota: clic derecho, prop `borrador`). No hacer formularios reducidos aparte.
 - Ventanas: título con ✕ arriba y, al pie, «Cancelar» y luego la acción, a la derecha (`PieDialogo` / `BotonDialogo`).
@@ -35,8 +39,8 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Electron: mantener `sandbox`, `contextIsolation`, CSP y la lista de operaciones IPC permitidas. No cargar imágenes remotas en las notas.
 - Antes de subir: revisar el diff, buscar secretos y no incluir datos personales ni correos.
 
-- Esquinas: usar `curva(n)` de `src/datos/curva.js`, nunca un `borderRadius` fijo (salvo círculos).
-- Licencia: GPL-3.0-or-later. No añadir dependencias con licencias incompatibles. La ficha «Acerca de» toma la versión de `package.json`.
+- Esquinas: usar `curva(n)` de `src/datos/curva.js`, nunca un `borderRadius` fijo; también en círculos e interruptores (con bordes rectos son cuadrados).
+- Licencia: propietaria, todos los derechos reservados desde la 1.7.0 (`LICENSE`). No añadir dependencias con licencias copyleft (GPL, AGPL) que obliguen a publicar el programa. La ficha «Acerca de» toma la versión de `package.json`.
 - Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento.
 
 ## Pendiente

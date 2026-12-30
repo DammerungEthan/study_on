@@ -1,22 +1,27 @@
-import { tr } from '../i18n';
+import { tr, locale } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { BotonDialogo, Dialogo, PieDialogo } from './Dialogo';
 import { DialogoFormula } from './DialogoFormula';
 import { DialogoFormas } from './DialogoFormas';
-import { archivoDeForma } from '../datos/formas';
 import { DialogoTabla, DialogoEnlace } from './DialogosEditorNotas';
-import { BarraEditor, BarraImagen, BarraTabla, BuscadorNota } from './BarraEditor';
+import { BarraCodigo, BarraEditor, BarraImagen, BarraTabla, BuscadorNota } from './BarraEditor';
+import { DialogoFigura } from './DialogoFigura';
+import { MenuComandos } from './MenuComandos';
+import { archivoDeFigura, datosDeFigura, normalizarFigura, nuevaFigura } from '../datos/figura';
+import { cerrarBloque, colorearParaImprimir, escribirCodigo, nuevaLinea, posicionEn, quitarResaltado, resaltarCodigos, tabular, textoDePre } from '../datos/codigoNota';
+import { normalizarLenguaje } from '../datos/resaltado';
+import { atajoDeBloque, atajoDeLinea, atajoDeSimbolo, atajoEnLinea, consultaDeMenu, filtrarComandos } from '../datos/atajosMarkdown';
 import { escaparHtml, htmlFormula, obtenerCssKatex, pintarFormulas } from '../datos/formulas';
 import { htmlDesdeTexto } from '../datos/latexNotas';
-import { alternarLista, aplicarEstiloParrafo, bloqueDe, bloquesSeleccionados, borrarSeleccion, buscarEnNota, celdaVecina, cercano, conservandoSeleccion, contarPalabras, convertirLatex, elementoDe, envolverTextoSuelto, estaVacio, guardarCursor, insertarFragmento, limpiarPegado, montarNota, operarTabla, recuperarCursor, sacarBloquesDeParrafos, sangrarElemento, serializarNota, textoConFormulas } from '../datos/documentoNota';
+import { alternarLista, alternarTareas, marcarTarea, aplicarEstiloParrafo, bloqueDe, bloquesSeleccionados, borrarSeleccion, buscarEnNota, celdaVecina, cercano, conservandoSeleccion, contarPalabras, convertirLatex, elementoDe, envolverTextoSuelto, estaVacio, guardarCursor, insertarFragmento, limpiarPegado, montarNota, operarTabla, recuperarCursor, sacarBloquesDeParrafos, sangrarElemento, serializarNota, textoConFormulas } from '../datos/documentoNota';
 import { HOJA, hojaDe, paginar, posicionEnHojas } from '../datos/paginasNota';
 import { COLORES_HOJA, coloresResaltado } from '../datos/coloresNota';
-import { estilosDocumentoNota } from '../datos/estilosWeb';
+import { coloresDeCodigo, estilosDocumentoNota } from '../datos/estilosWeb';
 import { nombreArchivoNota, descargarArchivo, htmlANotaMarkdown } from '../datos/exportacionNotas';
 import { CLAVE_ALMACENAMIENTO, id } from '../datos/constantes';
 import { guardarImagenNota, leerImagenNota, incluirImagenesEnHtml, migrarNodosImagenBase64, retenerImagen } from '../datos/almacenamiento';
-import { Bold, ClipboardPaste, ClipboardType, Copy, Highlighter, ImagePlus, Italic, Layers3, Link2, Plus, RemoveFormatting, Scissors, Shapes, Sigma, Strikethrough, Table2, TextSelect, Underline } from 'lucide-react-native';
+import { CalendarDays, ChartSpline, Code, Heading1, Heading2, Heading3, List, ListChecks, ListOrdered, Minus, Pilcrow, Quote, SeparatorHorizontal, Bold, ClipboardPaste, ClipboardType, Copy, Highlighter, ImagePlus, Italic, Layers3, Link2, Plus, RemoveFormatting, Scissors, Shapes, Sigma, Strikethrough, Table2, TextSelect, Underline } from 'lucide-react-native';
 import { MenuContextual } from './MenuContextual';
 import { MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
 import { sanitizarHtmlNotas } from '../datos/seguridad';
@@ -72,7 +77,7 @@ class LimiteErroresEditor extends React.Component {
 
 // 12 pt, igual que el PDF.
 const TAMANO_BASE = 16;
-const ESTADO_INICIAL = { bold: false, italic: false, underline: false, strikeThrough: false, insertUnorderedList: false, insertOrderedList: false, estilo: 'p', alineacion: 'left', interlineado: '', tamano: TAMANO_BASE, tabla: false, enlace: false };
+const ESTADO_INICIAL = { bold: false, italic: false, underline: false, strikeThrough: false, insertUnorderedList: false, insertOrderedList: false, tareas: false, lenguaje: '', estilo: 'p', alineacion: 'left', interlineado: '', tamano: TAMANO_BASE, tabla: false, enlace: false };
 const ATAJOS = { b: 'bold', i: 'italic', u: 'underline' };
 const FORMULA = '.formula-matematica[data-latex]';
 const SELECTOR_IMAGEN = 'img';
@@ -116,6 +121,11 @@ function ContenidoEditorNotas({
   const [enlace, setEnlace] = useState(null);
   const [formula, setFormula] = useState(null);
   const [formas, setFormas] = useState(false);
+  const [figura, setFigura] = useState(null);
+  const [comandos, setComandos] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+  const [sobreCodigo, setSobreCodigo] = useState(null);
+  const resaltadoRef = useRef(0);
   const pegarPlanoRef = useRef(false);
   const [busqueda, setBusqueda] = useState(null);
   const [enlacePendiente, setEnlacePendiente] = useState('');
@@ -156,9 +166,12 @@ function ContenidoEditorNotas({
   };
   const actualizarResumen = (editor = editorRef.current) => {
     const { pasos, indice } = historialRef.current;
+    resaltarCodigos(editor);
     setResumen(previo => ({ vacio: estaVacio(editor), palabras: contarPalabras(editor), deshacer: indice > 0, rehacer: indice < pasos.length - 1, version: previo.version + 1 }));
   };
   const programar = () => {
+    cancelAnimationFrame(resaltadoRef.current);
+    resaltadoRef.current = requestAnimationFrame(() => resaltarCodigos(editorRef.current));
     clearTimeout(temporizadorRef.current);
     // Sin pausas al escribir no puede pasar más de un segundo sin guardar.
     sinEntregarDesdeRef.current ||= Date.now();
@@ -245,6 +258,8 @@ function ContenidoEditorNotas({
       urlsImagenRef.current.forEach(url => URL.revokeObjectURL(url));
       urlsImagenRef.current.clear();
       ['study-hallado', 'study-actual'].forEach(nombre => CSS.highlights?.delete(nombre));
+      cancelAnimationFrame(resaltadoRef.current);
+      quitarResaltado();
     };
   }, [notaId]);
 
@@ -330,6 +345,9 @@ function ContenidoEditorNotas({
     nuevo.interlineado = bloque?.style.lineHeight || '';
     nuevo.tamano = Math.round(tamanoPendienteRef.current || Number.parseFloat(calculado.fontSize));
     nuevo.tabla = Boolean(cercano(nodo, 'td,th', editor));
+    nuevo.tareas = Boolean(cercano(nodo, 'ul[data-tareas] > li', editor));
+    if (nuevo.tareas) nuevo.insertUnorderedList = false;
+    nuevo.lenguaje = cercano(nodo, 'pre', editor)?.getAttribute('data-lenguaje') || '';
     nuevo.enlace = Boolean(cercano(nodo, 'a[href]', editor));
     leerHoja();
     setEstado(previo => Object.keys(nuevo).some(clave => previo[clave] !== nuevo[clave]) ? nuevo : previo);
@@ -537,7 +555,7 @@ function ContenidoEditorNotas({
   };
 
   // --- Imagen o fórmula seleccionada ---
-  const datosImagen = nodo => ({ ancho: Number.parseInt(nodo.style.width, 10) || 75, alineacion: nodo.style.float || 'center', alt: nodo.alt || '' });
+  const datosImagen = nodo => ({ ancho: Number.parseInt(nodo.style.width, 10) || 75, alineacion: nodo.style.float || 'center', alt: nodo.alt || '', figura: nodo.hasAttribute('data-figura') });
   const desactivar = () => {
     activoRef.current?.removeAttribute('data-activa');
     activoRef.current = null;
@@ -577,7 +595,7 @@ function ContenidoEditorNotas({
   };
 
   // Las formas se guardan en PNG para no perder la transparencia.
-  const insertarImagen = (archivo, { tipo = 'image/jpeg', ancho = '75%', alt = '' } = {}) => {
+  const insertarImagen = (archivo, { tipo = 'image/jpeg', ancho = '75%', alt = '', figura = '' } = {}) => {
     if (!archivo || !editorRef.current) return;
     if (!String(archivo.type || '').startsWith('image/')) {
       avisar(tr('Selecciona un archivo de imagen compatible.'), 7000);
@@ -608,6 +626,7 @@ function ContenidoEditorNotas({
         const insertarBlob = async blob => {
           const nuevaImagen = document.createElement('img');
           nuevaImagen.alt = alt;
+          if (figura) nuevaImagen.setAttribute('data-figura', figura);
           nuevaImagen.style.cssText = 'display:block;width:' + ancho + ';max-width:100%;height:auto;margin:14px auto;border-radius:5px';
           let imagenGuardada = false;
           if (blob) {
@@ -626,7 +645,13 @@ function ContenidoEditorNotas({
           if (editor.contains(rango.commonAncestorContainer)) { rango.collapse(false); rango.insertNode(nuevaImagen); } else editor.append(nuevaImagen);
           envolverTextoSuelto(editor);
           // Si entretanto se cambió de nota, se guarda igualmente en la suya.
-          if (editor.isConnected) activar(nuevaImagen);
+          if (editor.isConnected) {
+            activar(nuevaImagen);
+            // El cursor queda detrás: seleccionada, el color de selección la taparía.
+            const despues = document.createRange();
+            despues.setStartAfter(nuevaImagen);
+            ponerCursor(despues);
+          }
           confirmar(editor);
           if (!imagenGuardada) {
             avisar(tr('La imagen se insertó en el apunte, pero no se guardó por separado. Guarda y exporta un respaldo para conservarla.'), 8000);
@@ -654,10 +679,39 @@ function ContenidoEditorNotas({
     lector.readAsDataURL(archivo);
   };
 
-  const insertarForma = async (forma, opciones) => {
+  const insertarForma = async (dibujo, nombre) => {
     setFormas(false);
-    try { insertarImagen(await archivoDeForma(forma, opciones), { tipo: 'image/png', ancho: '45%', alt: forma.nombre }); }
+    const ancho = /^(plano|cuadrante|recta)$/.test(dibujo.base) ? '75%' : '45%';
+    try { insertarImagen(await archivoDeFigura(dibujo, { fondo: temaHoja.fondo }), { tipo: 'image/png', ancho, alt: nombre, figura: datosDeFigura(dibujo) }); }
     catch { avisar(tr('No se pudo dibujar la forma. Vuelve a intentarlo.')); }
+  };
+  const editarFigura = nodo => {
+    const dibujo = normalizarFigura(nodo.getAttribute('data-figura'));
+    if (!dibujo) return;
+    // La tinta propia de otra hoja se cambia por la de esta, para que se lea.
+    if (COLORES_HOJA.some(hoja => hoja.tinta === dibujo.color)) dibujo.color = temaHoja.tinta;
+    confirmar();
+    activar(nodo);
+    setFigura({ nodo, dibujo });
+  };
+  const cerrarFigura = () => { setFigura(null); setTimeout(enfocar, 0); };
+  // La imagen anterior no se borra: Deshacer vuelve a ella.
+  const guardarFigura = async dibujo => {
+    const { nodo } = figura;
+    setFigura(null);
+    try {
+      const archivo = await archivoDeFigura(dibujo, { fondo: temaHoja.fondo });
+      const imagenId = `${notaId}-${id()}`;
+      if (!await guardarImagenNota(CLAVE_ALMACENAMIENTO, imagenId, archivo, notaId)) throw new Error('guardar');
+      if (!editorRef.current?.contains(nodo)) return;
+      retenerImagen(imagenId);
+      const url = URL.createObjectURL(archivo);
+      urlsImagenRef.current.set(imagenId, url);
+      nodo.setAttribute('data-figura', datosDeFigura(dibujo));
+      nodo.setAttribute('data-study-media', imagenId);
+      nodo.src = url;
+      confirmar();
+    } catch { avisar(tr('No se pudo guardar la figura. La anterior sigue en el apunte.')); }
   };
   const cerrarFormas = () => { setFormas(false); setTimeout(enfocar, 0); };
 
@@ -673,6 +727,7 @@ function ContenidoEditorNotas({
     leerEstado();
     if (archivo && !texto.trim()) { insertarImagen(archivo); return; }
     const codigo = cercano(rangoRef.current?.startContainer, 'pre,code', editorRef.current);
+    if (codigo?.tagName === 'PRE') { orden(() => editarCodigo(codigo, rangoActual(), (previo, inicio, fin) => ({ texto: previo.slice(0, inicio) + texto.replace(/\r\n?/g, '\n') + previo.slice(fin), inicio: inicio + texto.replace(/\r\n?/g, '\n').length, fin: inicio + texto.replace(/\r\n?/g, '\n').length }))); return; }
     if (codigo) { orden(() => document.execCommand('insertText', false, texto)); return; }
     // Muchas páginas y chats copian el LaTeX bien solo en el texto plano.
     const latexSoloEnTexto = html && /\$\$|\\\[|\\\(|\\begin\{/.test(texto) && !/\$|\\[[(]|\\begin\{|application\/x-tex/.test(html);
@@ -818,30 +873,245 @@ function ContenidoEditorNotas({
     ponerCursor(rango);
     insertarHtml(html);
   };
-  const formatoAutomatico = () => {
+  // Lista de tareas, código, línea… lo que comparten los atajos y el menú «/».
+  const tareas = () => ordenDeBloques((bloques, cambios) => alternarTareas(bloques, cambios));
+  const insertarCodigo = (lenguaje = '') => {
+    aplicarEstilo('pre');
+    orden(editor => {
+      const pre = cercano(rangoActual().startContainer, 'pre', editor);
+      if (!pre) return;
+      const marca = normalizarLenguaje(lenguaje);
+      if (marca) pre.setAttribute('data-lenguaje', marca);
+      if (!pre.nextElementSibling) envolverTextoSuelto(editor);
+      if (!pre.nextElementSibling) { const parrafo = document.createElement('p'); parrafo.append(document.createElement('br')); pre.after(parrafo); }
+    });
+  };
+  const cambiarLenguaje = lenguaje => orden(editor => {
+    const pre = cercano(rangoActual().startContainer, 'pre', editor);
+    if (!pre) return;
+    if (lenguaje) pre.setAttribute('data-lenguaje', lenguaje); else pre.removeAttribute('data-lenguaje');
+  });
+  const copiarCodigo = async pre => {
+    if (!pre) return;
+    try {
+      await navigator.clipboard.writeText(textoDePre(pre).replace(/\n+$/, ''));
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 1600);
+    } catch { avisar(tr('No se pudo copiar. Selecciona el código y usa Ctrl+C.')); }
+  };
+  const salirDelCodigo = () => orden(editor => {
+    const pre = cercano(rangoActual().startContainer, 'pre', editor);
+    if (!pre) return;
+    const codigo = textoDePre(pre);
+    if (/\n[ \t\n]*$/.test(codigo) && codigo.trim()) escribirCodigo(pre, codigo.replace(/\n[ \t\n]*$/, ''), 0);
+    let siguiente = pre.nextElementSibling;
+    if (!siguiente?.matches('p') || !estaVacio(siguiente)) {
+      siguiente = document.createElement('p');
+      siguiente.append(document.createElement('br'));
+      pre.after(siguiente);
+    }
+    cursorEn(siguiente);
+  });
+  // Cambia el texto del bloque de código donde está el cursor.
+  const editarCodigo = (pre, rango, cambio) => {
+    const inicio = posicionEn(pre, rango.startContainer, rango.startOffset);
+    const fin = posicionEn(pre, rango.endContainer, rango.endOffset);
+    // Un bloque vacío solo tiene el <br> que le da altura.
+    let texto = pre.textContent ? textoDePre(pre) : '';
+    // El salto de más que hace visible la última línea no cuenta.
+    if (texto.endsWith('\n\n') && fin < texto.length) texto = texto.slice(0, -1);
+    const nuevo = cambio(texto, inicio, Math.max(inicio, fin));
+    ponerCursor(escribirCodigo(pre, nuevo.texto, nuevo.inicio, nuevo.fin));
+    programar();
+  };
+  const textoDeBloque = () => {
     const actual = textoAntesDelCursor();
     const bloque = actual && bloqueDe(actual.nodo, editorRef.current);
-    if (!bloque?.matches('p,div')) return;
-    const marca = /^(#{1,3}|[-*•]|1[.)]|>)[ \u00a0]$/.exec(actual.texto)?.[1];
+    if (!bloque?.matches('p,div')) return null;
     const rango = document.createRange();
-    if (!marca) return;
     rango.setStart(bloque, 0);
     rango.setEnd(actual.nodo, actual.hasta);
-    if (rango.toString() !== actual.texto) return;
+    return { ...actual, bloque, rango, completo: rango.toString() };
+  };
+  const vaciarMarca = ({ bloque, rango }) => {
     confirmar();
     rango.deleteContents();
-    if (!bloque.textContent) { bloque.replaceChildren(document.createElement('br')); cursorEn(bloque); }
-    if (marca[0] === '#') aplicarEstilo(`h${marca.length}`);
-    else if (marca === '>') aplicarEstilo('blockquote');
-    else ejecutar(/\d/.test(marca) ? 'insertOrderedList' : 'insertUnorderedList');
+    if (!bloque.textContent) bloque.replaceChildren(document.createElement('br'));
+    cursorEn(bloque);
+  };
+  const alPulsarIntroSobreAtajo = () => {
+    const actual = textoDeBloque();
+    const atajo = actual && !textoDespues(rangoActual(), actual.bloque) && atajoDeLinea(actual.completo);
+    if (!atajo) return false;
+    vaciarMarca(actual);
+    if (atajo.tipo === 'codigo') insertarCodigo(atajo.lenguaje);
+    else if (atajo.tipo === 'linea') insertarLinea();
+    else abrirFormula(null);
+    return true;
+  };
+
+  // «**texto**», «`código`»… al escribir el signo de cierre.
+  const formatoEnLinea = () => {
+    const actual = textoAntesDelCursor();
+    if (!actual || cercano(actual.nodo, 'pre,code', editorRef.current)) return;
+    const atajo = atajoEnLinea(actual.texto);
+    if (!atajo) return;
+    // Deshacer devuelve lo escrito tal cual.
+    confirmar();
+    const rango = document.createRange();
+    rango.setStart(actual.nodo, actual.hasta - atajo.largo);
+    rango.setEnd(actual.nodo, actual.hasta);
+    ponerCursor(rango);
+    const orden = { negrita: 'bold', cursiva: 'italic', tachado: 'strikeThrough' }[atajo.tipo];
+    if (orden) {
+      document.execCommand('insertText', false, atajo.texto);
+      const fin = window.getSelection().getRangeAt(0);
+      const elegido = document.createRange();
+      elegido.setStart(fin.startContainer, fin.startOffset - atajo.texto.length);
+      elegido.setEnd(fin.startContainer, fin.startOffset);
+      ponerCursor(elegido);
+      document.execCommand(orden);
+      window.getSelection().collapseToEnd();
+      // Lo siguiente que se escriba ya no lleva el formato.
+      if (document.queryCommandState(orden)) document.execCommand(orden);
+    } else {
+      const nuevo = document.createElement(atajo.tipo === 'codigo' ? 'code' : atajo.tipo === 'enlace' ? 'a' : 'span');
+      nuevo.textContent = atajo.texto;
+      if (atajo.tipo === 'resaltado') nuevo.style.backgroundColor = coloresResaltado(temaHoja.oscura)[2].valor;
+      if (atajo.tipo === 'enlace') Object.assign(nuevo, { href: atajo.url, target: '_blank', rel: 'noopener noreferrer' });
+      rango.deleteContents();
+      // Un espacio sin ancho deja el cursor fuera del formato; se quita al seguir.
+      const despues = document.createTextNode('\u200b');
+      rango.insertNode(despues);
+      despues.before(nuevo);
+      const cursor = document.createRange();
+      cursor.setStart(despues, 1);
+      ponerCursor(cursor);
+    }
+    confirmar();
+  };
+  const quitarMarcaInvisible = () => {
+    const actual = textoAntesDelCursor();
+    if (!actual || actual.nodo.data.length < 2 || actual.nodo.data[0] !== '\u200b' || actual.hasta < 2) return;
+    actual.nodo.deleteData(0, 1);
+    const rango = document.createRange();
+    rango.setStart(actual.nodo, actual.hasta - 1);
+    ponerCursor(rango);
+  };
+  const escribirSimbolo = () => {
+    const actual = textoAntesDelCursor();
+    if (!actual || cercano(actual.nodo, 'pre,code', editorRef.current)) return false;
+    const atajo = atajoDeSimbolo(actual.texto);
+    if (!atajo) return false;
+    confirmar();
+    const rango = document.createRange();
+    rango.setStart(actual.nodo, actual.hasta - atajo.largo);
+    rango.setEnd(actual.nodo, actual.hasta);
+    ponerCursor(rango);
+    document.execCommand('insertText', false, `${atajo.texto} `);
+    return true;
+  };
+
+  // --- Menú «/» ---
+  const COMANDOS = [
+    ['texto', tr('Texto normal'), Pilcrow, '', ['parrafo'], () => aplicarEstilo('p')],
+    ['h1', tr('Título 1'), Heading1, '#', ['h1', 'titulo'], () => aplicarEstilo('h1')],
+    ['h2', tr('Título 2'), Heading2, '##', ['h2', 'subtitulo'], () => aplicarEstilo('h2')],
+    ['h3', tr('Título 3'), Heading3, '###', ['h3'], () => aplicarEstilo('h3')],
+    ['vinetas', tr('Lista con viñetas'), List, '-', ['ul'], () => ejecutar('insertUnorderedList')],
+    ['numerada', tr('Lista numerada'), ListOrdered, '1.', ['ol'], () => ejecutar('insertOrderedList')],
+    ['tareas', tr('Lista de tareas'), ListChecks, '[]', ['todo', 'check', 'pendientes'], () => tareas()],
+    ['cita', tr('Cita'), Quote, '>', ['quote'], () => aplicarEstilo('blockquote')],
+    ['codigo', tr('Código'), Code, '```', ['code', 'programa'], () => insertarCodigo()],
+    ['formula', tr('Fórmula'), Sigma, '$$', ['latex', 'ecuacion', 'math'], () => abrirFormula(null)],
+    ['grafica', tr('Gráfica'), ChartSpline, '', ['plano', 'funcion', 'graph'], () => { confirmar(); setFigura({ nodo: null, dibujo: nuevaFigura('plano', { color: temaHoja.tinta }) }); }],
+    ['forma', tr('Forma'), Shapes, '', ['figura', 'shape', 'triangulo'], () => { confirmar(); setFormas(true); }],
+    ['tabla', tr('Tabla'), Table2, '', ['table'], () => setTabla({ filas: '3', columnas: '3' })],
+    ['imagen', tr('Imagen'), ImagePlus, '', ['foto', 'image'], () => entradaImagenRef.current?.click()],
+    ['enlace', tr('Enlace'), Link2, '', ['link', 'url'], () => abrirEnlace()],
+    ['linea', tr('Línea divisoria'), Minus, '---', ['separador'], () => insertarLinea()],
+    ['salto', tr('Salto de página'), SeparatorHorizontal, '', ['pagina'], () => insertarLinea(true)],
+    ['fecha', tr('Fecha de hoy'), CalendarDays, '', ['hoy', 'date'], () => insertarHtml(escaparHtml(new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date())))]
+  ].map(([idComando, nombre, Icono, marca, claves, accion]) => ({ id: idComando, nombre, Icono, marca, claves, accion }));
+  const comandosVisibles = comandos ? filtrarComandos(COMANDOS, comandos.consulta) : [];
+  const cerrarComandos = () => setComandos(null);
+  const revisarComandos = abrir => {
+    const actual = textoAntesDelCursor();
+    const consulta = actual && !cercano(actual.nodo, 'pre,code,.formula-matematica', editorRef.current) ? consultaDeMenu(actual.texto) : null;
+    if (consulta === null || !comandos && !abrir) { if (comandos) cerrarComandos(); return; }
+    const rango = window.getSelection().getRangeAt(0);
+    const caja = rango.getBoundingClientRect();
+    setComandos(previo => ({ x: previo?.x ?? caja.left, y: caja.bottom, arriba: caja.top, consulta, indice: previo?.consulta === consulta ? previo.indice : 0 }));
+  };
+  const elegirComando = comando => {
+    const actual = textoAntesDelCursor();
+    const consulta = actual && consultaDeMenu(actual.texto);
+    cerrarComandos();
+    if (consulta !== null && consulta !== undefined) {
+      const rango = document.createRange();
+      rango.setStart(actual.nodo, actual.hasta - consulta.length - 1);
+      rango.setEnd(actual.nodo, actual.hasta);
+      const bloque = bloqueDe(actual.nodo, editorRef.current);
+      rango.deleteContents();
+      if (bloque && !bloque.textContent && !bloque.querySelector('img,br,.formula-matematica')) { bloque.append(document.createElement('br')); cursorEn(bloque); }
+      else ponerCursor(rango);
+      confirmar();
+    }
+    comando.accion();
+  };
+
+  // Dentro de una lista de tareas, «[x] » al principio marca esa línea.
+  const marcarAlEscribir = () => {
+    const actual = textoAntesDelCursor();
+    const elemento = actual && cercano(actual.nodo, 'ul[data-tareas] > li', editorRef.current);
+    const atajo = elemento && atajoDeBloque(actual.texto);
+    if (!atajo || atajo.tipo !== 'tarea' || elemento.firstChild !== actual.nodo) return false;
+    confirmar();
+    actual.nodo.deleteData(0, actual.hasta);
+    if (!elemento.textContent) elemento.replaceChildren(document.createElement('br'));
+    cursorEn(elemento);
+    if (atajo.hecho) elemento.setAttribute('data-hecho', 'true');
+    confirmar();
+    return true;
+  };
+  const formatoAutomatico = () => {
+    if (marcarAlEscribir()) return true;
+    const actual = textoDeBloque();
+    if (!actual || actual.completo !== actual.texto) return false;
+    const atajo = atajoDeBloque(actual.texto);
+    if (!atajo) return false;
+    vaciarMarca(actual);
+    if (atajo.tipo === 'tarea') {
+      tareas();
+      if (atajo.hecho) orden(editor => cercano(rangoActual().startContainer, 'li', editor)?.setAttribute('data-hecho', 'true'));
+    } else if (atajo.tipo === 'vinetas' || atajo.tipo === 'numerada') ejecutar(atajo.tipo === 'numerada' ? 'insertOrderedList' : 'insertUnorderedList');
+    else aplicarEstilo(atajo.tipo);
+    return true;
+  };
+  // Al partir una tarea marcada, la línea vacía que queda no está hecha.
+  const limpiarTareaNueva = () => {
+    const elemento = cercano(window.getSelection().anchorNode, 'ul[data-tareas] > li', editorRef.current);
+    if (!elemento) return;
+    if (estaVacio({ querySelector: () => null, textContent: elemento.textContent })) elemento.removeAttribute('data-hecho');
+    const previo = elemento.previousElementSibling;
+    if (previo && !previo.textContent.trim() && !previo.querySelector('img,.formula-matematica')) previo.removeAttribute('data-hecho');
   };
   const alEscribir = evento => {
     const dato = evento.nativeEvent.data || '';
     if (tamanoPendienteRef.current && marcarTamano()) tamanoPendienteRef.current = null;
     if (evento.nativeEvent.isComposing) { programar(); return; }
-    if (dato.endsWith(' ')) formatoAutomatico();
-    else if (/[$)\]}]$/.test(dato)) dibujarLoEscrito();
+    if (evento.nativeEvent.inputType === 'insertParagraph') limpiarTareaNueva();
+    if (dato) quitarMarcaInvisible();
+    if (dato.endsWith(' ')) { if (!formatoAutomatico()) escribirSimbolo(); }
+    else if (/[$)\]}]$/.test(dato)) { dibujarLoEscrito(); formatoEnLinea(); }
+    else if (/[*_~=`]$/.test(dato)) formatoEnLinea();
+    if (/^[})\]]$/.test(dato)) {
+      const rango = window.getSelection().getRangeAt(0);
+      const pre = cercano(rango.startContainer, 'pre', editorRef.current);
+      if (pre && cerrarBloque(textoDePre(pre), posicionEn(pre, rango.startContainer, rango.startOffset))) editarCodigo(pre, rango, (texto, inicio) => cerrarBloque(texto, inicio) || { texto, inicio, fin: inicio });
+    }
     envolverSiHaceFalta();
+    revisarComandos(dato === '/');
     programar();
   };
   const envolverSiHaceFalta = () => {
@@ -858,11 +1128,25 @@ function ContenidoEditorNotas({
     const hacer = accion => { evento.preventDefault(); evento.stopPropagation(); accion(); };
     const salirConTab = salirConTabRef.current;
     if (!['Shift', 'Control', 'Alt', 'Meta'].includes(evento.key)) salirConTabRef.current = false;
+    if (comandos && !control && !evento.altKey) {
+      const total = comandosVisibles.length;
+      if (evento.key === 'Escape') { hacer(cerrarComandos); return; }
+      if (total && (evento.key === 'ArrowDown' || evento.key === 'ArrowUp')) { hacer(() => setComandos({ ...comandos, indice: (comandos.indice + (evento.key === 'ArrowDown' ? 1 : total - 1)) % total })); return; }
+      if (total && (evento.key === 'Enter' || evento.key === 'Tab')) { hacer(() => elegirComando(comandosVisibles[Math.min(comandos.indice, total - 1)])); return; }
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Enter', 'Tab'].includes(evento.key)) cerrarComandos();
+    }
     if (evento.key === 'F10' && evento.altKey) { hacer(() => contenedorRef.current.querySelector('[data-barra][tabindex="0"]')?.focus()); return; }
     if (control) {
       if (tecla === 'a' && !evento.shiftKey && !evento.altKey) hacer(() => { desactivar(); const total = document.createRange(); total.selectNodeContents(editor); ponerCursor(total); });
       else if (tecla === 'z') hacer(() => viajar(evento.shiftKey ? 1 : -1));
-      else if (tecla === 'enter' && !evento.shiftKey && !evento.altKey) hacer(() => insertarLinea(true));
+      else if (tecla === 'enter' && !evento.shiftKey && !evento.altKey) hacer(() => {
+        const nodo = window.getSelection().anchorNode;
+        const tarea = cercano(nodo, 'ul[data-tareas] > li', editor);
+        if (cercano(nodo, 'pre', editor)) salirDelCodigo();
+        else if (tarea) orden(() => marcarTarea(tarea));
+        else insertarLinea(true);
+      });
+      else if (evento.shiftKey && evento.code === 'Digit9') hacer(tareas);
       else if (tecla === 'y') hacer(() => viajar(1));
       else if (evento.altKey && /^Digit[0-3]$/.test(evento.code)) hacer(() => aplicarEstilo(evento.code === 'Digit0' ? 'p' : `h${evento.code.at(-1)}`));
       else if (evento.altKey) return;
@@ -879,6 +1163,7 @@ function ContenidoEditorNotas({
     if (activo && editor.contains(activo)) {
       if (['Backspace', 'Delete'].includes(evento.key)) { hacer(eliminarActivo); return; }
       if (evento.key === 'Enter' && activo.matches(FORMULA)) { hacer(() => abrirFormula(activo)); return; }
+      if (evento.key === 'Enter' && activo.matches('img[data-figura]')) { hacer(() => editarFigura(activo)); return; }
       if (!['Shift', 'Alt'].includes(evento.key)) desactivar();
     }
     if (evento.key === 'Escape') { salirConTabRef.current = true; return; }
@@ -888,6 +1173,8 @@ function ContenidoEditorNotas({
     const bloque = bloqueDe(rango.startContainer, editor);
     if (evento.key === 'Tab') {
       if (salirConTab) return;
+      const codigo = cercano(rango.startContainer, 'pre', editor);
+      if (codigo) { hacer(() => editarCodigo(codigo, rango, (texto, inicio, fin) => tabular(texto, inicio, fin, evento.shiftKey ? -1 : 1))); return; }
       const celda = cercano(rango.startContainer, 'td,th', editor);
       if (celda) {
         hacer(() => {
@@ -904,31 +1191,20 @@ function ContenidoEditorNotas({
       const elemento = cercano(rango.startContainer, 'li', editor);
       if (elemento && rango.collapsed && estaVacio(elemento)) { hacer(() => cambiarSangria(-1)); return; }
       const especial = cercano(rango.startContainer, 'pre,blockquote', editor);
-      if (!especial) return;
-      const finCodigo = especial.tagName === 'PRE' && rango.collapsed && restoVacio(rango, especial) && /\n$/.test(textoAntes(rango, especial));
+      if (!especial) { if (rango.collapsed && !elemento && alPulsarIntroSobreAtajo()) { evento.preventDefault(); evento.stopPropagation(); } return; }
+      // Dos líneas en blanco al final sacan del bloque de código.
+      const finCodigo = especial.tagName === 'PRE' && rango.collapsed && restoVacio(rango, especial) && /\n[ \t]*\n[ \t]*$/.test(textoDePre(especial).slice(0, posicionEn(especial, rango.startContainer, rango.startOffset)));
       if (finCodigo || (especial.tagName === 'BLOCKQUOTE' && estaVacio(bloque))) {
         hacer(() => orden(() => {
           const parrafo = document.createElement('p');
           parrafo.append(document.createElement('br'));
-          if (finCodigo) especial.normalize();
-          if (finCodigo) while (/\n$/.test(especial.lastChild?.textContent)) { if (especial.lastChild.nodeType !== 3) break; if (especial.lastChild.length === 1) especial.lastChild.remove(); else especial.lastChild.deleteData(especial.lastChild.length - 1, 1); }
+          if (finCodigo) escribirCodigo(especial, textoDePre(especial).replace(/\n[ \t\n]*$/, ''), 0);
           especial.after(parrafo);
-          if (bloque !== especial) bloque.remove();
+          if (!finCodigo && bloque !== especial) bloque.remove();
           if (estaVacio(especial)) especial.remove();
           cursorEn(parrafo);
         }));
-      } else if (especial.tagName === 'PRE') hacer(() => {
-        rango.deleteContents();
-        if (!especial.textContent) especial.querySelectorAll('br').forEach(nodo => nodo.remove());
-        especial.querySelectorAll('br').forEach(nodo => nodo.replaceWith('\n'));
-        // El último salto de un bloque no se dibuja: al final hacen falta dos.
-        const salto = document.createTextNode(restoVacio(rango, especial) && !textoDespues(rango, especial) ? '\n\n' : '\n');
-        rango.insertNode(salto);
-        rango.setStart(salto, 1);
-        rango.collapse(true);
-        ponerCursor(rango);
-        programar();
-      });
+      } else if (especial.tagName === 'PRE') hacer(() => editarCodigo(especial, rango, (texto, inicio, fin) => nuevaLinea(texto, inicio, fin, especial.getAttribute('data-lenguaje'))));
       return;
     }
     if (['Backspace', 'Delete'].includes(evento.key) && !rango.collapsed && (cruzaBloques(rango) || abarcaTodo(rango))) {
@@ -991,6 +1267,14 @@ function ContenidoEditorNotas({
   const restoVacio = (rango, bloque) => !textoDespues(rango, bloque).trim();
   const alPulsar = evento => {
     const objetivo = evento.target;
+    if (comandos) cerrarComandos();
+    // La casilla de una tarea está en el margen izquierdo de su línea.
+    const tarea = objetivo.closest?.('ul[data-tareas] > li');
+    if (tarea && editorRef.current.contains(tarea)) {
+      const caja = tarea.getBoundingClientRect();
+      const dentro = caja.left - evento.clientX;
+      if (dentro > 0 && dentro < 30) { confirmar(); marcarTarea(tarea); confirmar(); return; }
+    }
     const nodo = objetivo.closest?.(`${FORMULA},img,hr`);
     if (nodo && editorRef.current.contains(nodo)) activar(nodo); else desactivar();
     const vinculo = objetivo.closest?.('a[href]');
@@ -1067,6 +1351,7 @@ function ContenidoEditorNotas({
         const tituloSeguro = String(titulo).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         const tituloCss = String(titulo).replace(/[\r\n]+/g, ' ').replace(/[\\"<]/g, letra => `\\${letra.charCodeAt(0).toString(16)} `);
         pintarFormulas(temporal);
+        colorearParaImprimir(temporal);
         // Las tablas que no caben en una hoja se parten igual que en pantalla.
         const tablas = editorRef.current.querySelectorAll('table');
         temporal.querySelectorAll('table').forEach((tabla, indice) => tabla.classList.toggle('larga', Boolean(tablas[indice]?.hasAttribute('data-larga'))));
@@ -1087,6 +1372,7 @@ function ContenidoEditorNotas({
     body { margin: 0; font: 16px/1.65 Arial, sans-serif; color: #202838; overflow-wrap: anywhere; white-space: pre-wrap; tab-size: 4; orphans: 1; widows: 1 }
     a { color: #2456a6 }
     ${estilosDocumentoNota('body', { borde: '#aeb7c4', suave: '#f1f4f8', acento: '#2456a6' })}
+    ${coloresDeCodigo('body pre', false, false)}
     .formula-matematica { overflow: visible !important }
     table, tr, .formula-matematica { break-inside: avoid }
     table.larga { break-inside: auto }
@@ -1146,6 +1432,7 @@ function ContenidoEditorNotas({
     enfocar, ejecutar, exportar: exportarNota, alinear, enlace: abrirEnlace, linea: () => insertarLinea(), salto: () => insertarLinea(true), limpiar: quitarFormato, convertir: convertirNota, buscar: abrirBuscador,
     deshacer: () => viajar(-1), rehacer: () => viajar(1), estilo: aplicarEstilo, tamano: aplicarTamano, interlineado: aplicarInterlineado, sangria: cambiarSangria,
     color: color => aplicarColor('foreColor', 'color', color), resaltar: color => aplicarColor('hiliteColor', 'background-color', color),
+    tareas,
     colorPropio: () => entradaColorRef.current?.click(), formula: () => abrirFormula(null), forma: () => { confirmar(); setFormas(true); }, tabla: () => setTabla({ filas: '3', columnas: '3' }), imagen: () => entradaImagenRef.current?.click(),
     hoja: color => onColorHojaChange?.(color)
   };
@@ -1155,26 +1442,35 @@ function ContenidoEditorNotas({
       <BarraEditor T={T} ancho={medida} estado={estado} colorHoja={temaHoja.id} puedeDeshacer={resumen.deshacer} puedeRehacer={resumen.rehacer} acciones={acciones} />
       {busqueda && <BuscadorNota total={hallados.length} actual={indiceHallado} consulta={busqueda.consulta} alConsultar={consulta => setBusqueda({ consulta, actual: 0 })}
         alIr={paso => setBusqueda({ ...busqueda, actual: hallados.length ? (indiceHallado + paso + hallados.length) % hallados.length : 0 })} alReemplazar={reemplazar} alCerrar={cerrarBuscador} />}
-      {imagen ? <BarraImagen imagen={imagen} alCambiar={cambiarImagen} alEliminar={eliminarActivo} /> : estado.tabla ? <BarraTabla alOperar={operarEnTabla} /> : null}
+      {imagen ? <BarraImagen imagen={imagen} alCambiar={cambiarImagen} alEliminar={eliminarActivo} alEditarFigura={() => editarFigura(activoRef.current)} />
+        : estado.estilo === 'pre' ? <BarraCodigo lenguaje={estado.lenguaje} alCambiar={cambiarLenguaje} copiado={copiado} alCopiar={() => copiarCodigo(cercano(rangoRef.current?.startContainer, 'pre', editorRef.current))} alSalir={salirDelCodigo} />
+          : estado.tabla ? <BarraTabla alOperar={operarEnTabla} /> : null}
       <input ref={entradaColorRef} type="color" value={colorTexto} onChange={evento => { acciones.color(evento.target.value); onColorTextoChange?.(evento.target.value); }} aria-label={tr('Elegir color del texto')} style={oculto} />
       <input ref={entradaImagenRef} type="file" accept="image/*" aria-label={tr('Insertar imagen')} style={oculto} onChange={evento => { insertarImagen(evento.target.files?.[0]); evento.target.value = ''; }} />
     </View>
     <ScrollView ref={hojaScrollRef} style={{ flex: 1 }} contentContainerStyle={{ alignItems: 'center', minHeight: '100%', paddingHorizontal: 10, paddingVertical: 14 }} showsVerticalScrollIndicator>
-      <div ref={marcoRef} className="editor-hojas" onMouseDown={alPulsarHoja}
-        style={{ '--hoja-tinta': temaHoja.tinta, '--hoja-borde': temaHoja.borde, zoom: escala, width: Math.round(paginaAncho / escala), padding: HOJA.margen, color: temaHoja.tinta, backgroundColor: temaHoja.fondo }}>
+      <div ref={marcoRef} className="editor-hojas" data-oscura={Boolean(temaHoja.oscura)} onMouseDown={alPulsarHoja}
+        style={{ '--hoja-tinta': temaHoja.tinta, '--hoja-borde': temaHoja.borde, zoom: escala, width: Math.round(paginaAncho / escala), padding: HOJA.margen, color: temaHoja.tinta, backgroundColor: temaHoja.fondo }}
+        onMouseMove={evento => {
+          if (evento.target.closest('.editor-copiar')) return;
+          const pre = evento.target.closest('pre');
+          if (pre !== (sobreCodigo?.pre || null)) setSobreCodigo(pre && editorRef.current.contains(pre) ? { pre, top: pre.offsetTop + 4, left: pre.offsetLeft + pre.offsetWidth - 72 } : null);
+        }}
+        onMouseLeave={() => setSobreCodigo(null)}>
         <div ref={cortesRef} aria-hidden="true" />
-        <div ref={editorRef} className="editor-hoja" contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-multiline="true" aria-label={tr('Editor de apuntes')} aria-describedby="editor-ayuda"
-          onClick={alPulsar} onDoubleClick={evento => { const nodo = evento.target.closest?.(FORMULA); if (nodo) abrirFormula(nodo); }}
+        <div ref={editorRef} className="editor-hoja" contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-multiline="true" aria-label={tr('Editor de apuntes')}
+          aria-controls={comandos ? 'menu-comandos' : undefined} aria-activedescendant={comandos && comandosVisibles.length ? `comando-${comandosVisibles[Math.min(comandos.indice, comandosVisibles.length - 1)].id}` : undefined}
+          onClick={alPulsar} onDoubleClick={evento => { const nodo = evento.target.closest?.(FORMULA); if (nodo) abrirFormula(nodo); else if (evento.target.matches?.('img[data-figura]')) { window.getSelection().collapseToStart(); editarFigura(evento.target); } }}
           onContextMenu={abrirMenuContextual}
           onPaste={pegar} onCopy={evento => copiar(evento, false)} onCut={evento => copiar(evento, true)}
-          onKeyDown={alTeclear} onInput={alEscribir} onBlur={() => { if (temporizadorRef.current) confirmar(); }}
+          onKeyDown={alTeclear} onInput={alEscribir} onBlur={() => { cerrarComandos(); if (temporizadorRef.current) confirmar(); }}
           onDragStart={evento => { const nodo = evento.target.closest?.(FORMULA); if (!nodo) return; formulaArrastradaRef.current = nodo; evento.dataTransfer.effectAllowed = 'move'; evento.dataTransfer.setData('text/plain', nodo.getAttribute('data-latex')); }}
           onDragOver={evento => { if (formulaArrastradaRef.current || evento.dataTransfer.types.includes('Files')) evento.preventDefault(); }} onDrop={soltar} onDragEnd={() => { formulaArrastradaRef.current = null; }} />
+        {sobreCodigo?.pre.isConnected ? <button type="button" data-study-plain-button="true" className="editor-copiar" title={tr('Copiar código')} style={{ top: sobreCodigo.top, left: sobreCodigo.left }} onMouseDown={evento => { evento.preventDefault(); evento.stopPropagation(); }} onClick={() => copiarCodigo(sobreCodigo.pre)}>{copiado ? tr('Copiado') : tr('Copiar')}</button> : null}
         {resumen.vacio && <Text pointerEvents="none" aria-hidden style={{ position: 'absolute', top: HOJA.margen, left: HOJA.margen, lineHeight: TAMANO_BASE * 1.65, color: temaHoja.tinta, opacity: 0.6, fontSize: TAMANO_BASE }}>{tr('Empieza a escribir en tu página…')}</Text>}
       </div>
     </ScrollView>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingTop: 5 }}>
-      <Text nativeID="editor-ayuda" numberOfLines={1} style={{ flexShrink: 1, color: T.muted, fontSize: 12 }}>{tr('Escribe $x^2$ para una fórmula. Alt+F10: barra. Escape y Tab: salir.')}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 5 }}>
       <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Hoja {0} de {1}', Math.min(hojas.actual, hojas.total), hojas.total)} · {resumen.palabras === 1 ? tr('1 palabra') : tr('{0} palabras', resumen.palabras)}</Text>
     </View>
     {menuContextual && <MenuContextual T={T} x={menuContextual.x} y={menuContextual.y} etiqueta={tr('Opciones de la nota')} onCerrar={() => setMenuContextual(null)} iconos={[
@@ -1203,6 +1499,8 @@ function ContenidoEditorNotas({
       { texto: tr('Insertar imagen'), Icono: ImagePlus, onPress: conSeleccion(acciones.imagen) },
       { texto: tr('Insertar enlace'), Icono: Link2, onPress: conSeleccion(abrirEnlace) }
     ]} />}
+    {comandos && <MenuComandos x={comandos.x} y={comandos.y} arriba={comandos.arriba} comandos={comandosVisibles} indice={Math.min(comandos.indice, Math.max(0, comandosVisibles.length - 1))} alElegir={elegirComando} alSenalar={indice => setComandos(previo => previo && { ...previo, indice })} />}
+    {figura && <DialogoFigura T={T} figura={figura.dibujo} fondo={temaHoja.fondo} oscura={temaHoja.oscura} editando={Boolean(figura.nodo)} alCerrar={cerrarFigura} alGuardar={dibujo => { if (figura.nodo) void guardarFigura(dibujo); else { setFigura(null); void insertarForma(dibujo, tr('Gráfica')); } }} />}
     {formas && <DialogoFormas T={T} tinta={temaHoja.tinta} fondo={temaHoja.fondo} oscura={temaHoja.oscura} alElegir={insertarForma} alCerrar={cerrarFormas} />}
     <DialogoTabla visible={Boolean(tabla)} T={T} compacto={compacto} filas={tabla?.filas} alCambiarFilas={filas => setTabla({ ...tabla, filas })} columnas={tabla?.columnas} alCambiarColumnas={columnas => setTabla({ ...tabla, columnas })} alInsertar={insertarTabla} alCerrar={() => { setTabla(null); setTimeout(enfocar, 0); }} />
     <DialogoEnlace visible={Boolean(enlace)} T={T} editando={Boolean(enlace?.nodo)} url={enlace?.url} error={enlace?.error} alCambiarUrl={url => setEnlace({ ...enlace, url, error: '' })} texto={enlace?.texto} alCambiarTexto={texto => setEnlace({ ...enlace, texto })} alInsertar={insertarEnlace} alQuitar={quitarEnlace} alCerrar={() => { setEnlace(null); setTimeout(enfocar, 0); }} />

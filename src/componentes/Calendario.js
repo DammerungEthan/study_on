@@ -48,7 +48,7 @@ export function CuadriculaCalendario({
       }} title={[festivo, tieneEvaluacion ? tr('{0} evaluación(es): {1}', evaluacionesDia.length, titulosEvaluaciones) : ''].filter(Boolean).join(' · ') || undefined} accessibilityLabel={valid ? `${n}${festivo ? `, ${festivo}` : ''}${tieneEvaluacion ? tr(', {0} evaluación{1}: {2}', evaluacionesDia.length, evaluacionesDia.length === 1 ? '' : 'es', titulosEvaluaciones) : ''}` : undefined}>{valid && <View style={{
           width: compacto ? 25 : 32,
           height: compacto ? 25 : 32,
-          borderRadius: compacto ? 8 : 11,
+          borderRadius: curva(compacto ? 8 : 11),
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: selected ? T.accent : tieneEvaluacion ? T.orange + '28' : 'transparent',

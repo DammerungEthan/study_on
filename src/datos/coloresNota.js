@@ -24,4 +24,6 @@ const MATICES = [
   [tr('Rosa'), '#be185d', '#f9a8d4', '#fbcfe8', '#831843']
 ];
 export const coloresTexto = oscura => MATICES.map(m => ({ nombre: m[0], valor: m[oscura ? 2 : 1] }));
+// Comentarios del código: gris, para que se lean como secundarios.
+export const grisCodigo = oscura => oscura ? '#9aa4b2' : '#5f6b7a';
 export const coloresResaltado = oscura => MATICES.map(m => ({ nombre: m[0], valor: m[oscura ? 4 : 3] }));

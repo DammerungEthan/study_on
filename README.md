@@ -91,6 +91,29 @@ Está oculta porque solo admite el repositorio de datos del autor (fijo en `elec
 
 ## Licencia
 
-[GNU GPL v3 o posterior](LICENSE) (`GPL-3.0-or-later`). Las versiones que distribuyas deben conservar esta licencia y ofrecer su código fuente.
+La licencia depende de la versión. Vale la que acompañaba a cada versión cuando se publicó; un cambio posterior no la retira.
 
-Las versiones publicadas anteriormente bajo MIT conservan esa licencia.
+| Versiones | Licencia | Usar | Modificar y redistribuir | Condiciones |
+| --- | --- | --- | --- | --- |
+| **1.7.0 en adelante** (actual) | [Propietaria, todos los derechos reservados](LICENSE) | Sí, las versiones oficiales | No, salvo permiso por escrito | El código se puede leer. No se puede vender ni reutilizar. |
+| **1.6.0** | [GNU GPL v3 o posterior](https://github.com/DammerungEthan/study_on/blob/v1.6.0/LICENSE) (`GPL-3.0-or-later`) | Sí | Sí | Lo que se distribuya sigue bajo GPL y con su código fuente. |
+| **0.9.0 a 1.5.0** | [MIT](https://github.com/DammerungEthan/study_on/blob/v1.5.0/LICENSE) | Sí | Sí | Conservar el aviso de copyright y la licencia. |
+
+Copyright © 2026 DammerungEthan.
+
+- Los términos de servicio de GitHub permiten ver y bifurcar (*fork*) los repositorios públicos dentro de GitHub; eso no concede los derechos que la licencia reserva.
+- Al enviar código o traducciones a este repositorio autorizas al titular a usarlos, modificarlos y distribuirlos como parte de Study On.
+- Los apuntes, tarjetas y demás datos que crees con la app son tuyos.
+
+### Componentes de terceros
+
+Cada uno conserva su propia licencia, sea cual sea la versión de Study On.
+
+| Componente | Licencia |
+| --- | --- |
+| Electron (incluye Chromium y Node.js, con sus avisos dentro del AppImage) | MIT y las propias de cada parte |
+| React, React DOM, React Native, React Native Web, React Native SVG, Safe Area Context | MIT |
+| Expo, Expo Metro Runtime, Expo Status Bar, AsyncStorage | MIT |
+| KaTeX (sus fuentes, SIL OFL 1.1) | MIT |
+| Iconos Lucide | ISC |
+| Babel y electron-builder (solo para desarrollo) | MIT |

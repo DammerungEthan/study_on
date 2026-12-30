@@ -6,6 +6,7 @@ try { ipcRenderer.send('idioma:interfaz', window.localStorage.getItem('study-on-
 contextBridge.exposeInMainWorld('electronAPI', {
   // La sincronización con GitHub es experimental: solo se muestra si se pide.
   githubSyncVisible: process.env.STUDY_ON_GITHUB_SYNC === '1',
+  buscarActualizacion: () => ipcRenderer.invoke('app:actualizacion'),
   openExternal: async url => {
     try { return await ipcRenderer.invoke('enlace:externo', url); }
     catch (error) { console.error('No se pudo abrir el enlace externo.', error?.name || 'Error'); return false; }

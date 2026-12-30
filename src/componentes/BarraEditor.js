@@ -1,7 +1,8 @@
 import { tr } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import { AlignLeft, Bold, ChevronDown, Ellipsis, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, Minus, Palette, Redo2, RemoveFormatting, Search, SeparatorHorizontal, Shapes, Sigma, Strikethrough, Subscript, Superscript, Table2, Underline, Undo2 } from 'lucide-react-native';
+import { AlignLeft, Bold, ChevronDown, Ellipsis, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListChecks, ListOrdered, Minus, Palette, Redo2, RemoveFormatting, Search, SeparatorHorizontal, Shapes, Sigma, Strikethrough, Subscript, Superscript, Table2, Underline, Undo2 } from 'lucide-react-native';
 import { botonesVisibles } from '../datos/barraEditor';
+import { LENGUAJES } from '../datos/resaltado';
 import { COLORES_HOJA, coloresResaltado, coloresTexto } from '../datos/coloresNota';
 
 export const ESTILOS_PARRAFO = [
@@ -102,7 +103,8 @@ export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer,
     ['superindice', tr('Superíndice'), Superscript, () => acciones.ejecutar('superscript')],
     ['subindice', tr('Subíndice'), Subscript, () => acciones.ejecutar('subscript')],
     ['linea', tr('Línea divisoria'), Minus, acciones.linea],
-    ['salto', tr('Salto de página'), SeparatorHorizontal, acciones.salto, 'Ctrl+Enter']
+    ['salto', tr('Salto de página'), SeparatorHorizontal, acciones.salto, 'Ctrl+Enter'],
+    ['tareas', tr('Lista de tareas'), ListChecks, acciones.tareas, 'Ctrl+Shift+9', estado.tareas]
   ];
   const boton = id => { const [, etiqueta, Icono, accion, atajo, activo] = sueltos.find(item => item[0] === id); return caben.has(id) && <BotonBarra key={id} etiqueta={etiqueta} atajo={atajo} activo={activo} onClick={accion}>{icono(Icono)}</BotonBarra>; };
   const tamanos = () => TAMANOS.map(tamano => <Opcion key={tamano} activa={estado.tamano === tamano} onClick={elegir(() => acciones.tamano(tamano))}>{tamano}</Opcion>);
@@ -139,7 +141,7 @@ export function BarraEditor({ T, estado, colorHoja, puedeDeshacer, puedeRehacer,
     </>)}
     {boton('sangriaMas')}{boton('sangriaMenos')}
     <Separador />
-    {['enlace', 'formula', 'forma', 'tabla', 'imagen', 'buscar', 'limpiar', 'superindice', 'subindice', 'linea', 'salto'].map(boton)}
+    {['enlace', 'formula', 'forma', 'tabla', 'imagen', 'buscar', 'limpiar', 'superindice', 'subindice', 'linea', 'salto', 'tareas'].map(boton)}
     {desplegable('mas', tr('Más opciones'), icono(Ellipsis), 260, <>
       {sueltos.filter(([id]) => !caben.has(id)).map(([id, etiqueta, , accion, atajo, activo]) => <Opcion key={id} etiqueta={etiqueta} activa={activo} atajo={atajo} onClick={elegir(accion)}>{etiqueta}</Opcion>)}
       <Opcion onClick={elegir(acciones.convertir)}>{tr('Convertir $…$ en fórmulas')}</Opcion>
@@ -165,11 +167,22 @@ export function BarraTabla({ alOperar }) {
   </div>;
 }
 
-export function BarraImagen({ imagen, alCambiar, alEliminar }) {
+export function BarraCodigo({ lenguaje, alCambiar, alCopiar, copiado, alSalir }) {
+  return <div role="toolbar" aria-label={tr('Código')} className="editor-contexto"><strong>{tr('Código')}</strong>
+    <select className="editor-campo" data-study-line-field="true" aria-label={tr('Lenguaje del código')} value={lenguaje} onChange={evento => alCambiar(evento.target.value)}>
+      {LENGUAJES.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+    </select>
+    <button type="button" data-study-plain-button="true" className="editor-texto" title={tr('Copiar código')} onMouseDown={sinPerderCursor} onClick={alCopiar}>{copiado ? tr('Copiado') : tr('Copiar código')}</button>
+    <button type="button" data-study-plain-button="true" className="editor-texto" title={`${tr('Salir del bloque')} (Ctrl+Enter)`} onMouseDown={sinPerderCursor} onClick={alSalir}>{tr('Salir del bloque')}</button>
+  </div>;
+}
+
+export function BarraImagen({ imagen, alCambiar, alEliminar, alEditarFigura }) {
   return <div role="toolbar" aria-label={tr('Imagen')} className="editor-contexto"><strong>{tr('Imagen')}</strong>
     <input type="range" min="10" max="100" value={imagen.ancho} aria-label={tr('Cambiar tamaño de imagen')} onChange={evento => alCambiar({ ancho: Number(evento.target.value) })} /><span>{imagen.ancho}%</span>
     {[['left', tr('Izquierda')], ['center', tr('Centro')], ['right', tr('Derecha')]].map(([id, nombre]) => <button key={id} type="button" data-study-plain-button="true" className="editor-texto" aria-pressed={imagen.alineacion === id} title={nombre} onMouseDown={sinPerderCursor} onClick={() => alCambiar({ alineacion: id })}>{nombre}</button>)}
     <input type="text" className="editor-campo" value={imagen.alt} maxLength={300} aria-label={tr('Descripción de la imagen')} placeholder={tr('Descripción de la imagen')} onChange={evento => alCambiar({ alt: evento.target.value })} />
+    {imagen.figura ? <button type="button" data-study-plain-button="true" className="editor-texto" title={tr('Editar figura')} onClick={alEditarFigura}>{tr('Editar figura')}</button> : null}
     <button type="button" data-study-plain-button="true" className="editor-texto" title={tr('Eliminar imagen')} onMouseDown={sinPerderCursor} onClick={alEliminar}>{tr('Eliminar imagen')}</button>
   </div>;
 }

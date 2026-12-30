@@ -10,7 +10,7 @@ import { avanzarSesionRepaso, guardarMetaDiariaMazo, guardarSesionRepaso, leerMe
 import { detectarSeparadorImportacion, LIMITE_ARCHIVO_IMPORTACION_TARJETAS, parsearTextoTabular, previsualizarImportacionTarjetas } from '../datos/importacionTarjetas';
 import { DialogoFormula } from './DialogoFormula';
 import { DialogoFormas } from './DialogoFormas';
-import { archivoDeForma } from '../datos/formas';
+import { archivoDeFigura } from '../datos/figura';
 import { COLORES_HOJA } from '../datos/coloresNota';
 import { renderizarContenidoTarjeta } from '../datos/formulasTarjetas';
 import { MAX_BYTES_IMAGEN_TARJETA, MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
@@ -257,11 +257,11 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     });
     setEditorFormula({ visible: false, lado: 'pregunta', valor: '' });
   };
-  const insertarForma = async (forma, opciones) => {
+  const insertarForma = async figura => {
     const lado = ladoForma;
     setLadoForma(null);
     // Con fondo blanco se ve igual en cualquier tema.
-    try { await agregarImagen(await archivoDeForma(forma, { ...opciones, fondo: hojaTarjeta.fondo }), lado); }
+    try { await agregarImagen(await archivoDeFigura(figura, { fondo: hojaTarjeta.fondo }), lado); }
     catch { setErrorImagen(tr('No se pudo dibujar la forma. Vuelve a intentarlo.')); }
   };
   const pegarImagen = lado => evento => {

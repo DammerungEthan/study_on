@@ -1,4 +1,14 @@
 import { ESTILOS_CONTROLES, obtenerEstiloControles, obtenerTipografia } from './presentacion';
+import { coloresTexto, grisCodigo } from './coloresNota';
+
+// Colores del código, tomados de los de texto de la hoja.
+export const coloresDeCodigo = (raiz, oscura, resaltado = true) => {
+  const color = Object.fromEntries(coloresTexto(oscura).map((item, i) => [i, item.valor]));
+  const tipos = { palabra: color[5] || color[0], cadena: color[3] || color[0], numero: color[1] || color[0], funcion: color[4] || color[0], comentario: grisCodigo(oscura) };
+  return Object.entries(tipos).map(([tipo, valor]) => resaltado
+    ? `\n    ${raiz}::highlight(study-codigo-${tipo}), ${raiz} *::highlight(study-codigo-${tipo}) { color: ${valor}; }`
+    : `\n    ${raiz} .codigo-${tipo} { color: ${valor}; }`).join('');
+};
 
 // Aspecto del contenido de un apunte: el mismo en el editor y en el PDF.
 export const estilosDocumentoNota = (raiz, { borde, suave, acento }) => `
@@ -10,7 +20,11 @@ export const estilosDocumentoNota = (raiz, { borde, suave, acento }) => `
     ${raiz} blockquote { padding: 2px 0 2px 14px; border-left: 3px solid ${acento}; }
     ${raiz} blockquote > :last-child { margin-bottom: 0; }
     ${raiz} pre, ${raiz} code { background: ${suave}; border-radius: calc(6px * var(--curva, 1)); font-family: ui-monospace, monospace; font-size: .93em; }
-    ${raiz} pre { padding: 10px 12px; white-space: pre-wrap; } ${raiz} code { padding: 1px 4px; }
+    ${raiz} pre { padding: 10px 12px; white-space: pre-wrap; tab-size: 2; } ${raiz} code { padding: 1px 4px; }
+    ${raiz} ul[data-tareas] { list-style: none; } ${raiz} ul[data-tareas] > li { position: relative; }
+    ${raiz} ul[data-tareas] > li::before { content: ''; position: absolute; left: -1.45em; top: .34em; box-sizing: border-box; width: 1em; height: 1em; border: 1.5px solid ${borde}; border-color: currentColor; border-radius: calc(3px * var(--curva, 1)); opacity: .7; }
+    ${raiz} ul[data-tareas] > li[data-hecho]::before { content: '✓'; border-color: ${acento}; color: ${acento}; font-weight: 700; font-size: .95em; line-height: .9; text-align: center; opacity: 1; }
+    ${raiz} ul[data-tareas] > li[data-hecho] { text-decoration: line-through; text-decoration-thickness: 1px; }
     ${raiz} hr { margin: 1.1em 0; border: 0; border-top: 1px solid ${borde}; }
     ${raiz} table { width: 100%; margin: 12px 0; border-collapse: collapse; }
     ${raiz} td, ${raiz} th { min-width: 40px; padding: 7px 9px; border: 1px solid ${borde}; text-align: left; vertical-align: top; }
@@ -198,6 +212,11 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       background: transparent !important;
     }
 
+    ${controles.curva ? '' : `/* El deslizador nativo es redondo: con bordes rectos se dibuja cuadrado. */
+    input[type="range"] { -webkit-appearance: none; appearance: none; height: 16px; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: ${tema.lineField}; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; background: ${tema.accent}; }`}
+
     [role="button"]:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible,
     textarea:focus-visible, [contenteditable="true"]:focus-visible,
     [role="switch"]:focus-visible, [role="radio"]:focus-visible, [role="tab"]:focus-visible {
@@ -228,12 +247,12 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     *::-webkit-scrollbar { width: 8px; height: 8px; }
     *::-webkit-scrollbar-track {
       background: ${tema.panel2};
-      border-radius: 999px;
+      border-radius: calc(999px * var(--curva, 1));
     }
     *::-webkit-scrollbar-thumb {
       background: ${tema.accent};
       border: 2px solid ${tema.panel2};
-      border-radius: 999px;
+      border-radius: calc(999px * var(--curva, 1));
     }
     *::-webkit-scrollbar-thumb:hover { background: ${tema.accent2}; }
 
@@ -268,6 +287,30 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
       transform: translateY(-1px);
     }
 
+    /* Editor de figuras */
+    .figura-herramientas { display: flex; flex-wrap: wrap; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid ${tema.line}; }
+    .figura-herramientas .editor-texto { display: inline-flex; align-items: center; gap: 5px; }
+    .figura-herramientas [aria-checked="true"] { background: ${tema.accent}2e; color: ${tema.accentText}; }
+    .figura-cuerpo { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-family: ${tipografia.familia}; color: ${tema.text}; }
+    .figura-principal { display: flex; flex-direction: column; gap: 6px; flex: 3 1 340px; min-width: 0; }
+    .figura-lienzo { width: 100%; max-width: 560px; aspect-ratio: 4 / 3; max-height: 58vh; align-self: center; border: 1px solid ${tema.line}; touch-action: none; cursor: crosshair; }
+    .figura-lienzo[data-herramienta="mover"] { cursor: default; }
+    .figura-lienzo:focus-visible { outline: 2px solid ${tema.accent}; outline-offset: 2px; }
+    .figura-lienzo svg { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+    .figura-nota { color: ${tema.muted}; font-size: 11px; }
+    .figura-opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .figura-opciones .figura-eje { width: 64px; }
+    .figura-lateral { display: flex; flex-direction: column; gap: 12px; flex: 2 1 230px; min-width: 0; max-height: 62vh; overflow-y: auto; font-size: 12px; }
+    .figura-seccion { display: flex; flex-direction: column; gap: 6px; }
+    .figura-funcion { display: flex; align-items: center; gap: 6px; } .figura-funcion .editor-campo { flex: 1; min-width: 0; }
+    .figura-lista { display: flex; flex-direction: column; }
+    .figura-fila { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid ${tema.line}; }
+    .figura-fila .editor-texto { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+    .figura-color { flex: none; width: 9px; height: 9px; border-radius: ${controles.radioControl ? '50%' : '0'}; }
+    .figura-ficha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 2px; border-bottom: 1px solid ${tema.line}; }
+    .figura-numero { display: flex; align-items: center; gap: 4px; font-size: 12px; color: ${tema.muted}; }
+    .figura-numero .editor-campo { width: 62px; } .figura-numero.ancho { width: 100%; } .figura-numero.ancho .editor-campo { flex: 1; width: auto; }
+
     /* Editor de apuntes */
     .editor-hoja { outline: none !important; font: 16px/1.65 Arial, sans-serif; overflow-wrap: anywhere; white-space: pre-wrap; tab-size: 4; }
     .editor-hojas { position: relative; display: flow-root; flex-shrink: 0; box-sizing: border-box; min-height: 1056px; border: 0; outline: 1px solid var(--hoja-borde); cursor: text; }
@@ -290,6 +333,10 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     .editor-hoja [data-activa] { outline: 2px solid ${tema.accent}; outline-offset: 2px; }
     ::highlight(study-hallado) { background-color: ${tema.accent}44; }
     ::highlight(study-actual) { background-color: ${tema.accent}; color: ${tema.onAccent}; }
+    .editor-hoja pre[data-lenguaje] { position: relative; padding-top: 26px; }
+    .editor-hoja pre[data-lenguaje]::before { content: attr(data-lenguaje); position: absolute; top: 5px; left: 12px; font-size: 11px; opacity: .6; pointer-events: none; }
+    .editor-hoja ul[data-tareas] > li::before { cursor: pointer; }
+    ${[false, true].map(oscura => coloresDeCodigo(`.editor-hojas[data-oscura="${oscura}"] pre`, oscura)).join('')}
     .editor-barra, .editor-contexto { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 4px 0; font-family: ${tipografia.familia}; }
     .editor-contexto { gap: 4px; padding: 5px 0; border-top: 1px solid ${tema.line}; color: ${tema.muted}; font-size: 12px; }
     .editor-contexto strong { margin-right: 4px; color: ${tema.text}; }
@@ -309,6 +356,10 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     .editor-opcion kbd { color: ${tema.muted}; font: inherit; font-weight: 400; }
     .editor-ejemplo-h1 { font-size: 18px; font-weight: 800; } .editor-ejemplo-h2 { font-size: 16px; font-weight: 800; } .editor-ejemplo-h3 { font-size: 14px; font-weight: 800; }
     .editor-ejemplo-blockquote { padding-left: 8px; border-left: 3px solid ${tema.line}; } .editor-ejemplo-pre { font-family: ui-monospace, monospace; }
+    .editor-comandos { z-index: 1000; font-family: ${tipografia.familia}; }
+    .editor-comandos .editor-opcion[aria-selected="true"] { background: ${tema.accent}2e; }
+    .editor-comando { display: flex; align-items: center; gap: 9px; }
+    .editor-copiar { position: absolute; z-index: 5; padding: 2px 8px; border: 1px solid var(--hoja-borde); border-radius: calc(6px * var(--curva, 1)); background: transparent; color: var(--hoja-tinta); font: 600 11px ${tipografia.familia}; cursor: pointer; }
     .editor-rotulo { padding: 9px 9px 4px; color: ${tema.muted}; font-size: 12px; font-weight: 700; }
     .editor-muestras { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 9px 6px; }
     .editor-muestra { width: 24px; height: 24px; padding: 0; border: 1px solid ${tema.lineField}; border-radius: ${controles.radioControl ? '50%' : '0'}; cursor: pointer; }

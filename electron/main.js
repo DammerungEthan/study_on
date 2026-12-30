@@ -1,4 +1,5 @@
 const { tr, fijarIdioma } = require('./i18n.cjs');
+const { consultarActualizacion } = require('./actualizaciones.cjs');
 const { app, BrowserWindow, protocol, ipcMain, dialog, safeStorage, session, Notification, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -105,6 +106,11 @@ const POLITICA_CSP = [
 ].join('; ');
 
 ipcMain.on('idioma:interfaz', (_evento, valor) => fijarIdioma(valor));
+ipcMain.handle('app:actualizacion', evento => {
+  comprobarEmisorApp(evento);
+  const { net } = require('electron');
+  return consultarActualizacion((url, opciones) => net.fetch(url, opciones), app.getVersion());
+});
 ipcMain.handle('enlace:externo', async (evento, entrada) => {
   comprobarEmisorApp(evento);
   if (ventanaPrincipal && evento.sender !== ventanaPrincipal.webContents && evento.sender !== ventanaConfiguracion?.webContents) {
@@ -1176,7 +1182,9 @@ async function abrirVentana() {
           });
           const direccionImagen = `http://127.0.0.1:${servidorHttp.address().port}/nota-remota.png`;
           const codigoSanitizador = (await fs.promises.readFile(path.join(carpetaAplicacion, 'src', 'datos', 'seguridad.js'), 'utf8'))
-            .replace(/^import \{ decodificarMapaMental \} from ['"].*?['"];\s*/m, 'const decodificarMapaMental = () => null;\n')
+            // Sin módulos en la página de prueba: lo importado se sustituye por lo más estricto.
+            .replace(/^import .*$/gm, '')
+            .replace(/^/, "const decodificarMapaMental = () => null, normalizarFigura = () => null, normalizarLenguaje = () => '';\n")
             .replace(/\bexport const /g, 'const ');
           navegadorPrueba = new BrowserWindow({
             show: false,

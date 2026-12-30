@@ -127,7 +127,7 @@ export function Etiqueta({
 }) {
   return <View style={{
     alignSelf: 'flex-start',
-    borderRadius: 20,
+    borderRadius: curva(20),
     backgroundColor: c + '22',
     paddingHorizontal: 10,
     paddingVertical: 5

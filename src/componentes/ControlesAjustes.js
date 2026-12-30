@@ -36,7 +36,7 @@ export function FilaInterruptor({ T, titulo, detalle, valor, alCambiar }) {
 
 export function Interruptor({ T, valor }) {
   return <View style={{ width: 36, height: 20, borderRadius: curva(10), padding: 2, justifyContent: 'center', backgroundColor: valor ? T.accent : T.lineField }}>
-    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: valor ? T.onAccent : T.panel, transform: [{ translateX: valor ? 16 : 0 }] }} />
+    <View style={{ width: 16, height: 16, borderRadius: curva(8), backgroundColor: valor ? T.onAccent : T.panel, transform: [{ translateX: valor ? 16 : 0 }] }} />
   </View>;
 }
 

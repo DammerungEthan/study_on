@@ -48,6 +48,7 @@ export const CATEGORIAS_FORMA = [
     ['piramide', tr('Pirámide'), poligono('40,135 150,155 120,20') + poligono('150,155 205,115 120,20') + '<path d="M40 135 L95 100 L205 115 M95 100 L120 20" fill="none" stroke-dasharray="5 4"/>']
   ] },
   { id: 'basicas', nombre: tr('Formas básicas'), formas: [
+    ['lienzo', tr('Lienzo en blanco'), '<rect x="20" y="20" width="200" height="140" fill="none" stroke-dasharray="6 5"/>' + linea(120, 70, 120, 110) + linea(100, 90, 140, 90)],
     ['rectangulo', tr('Rectángulo'), '<rect x="30" y="40" width="180" height="100" fill="F"/>'],
     ['redondeado', tr('Rectángulo redondeado'), '<rect x="30" y="40" width="180" height="100" rx="22" fill="F"/>'],
     ['cuadrado', tr('Cuadrado'), '<rect x="50" y="20" width="140" height="140" fill="F"/>'],

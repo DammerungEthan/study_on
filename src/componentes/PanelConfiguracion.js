@@ -1,10 +1,11 @@
 import { AcercaDe } from './AcercaDe';
+import { AyudaEditor } from './AyudaEditor';
 import { Boton, Fila, FilaInterruptor, Interruptor, Seccion, Segmentado } from './ControlesAjustes';
 import { tr, locale, IDIOMAS, avisoReinicio, idiomaGuardado, guardarIdioma } from '../i18n';
 // Ajustes persistentes de colores, respaldos locales y sincronización remota.
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Accessibility, ArrowDown, ArrowLeft, ArrowUp, Check, Cloud, Database, Download, Info, Music, Palette, Play, RotateCcw, SlidersHorizontal, Target, Timer, Upload } from 'lucide-react-native';
+import { Accessibility, ArrowDown, ArrowLeft, ArrowUp, Check, Cloud, Database, Download, Info, Keyboard, Music, Palette, Play, RotateCcw, SlidersHorizontal, Target, Timer, Upload } from 'lucide-react-native';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from '../datos/presentacion';
 import { curva } from '../datos/curva';
 
@@ -54,14 +55,14 @@ function SelectorTemas({ T, paletas, tema, alCambiarTema }) {
           <View style={{ height: 44, borderRadius: curva(6), flexDirection: 'row', overflow: 'hidden', backgroundColor: paleta.bg, borderWidth: 1, borderColor: paleta.line }}>
             <View style={{ width: 30, backgroundColor: paleta.panel2 }} />
             <View style={{ flex: 1, padding: 6, gap: 4 }}>
-              <View style={{ width: '70%', height: 4, borderRadius: 2, backgroundColor: paleta.text }} />
-              <View style={{ width: '90%', height: 4, borderRadius: 2, backgroundColor: paleta.muted }} />
+              <View style={{ width: '70%', height: 4, borderRadius: curva(2), backgroundColor: paleta.text }} />
+              <View style={{ width: '90%', height: 4, borderRadius: curva(2), backgroundColor: paleta.muted }} />
               <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[paleta.accent, paleta.accent2].map(color => <View key={color} style={{ width: 18, height: 9, borderRadius: curva(3), backgroundColor: color }} />)}</View>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Text numberOfLines={1} style={{ flex: 1, color: paleta.text, fontSize: 12, fontWeight: '700' }}>{NOMBRES_TEMA[nombre] || nombre}</Text>
-            {tema === nombre && <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: paleta.accent, alignItems: 'center', justifyContent: 'center' }}><Check size={10} color={paleta.onAccent} /></View>}
+            {tema === nombre && <View style={{ width: 16, height: 16, borderRadius: curva(8), backgroundColor: paleta.accent, alignItems: 'center', justifyContent: 'center' }}><Check size={10} color={paleta.onAccent} /></View>}
           </View>
         </Pressable>)}
       </View>
@@ -330,6 +331,7 @@ function RespaldoLocal({ T, C, alExportar, alElegirArchivo, protegido, alAbrir, 
 const GRUPOS = [
   [tr('Preferencias'), [
     ['apariencia', Palette, tr('Apariencia y legibilidad'), tr('Ajusta el aspecto en todas las ventanas. Los cambios se guardan localmente.')],
+    ['editor', Keyboard, tr('Editor de apuntes'), tr('Atajos para escribir texto, fórmulas, gráficas y código sin soltar el teclado.')],
     ['general', SlidersHorizontal, tr('General'), tr('Idioma, arranque y comportamiento del espacio de estudio.')],
     ['accesibilidad', Accessibility, tr('Accesibilidad'), tr('Movimiento, teclado y atajos.')]
   ]],
@@ -463,6 +465,7 @@ export function PanelConfiguracion({
           {categoria === 'metas' && <><PreferenciasMetricas T={T} preferencias={preferenciasMetricas} alCambiar={alCambiarPreferenciasMetricas} /><MetaSemanal T={T} metaMinutos={metaSemanalMinutos} alCambiar={alCambiarMetaSemanal} /></>}
           {categoria === 'datos' && <><RespaldoLocal T={T} C={C} alExportar={alExportarRespaldo} alElegirArchivo={() => respaldoRef.current?.click()} protegido={respaldoProtegido} alAbrir={alAbrirProtegido} alCancelar={alCancelarProtegido} /><input ref={respaldoRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={evento => { alImportarRespaldo(evento.target.files?.[0]); evento.target.value = ''; }} /></>}
           {categoria === 'sincronizacion' && <PanelGitHub T={T} C={C} {...github} />}
+          {categoria === 'editor' && <AyudaEditor T={T} />}
           {categoria === 'acerca' && <AcercaDe T={T} />}
         </View>
       </ScrollView>

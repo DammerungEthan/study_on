@@ -36,7 +36,7 @@ export function htmlANotaMarkdown(nodo) {
     if (/\bformula-linea\b/.test(nodo.getAttribute('class') || '')) return `$${nodo.getAttribute('data-latex')}$`;
     return `$$\n${nodo.getAttribute('data-latex') || ''}\n$$\n\n`;
   }
-  if (etiqueta === 'pre') return `\`\`\`\n${nodo.textContent.replace(/\n+$/, '')}\n\`\`\`\n\n`;
+  if (etiqueta === 'pre') return `\`\`\`${nodo.getAttribute('data-lenguaje') || ''}\n${nodo.textContent.replace(/\n+$/, '')}\n\`\`\`\n\n`;
   if (etiqueta === 'hr' || nodo.hasAttribute('data-salto-pagina')) return '\n\n---\n\n';
   const contenido = Array.from(nodo.childNodes).map(htmlANotaMarkdown).join('');
   if (etiqueta === 'br') return '\n';
@@ -52,7 +52,8 @@ export function htmlANotaMarkdown(nodo) {
   if (etiqueta === 'img') return `![${nodo.alt || 'imagen'}](${nodo.src})`;
   if (etiqueta === 'li') {
     const lista = nodo.parentElement;
-    const marca = lista?.tagName === 'OL' ? `${[...lista.children].filter(hijo => hijo.tagName === 'LI').indexOf(nodo) + 1}.` : '-';
+    const tarea = lista?.getAttribute?.('data-tareas') ? (nodo.getAttribute('data-hecho') ? '- [x]' : '- [ ]') : '';
+    const marca = tarea || (lista?.tagName === 'OL' ? `${[...lista.children].filter(hijo => hijo.tagName === 'LI').indexOf(nodo) + 1}.` : '-');
     return `${marca} ${contenido.trim().replace(/\n/g, '\n   ')}\n`;
   }
   if (etiqueta === 'tr') {

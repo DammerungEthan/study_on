@@ -1,6 +1,7 @@
 // Operaciones sobre el documento de un apunte: bloques, posición del cursor,
 // tablas, pegado y búsqueda. Reciben el nodo editable y no guardan estado.
 import { dividirFormulas, htmlFormula } from './latexNotas';
+import { normalizarLenguaje } from './resaltado';
 
 const BLOQUES = 'p,h1,h2,h3,h4,h5,h6,blockquote,pre,li,td,th,div';
 const DE_BLOQUE = /^(P|H[1-6]|BLOCKQUOTE|PRE|LI|UL|OL|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|DIV|HR|DL|DT|DD)$/;
@@ -129,7 +130,7 @@ export const sangrarElemento = (elemento, sentido, cambios = new Map()) => {
     if (!previo) return;
     if (esLista(previo)) { previo.append(elemento); return; }
     let dentro = previo.lastElementChild;
-    if (!esLista(dentro)) { dentro = document.createElement(lista.tagName); previo.append(dentro); }
+    if (!esLista(dentro)) { dentro = lista.cloneNode(false); previo.append(dentro); }
     dentro.append(elemento);
     return;
   }
@@ -138,7 +139,7 @@ export const sangrarElemento = (elemento, sentido, cambios = new Map()) => {
   if (abuelo.tagName !== 'LI') { partir(lista, elemento); return; }
   if (elemento.nextSibling) {
     let dentro = elemento.lastElementChild;
-    if (!esLista(dentro)) { dentro = document.createElement(lista.tagName); elemento.append(dentro); }
+    if (!esLista(dentro)) { dentro = lista.cloneNode(false); elemento.append(dentro); }
     while (elemento.nextSibling) dentro.append(elemento.nextSibling);
   }
   abuelo.after(elemento);
@@ -218,6 +219,12 @@ export const aplicarEstiloParrafo = (bloques, etiqueta, cambios) => {
 export const alternarLista = (bloques, etiqueta, cambios) => {
   const mayus = etiqueta.toUpperCase();
   const elementos = bloques.filter(bloque => bloque.tagName === 'LI' || bloque.parentElement?.tagName === 'LI').map(bloque => bloque.closest('li'));
+  const listas = new Set(elementos.map(elemento => elemento.parentElement));
+  // Una lista de tareas pasa a viñetas o números sin salir de la lista.
+  if (elementos.length === bloques.length && elementos.length && [...listas].every(esDeTareas)) {
+    listas.forEach(lista => { lista.removeAttribute('data-tareas'); [...lista.children].forEach(hijo => hijo.removeAttribute('data-hecho')); renombrar(lista, etiqueta, cambios); });
+    return;
+  }
   if (elementos.length === bloques.length && elementos.every(elemento => elemento.parentElement.tagName === mayus)) {
     [...new Set(elementos)].forEach(elemento => sacarDeLista(elemento, cambios));
     return;
@@ -227,12 +234,32 @@ export const alternarLista = (bloques, etiqueta, cambios) => {
     if (bloque.closest('li') || cambios.has(bloque)) continue;
     for (const parrafo of aParrafos(bloque, cambios)) {
       let lista = parrafo.previousElementSibling;
-      if (lista?.tagName !== mayus) { lista = document.createElement(etiqueta); parrafo.before(lista); }
+      if (lista?.tagName !== mayus || esDeTareas(lista)) { lista = document.createElement(etiqueta); parrafo.before(lista); }
       lista.append(renombrar(parrafo, 'li', cambios));
-      if (lista.nextElementSibling?.tagName === mayus) { const siguiente = lista.nextElementSibling; lista.append(...siguiente.childNodes); siguiente.remove(); }
+      if (lista.nextElementSibling?.tagName === mayus && !esDeTareas(lista.nextElementSibling)) { const siguiente = lista.nextElementSibling; lista.append(...siguiente.childNodes); siguiente.remove(); }
     }
   }
 };
+
+// --- Listas de tareas ---
+const esDeTareas = nodo => nodo?.tagName === 'UL' && nodo.hasAttribute('data-tareas');
+export const alternarTareas = (bloques, cambios) => {
+  const elementos = bloques.map(bloque => bloque.closest('li'));
+  if (elementos.every(elemento => esDeTareas(elemento?.parentElement))) {
+    [...new Set(elementos)].forEach(elemento => { elemento.removeAttribute('data-hecho'); sacarDeLista(elemento, cambios); });
+    return;
+  }
+  for (const bloque of bloques) {
+    if (!bloque.isConnected || cambios.has(bloque) || esDeTareas(bloque.closest('li')?.parentElement)) continue;
+    for (const parrafo of aParrafos(bloque, cambios)) {
+      let lista = parrafo.previousElementSibling;
+      if (!esDeTareas(lista)) { lista = document.createElement('ul'); lista.setAttribute('data-tareas', 'true'); parrafo.before(lista); }
+      lista.append(renombrar(parrafo, 'li', cambios));
+      if (esDeTareas(lista.nextElementSibling)) { const siguiente = lista.nextElementSibling; lista.append(...siguiente.childNodes); siguiente.remove(); }
+    }
+  }
+};
+export const marcarTarea = elemento => { if (elemento.hasAttribute('data-hecho')) elemento.removeAttribute('data-hecho'); else elemento.setAttribute('data-hecho', 'true'); };
 
 // --- Forma del documento ---
 // Un bloque no puede vivir dentro de un párrafo: se parte el párrafo a su alrededor.
@@ -521,6 +548,14 @@ export const convertirLatex = raiz => {
 const ESTILOS_AJENOS = ['color', 'background-color', 'line-height', 'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'width', 'min-width', 'max-width', 'height', 'white-space', 'display', 'cursor', 'float', 'border', 'border-radius', 'font-size', 'overflow-x'];
 export const limpiarPegado = (caja, propio) => {
   if (!propio) {
+    // El código de una web llega envuelto en spans: queda solo su texto y el lenguaje.
+    caja.querySelectorAll('pre').forEach(pre => {
+      const marca = [pre, ...pre.querySelectorAll('code')].map(nodo => /(?:language|lang)-([\w#+-]+)/.exec(nodo.getAttribute('class') || '')?.[1]).find(Boolean);
+      const lenguaje = normalizarLenguaje(marca);
+      pre.querySelectorAll('br').forEach(salto => salto.replaceWith('\n'));
+      pre.textContent = pre.textContent.replace(/\n$/, '');
+      if (lenguaje) pre.setAttribute('data-lenguaje', lenguaje);
+    });
     const textos = [];
     const visor = document.createTreeWalker(caja, NodeFilter.SHOW_TEXT);
     while (visor.nextNode()) textos.push(visor.currentNode);
@@ -554,7 +589,8 @@ export const textoConFormulas = fragmento => {
     const lista = elemento.parentElement;
     let nivel = 0;
     for (let padre = lista?.parentElement; padre; padre = padre.parentElement) if (padre.tagName === 'LI') nivel += 1;
-    elemento.prepend(`${nivel ? '\n' : ''}${'  '.repeat(nivel)}${lista?.tagName === 'OL' ? `${[...lista.children].indexOf(elemento) + 1}.` : '•'} `);
+    const tarea = lista?.hasAttribute('data-tareas') ? (elemento.hasAttribute('data-hecho') ? '[x]' : '[ ]') : '';
+    elemento.prepend(`${nivel ? '\n' : ''}${'  '.repeat(nivel)}${tarea || (lista?.tagName === 'OL' ? `${[...lista.children].indexOf(elemento) + 1}.` : '•')} `);
   });
   caja.querySelectorAll('td,th').forEach(celda => celda.append('\t'));
   caja.querySelectorAll('br,p,div,li,h1,h2,h3,h4,h5,h6,tr,pre,blockquote').forEach(bloque => bloque.nodeName === 'BR' ? bloque.replaceWith('\n') : bloque.append('\n'));
