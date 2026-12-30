@@ -190,3 +190,30 @@ export const normalizarListaEventosCalendario = eventos => {
     ? normalizarComoEventoUnico(evento)
     : evento);
 };
+
+const minutosDe = (hora, porDefecto) => {
+  const [h, m] = String(hora || porDefecto).split(':').map(Number);
+  return h * 60 + m;
+};
+
+// Carriles para pintar lado a lado los eventos de un día que coinciden. `minimo` son los
+// minutos que ocupa en pantalla el evento más corto, para que tampoco se tapen.
+export const repartirEventosSolapados = (eventos, minimo = 0) => {
+  const reparto = new Map();
+  const tramos = eventos.map(evento => {
+    const inicio = minutosDe(evento.horaInicio, '09:00');
+    return { id: evento.id, inicio, fin: Math.max(minutosDe(evento.horaFin, '10:00'), inicio + minimo) };
+  }).sort((a, b) => a.inicio - b.inicio || b.fin - a.fin);
+  let grupo = [], carriles = [], finGrupo = -Infinity;
+  const cerrar = () => grupo.forEach(([id, columna]) => reparto.set(id, { columna, columnas: carriles.length }));
+  for (const tramo of tramos) {
+    if (tramo.inicio >= finGrupo) { cerrar(); grupo = []; carriles = []; }
+    let columna = carriles.findIndex(fin => fin <= tramo.inicio);
+    if (columna < 0) columna = carriles.length;
+    carriles[columna] = tramo.fin;
+    finGrupo = Math.max(finGrupo, tramo.fin);
+    grupo.push([tramo.id, columna]);
+  }
+  cerrar();
+  return reparto;
+};

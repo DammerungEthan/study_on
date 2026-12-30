@@ -20,3 +20,13 @@ test('un salto manual llega exactamente al final de su hoja', () => {
   assert.equal(hojaDe(paso - 1), 1);
   assert.equal(hojaDe(paso), 2);
 });
+
+test('A4 cambia el alto útil de cada hoja y volver a carta lo restaura', () => {
+  const modulo = cargarModulo('src/datos/paginasNota.js');
+  modulo.usarTamanoHoja('a4');
+  assert.equal(modulo.HOJA.papel, 'A4');
+  assert.equal(modulo.hojasNecesarias(960), 1);
+  modulo.usarTamanoHoja('desconocido');
+  assert.equal(modulo.HOJA.papel, 'letter');
+  assert.equal(modulo.hojasNecesarias(960), 2);
+});

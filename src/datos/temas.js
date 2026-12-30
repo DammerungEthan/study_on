@@ -42,22 +42,22 @@ export const colorLch = (l, croma, tono) => {
 const SEMILLAS = {
   'Violeta nocturno': ['oscuro', [290, 8], [305, 55]],
   'Lavanda': ['claro', [300, 5], [305, 52]],
-  'Océano profundo': ['oscuro', [235, 9], [225, 34]],
-  'Bosque': ['oscuro', [150, 8], [148, 36]],
-  'Atardecer': ['oscuro', [30, 8], [38, 46]],
-  'Azul hielo': ['claro', [255, 6], [265, 42]],
+  'Océano profundo': ['oscuro', [215, 14], [208, 34]],
+  'Bosque': ['oscuro', [155, 13], [153, 46]],
+  'Atardecer': ['oscuro', [22, 11], [30, 52]],
+  'Azul hielo': ['claro', [232, 8], [243, 40]],
   'Rosa cuarzo': ['claro', [0, 6], [355, 44]],
   'Menta': ['claro', [160, 6], [165, 36]],
-  'Grafito': ['oscuro', [265, 2], [265, 24]],
+  'Grafito': ['oscuro', [265, 0], [265, 7]],
   'Citrus': ['claro', [105, 8], [112, 40]],
-  'Medianoche azul': ['oscuro', [280, 14], [285, 48]],
-  'Pizarra azul': ['oscuro', [258, 8], [255, 28]],
-  'Bosque apagado': ['oscuro', [145, 4], [140, 20]],
-  'Ciruela nocturna': ['oscuro', [330, 8], [328, 34]],
-  'Arena nocturna': ['oscuro', [80, 6], [78, 36]],
+  'Medianoche azul': ['oscuro', [280, 20], [278, 52]],
+  'Pizarra azul': ['oscuro', [252, 8], [252, 30]],
+  'Bosque apagado': ['oscuro', [125, 6], [122, 26]],
+  'Ciruela nocturna': ['oscuro', [345, 13], [342, 44]],
+  'Arena nocturna': ['oscuro', [72, 11], [66, 40]],
   'Arcilla': ['claro', [65, 6], [48, 42]],
-  'Pizarra de luna': ['oscuro', [272, 12], [298, 52]],
-  'Tinta y papel': ['claro', [265, 3], [290, 66]]
+  'Pizarra de luna': ['oscuro', [262, 9], [98, 32]],
+  'Tinta y papel': ['claro', [85, 5], [285, 62]]
 };
 
 // El segundo color es verde azulado salvo en los temas verdes, donde sería igual

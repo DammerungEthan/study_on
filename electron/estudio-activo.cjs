@@ -239,6 +239,7 @@ function normalizarAccionEstudio(entrada) {
     if (!['otra_vez', 'dificil', 'bien', 'facil'].includes(entrada.resultado)) throw new Error(tr('La calificación de tarjeta no es válida.'));
     return { tipo: entrada.tipo, preguntaId: identificador(idTarjeta, 'El identificador de tarjeta'), resultado: entrada.resultado };
   }
+  if (entrada.tipo === 'posponer') return { tipo: entrada.tipo, preguntaId: identificador(idTarjeta, 'El identificador de tarjeta') };
   if (entrada.tipo === 'deshacer') return { tipo: entrada.tipo, preguntaId: identificador(idTarjeta, 'El identificador de tarjeta') };
   if (entrada.tipo === 'eliminar') return { tipo: entrada.tipo, preguntaId: identificador(idTarjeta, 'El identificador de tarjeta') };
   throw new Error(tr('La acción de Estudio activo no está permitida.'));

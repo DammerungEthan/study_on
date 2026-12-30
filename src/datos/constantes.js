@@ -149,6 +149,7 @@ export const inicial = {
   distribucion: 'clasica',
   pantalla: tr('Inicio'),
   arrastrarHabilitado: false,
+  tamanoHoja: 'carta',
   sincronizacionGithub: true,
   metaSemanalMinutos: 0,
   preferenciasMetricas: {

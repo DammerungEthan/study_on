@@ -15,7 +15,7 @@ import { atajoDeBloque, atajoDeLinea, atajoDeSimbolo, atajoEnLinea, consultaDeMe
 import { escaparHtml, htmlFormula, obtenerCssKatex, pintarFormulas } from '../datos/formulas';
 import { htmlDesdeTexto } from '../datos/latexNotas';
 import { alternarLista, alternarTareas, marcarTarea, aplicarEstiloParrafo, bloqueDe, bloquesSeleccionados, borrarSeleccion, buscarEnNota, celdaVecina, cercano, conservandoSeleccion, contarPalabras, convertirLatex, elementoDe, envolverTextoSuelto, estaVacio, guardarCursor, insertarFragmento, limpiarPegado, montarNota, operarTabla, recuperarCursor, sacarBloquesDeParrafos, sangrarElemento, serializarNota, textoConFormulas } from '../datos/documentoNota';
-import { HOJA, hojaDe, paginar, posicionEnHojas } from '../datos/paginasNota';
+import { ALTO_UTIL, HOJA, hojaDe, paginar, posicionEnHojas } from '../datos/paginasNota';
 import { COLORES_HOJA, coloresResaltado } from '../datos/coloresNota';
 import { coloresDeCodigo, estilosDocumentoNota } from '../datos/estilosWeb';
 import { nombreArchivoNota, descargarArchivo, htmlANotaMarkdown } from '../datos/exportacionNotas';
@@ -1365,7 +1365,7 @@ function ContenidoEditorNotas({
   <style>
     ${cssKatex}
     @page {
-      size: letter; margin: ${HOJA.margen}px;
+      size: ${HOJA.papel}; margin: ${HOJA.margen}px;
       @top-left { content: "${tituloCss}"; font: 9pt Arial, sans-serif; color: #536071 }
       @bottom-right { content: counter(page) " / " counter(pages); font: 9pt Arial, sans-serif; color: #536071 }
     }
@@ -1375,6 +1375,7 @@ function ContenidoEditorNotas({
     ${coloresDeCodigo('body pre', false, false)}
     .formula-matematica { overflow: visible !important }
     table, tr, .formula-matematica { break-inside: avoid }
+    h1, h2, h3 { break-after: avoid }
     table.larga { break-inside: auto }
     hr[data-salto-pagina] { height: 0; margin: 0; border: 0; break-after: page }
     .study-mindmap { margin: 18px auto; padding: 18px; border: 1px solid ${T.accent}88; border-radius: 14px; text-align: center; page-break-inside: avoid }
@@ -1450,7 +1451,7 @@ function ContenidoEditorNotas({
     </View>
     <ScrollView ref={hojaScrollRef} style={{ flex: 1 }} contentContainerStyle={{ alignItems: 'center', minHeight: '100%', paddingHorizontal: 10, paddingVertical: 14 }} showsVerticalScrollIndicator>
       <div ref={marcoRef} className="editor-hojas" data-oscura={Boolean(temaHoja.oscura)} onMouseDown={alPulsarHoja}
-        style={{ '--hoja-tinta': temaHoja.tinta, '--hoja-borde': temaHoja.borde, zoom: escala, width: Math.round(paginaAncho / escala), padding: HOJA.margen, color: temaHoja.tinta, backgroundColor: temaHoja.fondo }}
+        style={{ '--hoja-tinta': temaHoja.tinta, '--hoja-borde': temaHoja.borde, zoom: escala, width: Math.round(paginaAncho / escala), padding: HOJA.margen, color: temaHoja.tinta, backgroundColor: temaHoja.fondo, '--hoja-alto': `${HOJA.alto}px`, '--hoja-util': `${ALTO_UTIL}px` }}
         onMouseMove={evento => {
           if (evento.target.closest('.editor-copiar')) return;
           const pre = evento.target.closest('pre');

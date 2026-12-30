@@ -9,7 +9,7 @@ import { curva } from '../datos/curva';
 export function Dialogo({ T, titulo, ancho = 440, conservar, cabecera, onCerrar, children }) {
   return <Modal transparent animationType="fade" visible onRequestClose={onCerrar}>
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0009', padding: 18 }}>
-      <Pressable accessible={false} onPress={conservar ? undefined : onCerrar} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
+      <Pressable accessible={false} tabIndex={-1} onPress={conservar ? undefined : onCerrar} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
       <View dataSet={{ studyDialog: true }} style={{ width: ancho, maxWidth: '100%', maxHeight: '94%', padding: 18, borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 12 }}>
           <Text accessibilityRole="header" style={{ flex: 1, color: T.text, fontSize: 15, fontWeight: '800' }}>{titulo}</Text>
@@ -30,3 +30,14 @@ export function BotonDialogo({ T, texto, principal, peligro, desactivado, onPres
 export const PieDialogo = ({ children }) => <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>{children}</View>;
 export const estiloCampo = T => ({ paddingHorizontal: 10, paddingVertical: 8, borderRadius: curva(8), borderWidth: 1, borderColor: T.lineField, backgroundColor: T.input, color: T.text, fontSize: 13 });
 export const estiloEtiqueta = T => ({ color: T.muted, fontSize: 12, fontWeight: '700' });
+
+// Confirmación de una sola pregunta. Los borrados importantes usan `pedirConfirmacion` de Inicio.
+export function Confirmacion({ T, titulo, mensaje, accion, onCerrar, onAceptar }) {
+  return <Dialogo T={T} titulo={titulo} ancho={380} onCerrar={onCerrar}>
+    <Text style={{ color: T.muted, fontSize: 12 }}>{mensaje}</Text>
+    <PieDialogo>
+      <BotonDialogo T={T} texto={tr('Cancelar')} onPress={onCerrar} />
+      <BotonDialogo T={T} principal texto={accion} onPress={() => { onCerrar(); onAceptar(); }} />
+    </PieDialogo>
+  </Dialogo>;
+}

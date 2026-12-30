@@ -127,3 +127,16 @@ test('respaldo acepta series completas y rechaza grupos incompletos o colores ma
   assert.throws(() => validarDatosRespaldo({ eventosSemana: serie.slice(0, 1) }), /incompleta/);
   assert.throws(() => validarDatosRespaldo({ eventosSemana: [{ ...serie[0], color: '#ffffff' }, serie[1]] }), /color/);
 });
+
+test('reparte en columnas los eventos que coinciden y deja enteros los demás', () => {
+  const evento = (id, horaInicio, horaFin) => ({ id, horaInicio, horaFin });
+  const { repartirEventosSolapados } = require('./cargarModulo.cjs').cargarModulo('src/datos/eventosCalendario.js');
+  const reparto = repartirEventosSolapados([evento('a', '09:00', '11:00'), evento('b', '09:00', '10:00'), evento('c', '10:00', '11:00'), evento('d', '11:00', '12:00')]);
+  assert.deepEqual({ ...reparto.get('a') }, { columna: 0, columnas: 2 });
+  assert.deepEqual({ ...reparto.get('b') }, { columna: 1, columnas: 2 });
+  // c reutiliza el carril que deja libre b.
+  assert.deepEqual({ ...reparto.get('c') }, { columna: 1, columnas: 2 });
+  assert.deepEqual({ ...reparto.get('d') }, { columna: 0, columnas: 1 });
+  // Un evento muy corto ocupa en pantalla más que su duración.
+  assert.equal(repartirEventosSolapados([evento('a', '09:00', '09:10'), evento('b', '09:15', '10:00')], 30).get('b').columna, 1);
+});

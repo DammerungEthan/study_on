@@ -136,8 +136,8 @@ export const normalizarPreguntasEstudio = lista => (Array.isArray(lista) ? lista
   return normalizada;
 });
 
-export const obtenerPreguntasNuevas = preguntas => (Array.isArray(preguntas) ? preguntas : [])
-  .filter(item => item && Number(item.intentos) === 0
+export const obtenerPreguntasNuevas = (preguntas, hoy = fechaKey(new Date())) => (Array.isArray(preguntas) ? preguntas : [])
+  .filter(item => item && Number(item.intentos) === 0 && !(item.proximaRevision > hoy)
     && typeof item.pregunta === 'string' && item.pregunta.trim()
     && typeof item.respuesta === 'string' && item.respuesta.trim())
   .sort((a, b) => (Number(a.creadaEn) || 0) - (Number(b.creadaEn) || 0));
@@ -151,6 +151,14 @@ export const normalizarHistorialRepasos = lista => (Array.isArray(lista) ? lista
     && (typeof idMazoDeTarjeta(item) === 'string' && idMazoDeTarjeta(item).length > 0 && idMazoDeTarjeta(item).length <= 160 || typeof item.contextoNombre === 'string' && item.contextoNombre.length > 0)
     && fechaValida(item.fecha) && RESULTADOS_REPASO.includes(item.resultado))
   .map(item => ({ id: item.id, preguntaId: item.preguntaId, mazoId: idMazoDeTarjeta(item), asignaturaId: idMazoDeTarjeta(item), proyectoId: typeof item.proyectoId === 'string' ? item.proyectoId : null, bloqueId: typeof item.bloqueId === 'string' ? item.bloqueId : null, contextoMazoId: typeof item.contextoMazoId === 'string' ? item.contextoMazoId : null, contextoNombre: typeof item.contextoNombre === 'string' ? item.contextoNombre.slice(0, 200) : '', fecha: item.fecha, resultado: item.resultado, nueva: item.nueva === true }));
+
+// Aparta la tarjeta hasta mañana. No cuenta como intento ni entra en el historial.
+export const posponerPregunta = (pregunta, hoy = fechaKey(new Date())) => {
+  const manana = parseFecha(hoy);
+  manana.setDate(manana.getDate() + 1);
+  const { aprendizajeHasta, ...resto } = pregunta;
+  return { ...resto, proximaRevision: fechaKey(manana) };
+};
 
 export const crearEventoRepaso = (pregunta, resultado, fecha = fechaKey(new Date())) => {
   const mazoId = idMazoDeTarjeta(pregunta);
@@ -241,7 +249,7 @@ export const resumirMazoEstudio = (preguntas, asignaturaId, hoy = fechaKey(new D
   const aprender = obtenerPreguntasAprender(tarjetas);
   return {
     total: tarjetas.length,
-    nuevas: tarjetas.filter(item => item.intentos === 0).length,
+    nuevas: obtenerPreguntasNuevas(tarjetas, hoy).length,
     vencidas,
     aprender,
     programadas: tarjetas.filter(item => item.intentos > 0 && !item.aprendizajeHasta && item.proximaRevision > hoy).length

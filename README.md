@@ -21,7 +21,7 @@ npm run dev:linux
 
 Se abrirá una ventana de Study On. Al editar archivos en `App.js` o `src/`, Expo recompilará la app y la ventana se recargará automáticamente. La terminal muestra los errores de compilación.
 
-La ventana puede reducirse hasta 760×560 px. En Linux, usa `Ctrl+Tab` para avanzar entre Inicio, Calendario, Universidad, Apuntes y Proyectos; `Ctrl+Mayús+Tab` retrocede y ambos recorren las pestañas circularmente. `Ctrl+K` busca en los apuntes, `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
+La ventana puede reducirse hasta 760×560 px. En Linux, `Ctrl+1–6` abre Inicio, Calendario, Apuntes, Mazos, Universidad y Proyectos (el orden del menú lateral); `Ctrl+Tab` avanza en ese mismo orden y `Ctrl+Mayús+Tab` retrocede, ambos de forma circular. `Ctrl+K` busca en los apuntes, `Ctrl+,` abre Configuración en una ventana independiente y `Esc` cierra primero el diálogo o panel activo. Los atajos de navegación no se ejecutan mientras escribes en un campo o en los apuntes.
 
 El perfil local de Chromium (incluido IndexedDB) se encuentra en la ruta que Electron devuelve con `app.getPath('userData')`; normalmente es `$XDG_CONFIG_HOME/Study On` o `~/.config/Study On`. En Linux, Study On restringe esa carpeta a permisos `0700`; token y configuración usan `0600`. Los datos locales no están cifrados. Al exportar un respaldo puedes protegerlo con una contraseña (AES-256-GCM); si la olvidas, ese respaldo no se puede recuperar. Los PDF y los respaldos sin contraseña pueden contener información personal; guárdalos en una ubicación privada. El HTML temporal de los PDF se crea dentro del perfil privado y se elimina tras la exportación; si la app se cierra a mitad, se elimina en el siguiente arranque.
 
@@ -51,7 +51,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Cronómetro y temporizador regresivo con pausa, reanudación y parada.
 - Temporizadores individuales en tareas y subtareas.
 - Proyectos universitarios asociados a asignaturas, con sus bloques, sesiones y notas independientes.
-- Apuntes por hojas tamaño carta, con fórmulas (ventana con categorías y búsqueda), formas, tablas, imágenes, menú de clic derecho y exportación a PDF, Markdown y texto. Las tablas se limitan a 120 celdas. Mapas mentales guardados en notas anteriores se conservan en modo de solo lectura.
+- Apuntes por hojas tamaño carta o A4 (Configuración → Editor de apuntes), con fórmulas (ventana con categorías y búsqueda), formas, tablas, imágenes, menú de clic derecho y exportación a PDF, Markdown y texto. Las tablas se limitan a 120 celdas. Mapas mentales guardados en notas anteriores se conservan en modo de solo lectura.
 - Materias y proyectos comparten pantalla de apuntes: lista y editor, carpetas en las materias y bloques en los proyectos, plantillas, papelera y creación de tarjetas a partir del texto seleccionado; desde la tarjeta se puede volver al apunte.
 - Nota breve de reanudación por actividad, conservada al pausar o cerrar una sesión.
 - Estadísticas y mapa de calor basados en el tiempo realmente registrado.
@@ -60,6 +60,7 @@ El paquete incluye el icono de Study On y metadatos de categoría educativa. La 
 - Estudio activo admite tarjetas con fórmulas KaTeX (`$…$`, `\(…\)`, `$$…$$` y `\[…\]`) e imágenes PNG/JPEG/GIF/WebP (hasta 4 por cara, 2 MB por imagen y 8 MB por tarjeta). Importa CSV/TXT y mazos `.apkg` con vista previa; la importación Anki conserva pregunta/respuesta compatibles, etiquetas como tema y hasta 4 imágenes por cara. El parser está aislado, no ejecuta contenido y limita el archivo a 75 MB y el mazo a 5.000 tarjetas. Historial, programación y notas incrustadas del formato Anki no se importan. Los datos siguen sujetos al límite de 50 MB del respaldo JSON.
 - La pestaña inicial y las preferencias de apariencia se aplican en la ventana principal y en las ventanas independientes de Configuración y Estudio activo. Los bordes nativos exteriores dependen del gestor de ventanas de Linux.
 - Exportación/importación de un JSON portátil con notas e imágenes; el límite es 50 MB y se estima antes de convertir medios a Data URL. Al exportar puedes protegerlo con contraseña (AES-256-GCM); sin ella, el archivo no va cifrado.
+- Durante un repaso, «Posponer» deja la tarjeta para mañana sin contarla como intento. La racha cuenta los días con tiempo registrado o con repasos.
 - «Qué estudiar hoy»: según las evaluaciones próximas, propone repasos y tarjetas nuevas por materia.
 - Migración de los datos locales de la versión anterior.
 

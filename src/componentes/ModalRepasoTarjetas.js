@@ -1,14 +1,14 @@
 import { tr } from '../i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { Check, Eye, Lightbulb, Undo2, X } from 'lucide-react-native';
+import { CalendarClock, Check, Eye, Lightbulb, Undo2, X } from 'lucide-react-native';
 import { renderizarContenidoTarjeta } from '../datos/formulasTarjetas';
 import { calificarPregunta } from '../datos/repasoEstudio';
 import { curva } from '../datos/curva';
 
 const etiquetas = { otra_vez: tr('No la recordé'), dificil: tr('Difícil'), bien: tr('Bien'), facil: tr('Fácil') };
 
-export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, total, completadas, calificando, error, T, alCalificar, alCerrar, completado = false, vuelta = 0, restantes = null, tipoActual = null, alDeshacer = null, alAbrirNota = null }) {
+export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, total, completadas, calificando, error, T, alCalificar, alCerrar, completado = false, vuelta = 0, restantes = null, tipoActual = null, alDeshacer = null, alPosponer = null, alAbrirNota = null }) {
   const [mostrarRespuesta, setMostrarRespuesta] = useState(false);
   const [mostrarPista, setMostrarPista] = useState(false);
   const progreso = total > 0 ? Math.max(0, Math.min(100, completadas / total * 100)) : 0;
@@ -66,6 +66,7 @@ export function ModalRepasoTarjetas({ visible, tarjeta, mazoNombre, posicion, to
       <View accessibilityViewIsModal dataSet={{ studyDialog: true }} style={{ width: '100%', maxWidth: 760, maxHeight: '92%', overflow: 'hidden', borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingTop: 18, paddingBottom: 14 }}>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text style={{ color: T.text, fontSize: 18, fontWeight: '800' }}>{completado ? tr('Sesión completada') : tr('Sesión de repaso')}</Text><Text numberOfLines={1} style={{ color: T.muted, fontSize: 12 }}>{mazoNombre || tr('Mazo actual')}{tarjeta?.tema ? ` · ${tarjeta.tema}` : ''}</Text></View>
+          {alPosponer && !completado && tarjeta ? <Pressable onPress={alPosponer} disabled={calificando} accessibilityRole="button" accessibilityLabel={tr('Posponer hasta mañana')} title={tr('Posponer hasta mañana')} dataSet={{ studyPlainButton: true }} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, opacity: calificando ? 0.55 : 1 }}><CalendarClock size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Posponer')}</Text></Pressable> : null}
           {alDeshacer ? <Pressable onPress={alDeshacer} disabled={calificando} accessibilityRole="button" accessibilityLabel={tr('Deshacer la última calificación (Ctrl+Z)')} title={tr('Deshacer la última calificación (Ctrl+Z)')} dataSet={{ studyPlainButton: true }} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, opacity: calificando ? 0.55 : 1 }}><Undo2 size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Deshacer')}</Text></Pressable> : null}
           <Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{completado ? `${total} ${tr('de')} ${total}` : `${posicion} ${tr('de')} ${total}`}</Text>
           <Pressable onPress={alCerrar} accessibilityRole="button" accessibilityLabel={tr('Cerrar sesión de estudio')} dataSet={{ studyPlainButton: true }} hitSlop={8} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><X size={17} color={T.muted} /></Pressable>

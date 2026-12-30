@@ -5,7 +5,7 @@ const { calcularAnchoTarjetaUniversidad } = cargarModulo('src/datos/presentacion
 const { crearEstilosGlobales } = cargarModulo('src/datos/estilosWeb.js');
 const { PALETAS } = cargarModulo('src/datos/constantes.js');
 const fs = require('node:fs');
-const codigoElectron = fs.readFileSync('electron/main.js', 'utf8');
+const codigoElectron = ['electron/main.js', 'electron/prueba-humo.cjs'].map(ruta => fs.readFileSync(ruta, 'utf8')).join('\n');
 
 // Las pruebas miran la maquetación: leen el código sin las envolturas de traducción.
 const sinTraduccion = codigo => codigo
@@ -191,7 +191,7 @@ test('los filtros de proyectos universitarios y acciones de evaluación son legi
 
 test('el diálogo de creación de mazo usa la misma caja en texto y selectores', () => {
   const ventana = leerFuente('src/pantallas/PantallaMazos.js');
-  assert.ok(ventana.includes('maxWidth: 460, padding: 20, gap: 13, borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line'));
+  assert.ok(ventana.includes("<Dialogo T={T} titulo={tr('Crear mazo')} ancho={460}") || ventana.includes('<Dialogo T={T} titulo="Crear mazo" ancho={460}'));
   assert.ok(ventana.includes('accessibilityLabel="Nombre del mazo" style={[C.input, { fontSize: 13 }]}'));
   assert.equal(ventana.split("border: `1px solid ${T.lineField}`, borderRadius: curva(9), background: T.input").length - 1, 2);
 });

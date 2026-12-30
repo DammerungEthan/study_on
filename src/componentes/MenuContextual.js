@@ -25,7 +25,7 @@ export function MenuContextual({ T, x, y, etiqueta, iconos = [], opciones, onCer
   const izquierda = Math.max(8, Math.min(x, window.innerWidth - ANCHO - 8));
   const arriba = Math.max(8, Math.min(y, window.innerHeight - alto - 8));
   return <Modal transparent visible animationType="none" onRequestClose={onCerrar}>
-    <Pressable accessibilityLabel={etiqueta} onPress={onCerrar} onContextMenu={evento => { evento.preventDefault(); onCerrar(); }} style={{ flex: 1, cursor: 'default' }}>
+    <Pressable accessibilityRole="button" tabIndex={-1} accessibilityLabel={etiqueta} onPress={onCerrar} onContextMenu={evento => { evento.preventDefault(); onCerrar(); }} style={{ flex: 1, cursor: 'default' }}>
       <View ref={caja} accessibilityRole="menu" accessibilityLabel={etiqueta} style={{ position: 'absolute', left: izquierda, top: arriba, width: ANCHO, maxHeight: alto, padding: 5, borderRadius: curva(10), borderWidth: 1, borderColor: T.line, backgroundColor: T.panel, boxShadow: '0 6px 20px rgba(0,0,0,0.2)' }}>
         {iconos.length > 0 && <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 5, marginBottom: 3, borderBottomWidth: 1, borderColor: T.line }}>
           {iconos.map(({ etiqueta: nombre, Icono, onPress, desactivada }) => <Pressable key={nombre} accessibilityRole="menuitem" accessibilityLabel={nombre} title={nombre} aria-disabled={desactivada || undefined} disabled={desactivada} dataSet={{ studyPlainButton: true }} onPress={() => { onCerrar(); onPress(); }}

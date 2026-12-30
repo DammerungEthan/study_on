@@ -2,13 +2,14 @@ import { tr } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { BotonAccion, estiloPestana } from './ElementosBase';
-import { BotonDialogo, Dialogo, PieDialogo } from './Dialogo';
+import { BotonDialogo, Confirmacion, Dialogo, PieDialogo } from './Dialogo';
 import { Check, Music2, Pause, Play, Repeat, Shuffle, SkipBack, SkipForward, Target, Trash2, Volume2 } from 'lucide-react-native';
 import { curva } from '../datos/curva';
 
 const tamanoLegible = bytes => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
 export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenInicial = 45, repetirInicial = false, aleatorioInicial = false, pausarAlTerminar = false, alCambiarVolumen, alCambiarRepetir, alCambiarAleatorio, sinBordes = false }) {
+  const [porQuitar, setPorQuitar] = useState(null);
   const { width: anchoVentana, height: altoVentana } = useWindowDimensions();
   const compacto = anchoVentana < 900;
   const [abierto, setAbierto] = useState(false);
@@ -159,8 +160,6 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
   };
   const eliminar = async pista => {
     try {
-      const detalle = pista.id === pistaId && reproduciendo ? tr(' También se detendrá la reproducción.') : '';
-      if (!window.confirm(tr('¿Quitar «{0}» de toda la biblioteca y sus playlists?{1} Esta acción no se puede deshacer.', pista.nombre, detalle))) return;
       if (pista.id === pistaId) { audioRef.current?.pause(); audioRef.current.src = ''; setReproduciendo(false); setPistaId(''); }
       await window.electronAPI.removeMusic(pista.id);
       setBiblioteca(actual => actual.filter(item => item.id !== pista.id));
@@ -224,7 +223,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
             </Pressable>
             {/* En Concentración siempre visible; el resto aparece al pasar el ratón. */}
             <View dataSet={enFoco ? undefined : { studyAcciones: true }}><BotonAccion T={T} etiqueta={etiquetaFoco} title={etiquetaFoco} Icono={enFoco ? Check : Target} onPress={() => void alternarPlaylist(pista, 'concentracion')} /></View>
-            <View dataSet={{ studyAcciones: true }}><BotonAccion T={T} etiqueta={tr('Quitar {0} de toda la biblioteca', pista.nombre)} title={tr('Quitar')} Icono={Trash2} peligro onPress={() => void eliminar(pista)} /></View>
+            <View dataSet={{ studyAcciones: true }}><BotonAccion T={T} etiqueta={tr('Quitar {0} de toda la biblioteca', pista.nombre)} title={tr('Quitar')} Icono={Trash2} peligro onPress={() => setPorQuitar(pista)} /></View>
           </View>;
         })}
         {!pistasVisibles.length && <Text style={{ color: T.muted, fontSize: 12, textAlign: 'center', paddingVertical: 24 }}>{playlistActiva === 'concentracion' ? tr('Aún no hay pistas de concentración. Añádelas desde General.') : tr('Importa una pista local para crear tu cola.')}</Text>}
@@ -235,5 +234,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
         <BotonDialogo T={T} principal texto={tr('Importar audio')} onPress={() => void importar()} />
       </PieDialogo>
     </Dialogo>}
+    {porQuitar && <Confirmacion T={T} titulo={tr('Quitar canción')} accion={tr('Quitar')} onCerrar={() => setPorQuitar(null)} onAceptar={() => void eliminar(porQuitar)}
+      mensaje={tr('¿Quitar «{0}» de toda la biblioteca y sus playlists?{1} Esta acción no se puede deshacer.', porQuitar.nombre, porQuitar.id === pistaId && reproduciendo ? tr(' También se detendrá la reproducción.') : '')} />}
   </>;
 }

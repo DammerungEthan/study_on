@@ -3,7 +3,8 @@ import React, { useEffect } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
 import { fechaValida, id } from '../datos/constantes';
-import { BotonIcono, CasillaVerificacion } from './ElementosBase';
+import { CasillaVerificacion } from './ElementosBase';
+import { Dialogo } from './Dialogo';
 import { DetalleBloque, EditorBloque, EditorEventoSemana, EditorProyecto, EditorTarea } from './Editores';
 import { ConfigurarTemporizador } from './Temporizador';
 import { curva } from '../datos/curva';
@@ -18,7 +19,6 @@ export function ModalesInicio(props) {
     asignaturas,
     aviso,
     c,
-    compacto,
     confirmacion,
     datos,
     edicion,
@@ -44,32 +44,8 @@ export function ModalesInicio(props) {
   useEffect(() => { if (modal) setAviso(''); }, [modal]);
   const cerrar = () => { setAviso(''); setModal(''); };
   return <>
-<Modal transparent animationType="fade" visible={!!modal} onRequestClose={cerrar}><Pressable onPress={cerrar} style={{
-        flex: 1,
-        backgroundColor: '#0009',
-        justifyContent: 'center',
-        alignItems: compacto ? 'center' : 'flex-end',
-        padding: compacto ? 12 : 0
-      }}><Pressable onPress={e => e.stopPropagation()} style={{
-          width: compacto ? '100%' : 410,
-          maxWidth: 500,
-          height: compacto ? '90%' : '100%',
-          backgroundColor: T.panel,
-          borderLeftWidth: 1,
-          borderColor: T.line,
-          borderRadius: compacto ? 22 : 0,
-          padding: 20
-        }}><View style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 17
-          }}><View><Text style={{
-                color: T.text,
-                fontWeight: '800',
-                fontSize: 17
-              }}>{modal === 'detalle' ? tr('Detalle del bloque') : modal === 'proyecto' ? edicion?.id ? tr('Editar proyecto') : tr('Nuevo proyecto') : modal === 'tarea' ? tr('Nueva tarea') : modal === 'editarTarea' ? tr('Editar tarea') : modal === 'temporizador' ? tr('Temporizador') : modal === 'eventoSemana' ? edicion?.id ? tr('Editar evento semanal') : tr('Nuevo evento semanal') : tr('Bloque del timeline')}</Text></View><BotonIcono etiqueta={tr('Cerrar')} onPress={cerrar} style={C.subtle}><X color={T.muted} size={17} /></BotonIcono></View>
- {aviso ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12, marginBottom: 10 }}>{aviso}</Text> : null}
+{!!modal && <Dialogo T={T} titulo={modal === 'detalle' ? tr('Detalle del bloque') : modal === 'proyecto' ? edicion?.id ? tr('Editar proyecto') : tr('Nuevo proyecto') : modal === 'tarea' ? tr('Nueva tarea') : modal === 'editarTarea' ? tr('Editar tarea') : modal === 'temporizador' ? tr('Temporizador') : modal === 'eventoSemana' ? edicion?.id ? tr('Editar evento semanal') : tr('Nuevo evento semanal') : tr('Bloque del timeline')} onCerrar={cerrar}>
+ {aviso ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{aviso}</Text> : null}
  {modal === 'proyecto' && <EditorProyecto value={edicion || {}} asignaturas={[...(datos?.semestres || [])].reverse().flatMap(semestre => (semestre.asignaturas || []).map(asignatura => ({ ...asignatura, semestre: semestre.nombre })))} proyectos={datos?.proyectos || proyectos} T={T} C={C} onSave={guardarProyecto} onClose={cerrar} />}
  {modal === 'bloque' && <EditorBloque value={edicion || {}} proyectos={proyectos} T={T} C={C} onSave={guardarBloque} onDelete={eliminarBloque} onClose={cerrar} />}
  {modal === 'eventoSemana' && <EditorEventoSemana value={edicion || {}} asignaturas={asignaturas} T={T} C={C} onSave={guardarEventoSemanal} onDelete={eliminarEventoSemanal} onClose={cerrar} />}
@@ -141,14 +117,14 @@ export function ModalesInicio(props) {
             });
             setModal('bloque');
           }} onClose={cerrar} />}
- </Pressable></Pressable></Modal>
- {confirmacion && <Modal transparent animationType="fade" visible onRequestClose={() => setConfirmacion(null)}><Pressable onPress={() => setConfirmacion(null)} style={{
+ </Dialogo>}
+ {confirmacion && <Modal transparent animationType="fade" visible onRequestClose={() => setConfirmacion(null)}><Pressable accessible={false} tabIndex={-1} onPress={() => setConfirmacion(null)} style={{
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#0009',
         padding: 18
-      }}><Pressable onPress={e => e.stopPropagation()} dataSet={{ studyDialog: true }} style={{
+      }}><Pressable accessible={false} tabIndex={-1} onPress={e => e.stopPropagation()} dataSet={{ studyDialog: true }} style={{
           width: 360,
           maxWidth: '100%',
           padding: 18,
@@ -203,7 +179,7 @@ export function ModalesInicio(props) {
                 fontSize: 12,
                 fontWeight: '800'
               }}>{confirmacion.doble && confirmacion.paso !== 2 ? tr('Continuar') : confirmacion.paso === 2 ? tr('Eliminar definitivamente') : confirmacion.etiqueta || tr('Eliminar')}</Text></Pressable></View></Pressable></Pressable></Modal>}
- {aviso && !modal ? <Pressable onPress={() => setAviso('')} accessibilityRole="alert" accessibilityLabel={tr('Aviso: {0}. Toca para cerrar.', aviso)} style={{
+ {aviso && !modal ? <Pressable onPress={() => setAviso('')} accessibilityRole="alert" accessibilityLabel={tr('Aviso: {0}. Pulsa para cerrar.', aviso)} style={{
       position: 'absolute',
       left: 16,
       right: 16,

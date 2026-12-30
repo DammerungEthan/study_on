@@ -21,9 +21,10 @@ export const acumularSegundosPorFecha = registros => registros.reduce((acumulado
   return acumulado;
 }, {});
 
-export function calcularRacha(registros) {
-  const set = new Set(registros.map(r => r.fecha));
-  let d = new Date(),
+// Cuenta un día con tiempo registrado o con tarjetas repasadas.
+export function calcularRacha(registros, repasos = [], hoy = new Date()) {
+  const set = new Set([...registros, ...repasos].map(r => r.fecha));
+  let d = new Date(hoy),
     count = 0;
   if (!set.has(fechaKey(d))) d.setDate(d.getDate() - 1);
   while (set.has(fechaKey(d))) {

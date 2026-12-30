@@ -322,8 +322,8 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
 
     /* Editor de apuntes */
     .editor-hoja { outline: none !important; font: 16px/1.65 Arial, sans-serif; overflow-wrap: anywhere; white-space: pre-wrap; tab-size: 4; }
-    .editor-hojas { position: relative; display: flow-root; flex-shrink: 0; box-sizing: border-box; min-height: 1056px; border: 0; outline: 1px solid var(--hoja-borde); cursor: text; }
-    .hoja-columna { float: left; clear: both; width: 0; height: 922px; }
+    .editor-hojas { position: relative; display: flow-root; flex-shrink: 0; box-sizing: border-box; min-height: var(--hoja-alto, 1056px); border: 0; outline: 1px solid var(--hoja-borde); cursor: text; }
+    .hoja-columna { float: left; clear: both; width: 0; height: var(--hoja-util, 922px); }
     .hoja-corte { position: relative; float: left; clear: both; width: 100%; height: 154px; pointer-events: none; }
     .hoja-corte span { position: absolute; top: 67px; left: -69px; right: -69px; height: 20px; box-sizing: border-box; border: solid var(--hoja-borde); border-width: 1px 0; background: ${tema.bg}; }
     .editor-hoja > hr[data-salto-pagina] { position: relative; margin: 0; border: 0; overflow: hidden; cursor: pointer; }

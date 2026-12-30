@@ -14,6 +14,8 @@ export function EventoSemanalArrastrable({
   fechaInicioSemana,
   top,
   height,
+  columna = 0,
+  columnas = 1,
   onSelect,
   onMove,
   onResize
@@ -102,8 +104,10 @@ export function EventoSemanalArrastrable({
   return <View dataSet={{ studyZona: true }} {...mover.panHandlers} style={{
     position: 'absolute',
     top,
-    left: 3,
-    right: 3,
+    // Mientras se arrastra conserva su ancho: recupera el sitio que le toque al soltarlo.
+    left: `${columna * 100 / columnas}%`,
+    right: `${(columnas - columna - 1) * 100 / columnas}%`,
+    marginHorizontal: columnas > 1 ? 1 : 3,
     height: visibleHeight,
     borderRadius: curva(7),
     backgroundColor: colorEvento + (arrastre.activo ? '55' : '35'),

@@ -4,6 +4,7 @@ import { acumularSegundosPorFecha } from './estadisticas';
 import { TIPOGRAFIAS, ESTILOS_CONTROLES } from './presentacion';
 import { idMazoAsignatura, idMazoDeTarjeta, idMazoProyecto, normalizarHistorialRepasos, normalizarMazosEstudio, normalizarPreguntasEstudio } from './repasoEstudio';
 import { normalizarListaEventosCalendario } from './eventosCalendario';
+import { PAGINAS } from './navegacion';
 
 const crearDiasDelAnio = (anio, registros) => {
   const porFecha = acumularSegundosPorFecha(registros);
@@ -247,7 +248,7 @@ const normalizarDatos = guardado => {
     tipografia: TIPOGRAFIAS.some(opcion => opcion.id === fuente.tipografia) ? fuente.tipografia : inicial.tipografia,
     escalaTexto: Math.max(85, Math.min(125, Math.round(Number(fuente.escalaTexto) || inicial.escalaTexto))),
     estiloControles: ESTILOS_CONTROLES.some(opcion => opcion.id === fuente.estiloControles) ? fuente.estiloControles : inicial.estiloControles,
-    paginaInicial: ['inicio', 'calendario', 'universidad', 'proyectos'].includes(fuente.paginaInicial) ? fuente.paginaInicial : inicial.paginaInicial,
+    paginaInicial: PAGINAS.includes(fuente.paginaInicial) ? fuente.paginaInicial : inicial.paginaInicial,
     paisFestivos: /^(auto|no|[A-Z]{2})$/.test(fuente.paisFestivos) ? fuente.paisFestivos : inicial.paisFestivos,
     regionFestivos: /^[A-Za-z0-9-]{0,12}$/.test(fuente.regionFestivos ?? '') ? fuente.regionFestivos || '' : inicial.regionFestivos,
     tonoTemporizador: ['silencio', 'suave', 'campana', 'doble'].includes(fuente.tonoTemporizador) ? fuente.tonoTemporizador : inicial.tonoTemporizador,
@@ -259,6 +260,7 @@ const normalizarDatos = guardado => {
     pausarMusicaAlTerminarTemporizador: fuente.pausarMusicaAlTerminarTemporizador === true,
     mostrarAppAlVencerTemporizador: fuente.mostrarAppAlVencerTemporizador === true,
     reducirMovimiento: fuente.reducirMovimiento === true,
+    tamanoHoja: fuente.tamanoHoja === 'a4' ? 'a4' : 'carta',
     distribucion: ['ahora', 'planificar', 'revision'].includes(fuente.distribucion)
       ? fuente.distribucion
       : fuente.distribucion === 'agenda' ? 'planificar' : inicial.distribucion,

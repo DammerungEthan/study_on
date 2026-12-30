@@ -1,6 +1,6 @@
 import { tr } from '../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ChevronDown, Layers3, ListChecks, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
 import { ESTILOS_BASE } from '../datos/estilos';
 import { fechaKey, id } from '../datos/constantes';
@@ -14,6 +14,7 @@ import { obtenerEstiloControles } from '../datos/presentacion';
 import { anioMapaPorDefecto } from '../datos/preferenciasMapa';
 import { leerGruposMazosAbiertos, guardarGruposMazosAbiertos, leerMetaDiariaMazo, resumirCuotaNuevasDiaria } from '../datos/preferenciasEstudioActivo';
 import { curva } from '../datos/curva';
+import { BotonDialogo, Dialogo, PieDialogo } from '../componentes/Dialogo';
 
 const ANCHO_CONTEO = 44;
 const vacio = { asignaturas: [], materias: [], proyectos: [], preguntas: [], historialRepasos: [] };
@@ -216,6 +217,7 @@ export function PantallaMazos({ T, compacto, anchos, fuente, estiloControles, ma
   const alEditar = (preguntaId, valores) => enviar({ tipo: 'editar', preguntaId, valores: valoresAccion(valores) });
   const alEliminar = preguntaId => enviar({ tipo: 'eliminar', preguntaId });
   const alCalificar = (preguntaId, resultado) => enviar({ tipo: 'calificar', preguntaId, resultado });
+  const alPosponer = preguntaId => enviar({ tipo: 'posponer', preguntaId });
   const alDeshacer = preguntaId => enviar({ tipo: 'deshacer', preguntaId });
   const alImportar = (id, operaciones) => enviar({ tipo: 'importar', asignaturaId: id, operaciones });
   const seleccionarAsignatura = id => { setError(''); asignaturaSeleccionadaRef.current = id; setAsignaturaId(id); setSeccion('mazo'); setVista('repasar'); };
@@ -238,8 +240,8 @@ export function PantallaMazos({ T, compacto, anchos, fuente, estiloControles, ma
   return <View style={{ flex: 1, minWidth: 0 }}>
     <View style={{ flex: 1, flexDirection: compacto ? 'column' : 'row', minHeight: 0 }}>
       {!soloMateria && <>
-      <View dataSet={{ studySeccion: true }} style={{ width: compacto ? '100%' : anchoMazos, height: compacto ? 260 : undefined, flexShrink: 0, borderRightWidth: compacto ? 0 : 1, borderBottomWidth: compacto ? 1 : 0, borderColor: T.line }}>
-        <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}><Text accessibilityRole="header" style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>{tr('Mazos')}</Text><View dataSet={{ studyMas: true, studyVacio: !contexto.asignaturas.length ? 'true' : undefined }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Crear mazo')} Icono={Plus} onPress={() => abrirDialogoMazo()} /></View></View>
+      <View dataSet={{ studySeccion: true }} style={{ width: compacto ? '100%' : anchoMazos, height: compacto ? 320 : undefined, flexShrink: 0, borderRightWidth: compacto ? 0 : 1, borderBottomWidth: compacto ? 1 : 0, borderColor: T.line }}>
+        <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}><Text accessibilityRole="header" style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>{tr('Mazos')}</Text></View>
         <View style={{ flex: 1, minHeight: 0, padding: 12, paddingTop: 0, gap: 8 }}>
         <View style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, borderRadius: curva(9), backgroundColor: T.input }}><Search size={13} color={T.muted} /><TextInput dataSet={{ studySearchInput: true }} value={busquedaMazos} onChangeText={setBusquedaMazos} placeholder={tr('Buscar asignaturas o proyectos')} placeholderTextColor={T.muted} accessibilityLabel={tr('Buscar mazos')} style={{ flex: 1, minWidth: 0, color: T.text, fontSize: 12, paddingVertical: 7, outlineStyle: 'none' }} />{busquedaMazos ? <Pressable onPress={() => setBusquedaMazos('')} accessibilityRole="button" accessibilityLabel={tr('Limpiar búsqueda de mazos')} style={{ padding: 2 }}><X size={12} color={T.muted} /></Pressable> : null}</View>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
@@ -308,9 +310,10 @@ export function PantallaMazos({ T, compacto, anchos, fuente, estiloControles, ma
               </>}
             </>;
           })()}
-          {!contexto.asignaturas.length && <Text style={{ color: T.muted, fontSize: 12, padding: 8 }}>{tr('Crea tu primer mazo con +.')}</Text>}
+          {!contexto.asignaturas.length && <Text style={{ color: T.muted, fontSize: 12, padding: 8 }}>{tr('Crea tu primer mazo con «Nuevo mazo».')}</Text>}
           {pendientesMigracion.length > 0 && <>{<View style={{ height: 1, backgroundColor: T.line, marginVertical: 8 }} />}{botonNav(tr('Asignar materias'), ListChecks, seccion === 'pendientes', elegirPendientes, tr('{0} tarjetas heredadas', pendientesMigracion.length))}</>}
         </ScrollView>
+          <Pressable onPress={() => abrirDialogoMazo()} accessibilityRole="button" accessibilityLabel={tr('Crear mazo')} dataSet={{ studyPlainButton: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, paddingVertical: 9, marginTop: 2 }}><Plus size={14} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{tr('Nuevo mazo')}</Text></Pressable>
         </View>
       </View>
       {!compacto && <Divisor panel="mazos" etiqueta={tr('Ancho de la lista de mazos')} ancho={anchoMazos} anchos={anchos} />}
@@ -335,24 +338,20 @@ export function PantallaMazos({ T, compacto, anchos, fuente, estiloControles, ma
         {cargando ? <Text style={{ color: T.muted, fontSize: 12, padding: 16 }}>{tr('Cargando tus mazos…')}</Text>
           : soloMateria && !asignaturaActual ? null
           : seccion === 'pendientes'
-            ? <PanelEstudioActivo key="migracion" T={T} C={C} preguntas={contexto.preguntas} asignaturas={contexto.asignaturas} historialRepasos={contexto.historialRepasos} modoMigracion vista={vista} solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} alAbrirNota={alAbrirNota} />
+            ? <PanelEstudioActivo key="migracion" T={T} C={C} preguntas={contexto.preguntas} asignaturas={contexto.asignaturas} historialRepasos={contexto.historialRepasos} modoMigracion vista={vista} solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alPosponer={alPosponer} alDeshacer={alDeshacer} alImportar={alImportar} alAbrirNota={alAbrirNota} />
             : asignaturaActual
-              ? <PanelEstudioActivo key={asignaturaId} T={T} C={C} preguntas={preguntasMazo} asignaturas={[asignaturaActual]} historialRepasos={contexto.historialRepasos} vista={vista} ocultarAsignatura solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alDeshacer={alDeshacer} alImportar={alImportar} alAbrirNota={alAbrirNota} />
+              ? <PanelEstudioActivo key={asignaturaId} T={T} C={C} preguntas={preguntasMazo} asignaturas={[asignaturaActual]} historialRepasos={contexto.historialRepasos} vista={vista} ocultarAsignatura solicitudCrearTarjeta={solicitudCrearTarjeta} onCambiarVista={setVista} alCrear={alCrear} alEditar={alEditar} alEliminar={alEliminar} alCalificar={alCalificar} alPosponer={alPosponer} alDeshacer={alDeshacer} alImportar={alImportar} alAbrirNota={alAbrirNota} />
               : <View style={[C.panel, { padding: 24, alignItems: 'center', gap: 8 }]}><Layers3 size={22} color={T.accent} /><Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }}>{tr('Selecciona un mazo')}</Text><Text style={{ color: T.muted, fontSize: 12, textAlign: 'center' }}>{tr('Elige uno en la lista o crea el primero con +.')}</Text></View>}
         {(asignaturaActual || seccion === 'pendientes') && <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={cambiarAnioMapa} soloRepasos />}
       </ScrollView>
     </View>
-    <Modal transparent animationType="fade" visible={dialogoCrearMazo} onRequestClose={cerrarDialogoMazo}>
-      <Pressable onPress={cerrarDialogoMazo} style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }}>
-        <Pressable onPress={evento => evento.stopPropagation()} dataSet={{ studyDialog: true }} style={{ alignSelf: 'center', width: '100%', maxWidth: 460, padding: 20, gap: 13, borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><Layers3 size={18} color={T.accent} /><View style={{ flex: 1 }}><Text style={{ color: T.text, fontSize: 16, fontWeight: '800' }}>{tr('Crear mazo')}</Text><Text style={{ color: T.muted, fontSize: 12, marginTop: 3 }}>{tr('Elige un nombre y, si quieres, vincúlalo a una materia o proyecto.')}</Text></View><Pressable onPress={cerrarDialogoMazo} disabled={guardandoMazo} accessibilityRole="button" accessibilityLabel={tr('Cerrar creación de mazo')} style={{ padding: 5 }}><X size={16} color={T.muted} /></Pressable></View>
+    {dialogoCrearMazo && <Dialogo T={T} titulo={tr('Crear mazo')} ancho={460} onCerrar={cerrarDialogoMazo}>
+          <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Elige un nombre y, si quieres, vincúlalo a una materia o proyecto.')}</Text>
           <TextInput autoFocus value={nombreMazoNuevo} onChangeText={valor => { setNombreMazoNuevo(valor); setErrorCrearMazo(''); }} onSubmitEditing={guardarMazoNuevo} maxLength={200} placeholder={tr('Nombre del mazo')} placeholderTextColor={T.muted} accessibilityLabel={tr('Nombre del mazo')} style={[C.input, { fontSize: 13 }]} />
           <View style={{ gap: 6 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '700' }}>{tr('Vincular a')}</Text><select aria-label={tr('Vincular mazo a')} value={tipoVinculoMazo} onChange={evento => { setTipoVinculoMazo(evento.target.value); setIdVinculoMazo(''); setErrorCrearMazo(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: curva(9), background: T.input, color: T.text, fontSize: 12 }}><option value="ninguno">{tr('Sin vínculo')}</option><option value="asignatura">{tr('Materia')}</option><option value="proyecto">{tr('Proyecto')}</option></select></View>
           {tipoVinculoMazo !== 'ninguno' && <select aria-label={tipoVinculoMazo === 'asignatura' ? tr('Materia para vincular') : tr('Proyecto para vincular')} value={idVinculoMazo} onChange={evento => { setIdVinculoMazo(evento.target.value); setErrorCrearMazo(''); }} style={{ minHeight: 38, width: '100%', padding: '4px 8px', border: `1px solid ${T.lineField}`, borderRadius: curva(9), background: T.input, color: T.text, fontSize: 12 }}><option value="">{tr('Selecciona') + ' '}{tipoVinculoMazo === 'asignatura' ? tr('una materia') : tr('un proyecto')}</option>{(tipoVinculoMazo === 'asignatura' ? contexto.materias : contexto.proyectos).map(item => <option key={item.id} value={item.id}>{item.nombre}{item.semestreNombre ? ` · ${item.semestreNombre}` : ''}{item.archivado ? tr(' · Archivado') : ''}</option>)}</select>}
           {errorCrearMazo ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{errorCrearMazo}</Text> : null}
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 2 }}><Pressable onPress={cerrarDialogoMazo} disabled={guardandoMazo} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={{ color: T.muted, fontSize: 12, fontWeight: '700' }}>{tr('Cancelar')}</Text></Pressable><Pressable onPress={guardarMazoNuevo} disabled={guardandoMazo} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: curva(9), backgroundColor: T.accent, opacity: guardandoMazo ? .65 : 1 }}><Text style={{ color: T.onAccent, fontSize: 12, fontWeight: '800' }}>{guardandoMazo ? tr('Creando…') : tr('Crear mazo')}</Text></Pressable></View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+          <PieDialogo><BotonDialogo T={T} texto={tr('Cancelar')} desactivado={guardandoMazo} onPress={cerrarDialogoMazo} /><BotonDialogo T={T} principal desactivado={guardandoMazo} texto={guardandoMazo ? tr('Creando…') : tr('Crear mazo')} onPress={guardarMazoNuevo} /></PieDialogo>
+    </Dialogo>}
   </View>;
 }

@@ -2,7 +2,7 @@ import { tr, INICIALES_DIAS, locale } from '../i18n';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { crearDiasActividadDelAnio, crearDiasDelAnio, formatearAcumulado, normalizarDatos } from '../datos/normalizacion';
 import { crearEstilosGlobales } from '../datos/estilosWeb';
-import { calcularDesplazamientoTimeline } from '../datos/navegacion';
+import { calcularDesplazamientoTimeline, paginaTrasAtajo, PAGINAS } from '../datos/navegacion';
 import { alargarBloquePorDias, cambiarDuracionEvento, moverBloquePorDias, moverEventoConDesplazamiento } from '../datos/arrastre';
 import { obtenerEstiloControles } from '../datos/presentacion';
 import { ActivityIndicator, Animated, Dimensions, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -17,6 +17,7 @@ import { cargarDatos, guardarDatos, guardarDatosConContenidos, recolectarImagene
 import { sanitizarHtmlNotas } from '../datos/seguridad';
 import { MAX_BYTES_RESPALDO, mensajeErrorImportacionRespaldo } from '../datos/validacionRespaldo';
 import { cifrarRespaldo } from '../datos/cifradoRespaldo';
+import { usarTamanoHoja } from '../datos/paginasNota';
 import { calcularRacha, milisegundosTranscurridos, lunesDeSemana } from '../datos/estadisticas';
 import { normalizarTemporizadorPersistido } from '../datos/temporizadorPersistido';
 import { prepararAudioTemporizador, reproducirTonoTemporizador } from '../datos/sonidoTemporizador';
@@ -55,8 +56,8 @@ import { eliminarMazo, renombrarMazo, resumirBorradoMazo, validarNombreMazo } fr
 import { nombreDePais, useFestivos } from '../datos/festivos';
 import { useCalificaciones } from '../ganchos/useCalificaciones';
 import { guardarAntesDeAplicar, guardarAntesDeCerrar, guardarNotaPendiente } from '../datos/flujoPersistencia';
-import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, deshacerCalificacion, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, obtenerPreguntasAprender, obtenerPreguntasVencidas, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
-import { actualizarSerieEventosCalendario, crearSerieEventosCalendario, eliminarEventoCalendario, validarEventoCalendario, MAX_EVENTOS_CALENDARIO, COLOR_EVENTO_PREDETERMINADO } from '../datos/eventosCalendario';
+import { actualizarPreguntaEstudio, calificarPregunta, crearEventoRepaso, crearPreguntaEstudio, deshacerCalificacion, desvincularTarjetasDeProyecto, idMazoProyecto, LIMITE_HISTORIAL_REPASOS, LIMITE_PREGUNTAS_ESTUDIO, moverTarjetasDeBloqueAlMazoGeneral, posponerPregunta, obtenerPreguntasNuevas, obtenerPreguntasAprender, obtenerPreguntasVencidas, trasladarTarjetasDeBloqueAProyecto } from '../datos/repasoEstudio';
+import { actualizarSerieEventosCalendario, crearSerieEventosCalendario, eliminarEventoCalendario, validarEventoCalendario, MAX_EVENTOS_CALENDARIO, COLOR_EVENTO_PREDETERMINADO, repartirEventosSolapados } from '../datos/eventosCalendario';
 import { curva } from '../datos/curva';
 const ICONOS_METRICAS = { anio: CalendarDays, mes: CalendarDays, semana: Clock3, dia: Clock3, racha: Flame };
 const mensajePersistencia = codigo => ({
@@ -169,10 +170,10 @@ export default function Inicio() {
     return operacion;
   }, [cargaSegura]);
   temporizadorActualRef.current = temporizador;
+  usarTamanoHoja(datos.tamanoHoja);
   useLayoutEffect(() => {
     if (cargando || !cargaSegura || rutaInicialAplicada.current) return;
-    const permitidas = ['inicio', 'calendario', 'universidad', 'proyectos'];
-    setPaginaActiva(permitidas.includes(datos.paginaInicial) ? datos.paginaInicial : 'inicio');
+    setPaginaActiva(PAGINAS.includes(datos.paginaInicial) ? datos.paginaInicial : 'inicio');
     rutaInicialAplicada.current = true;
   }, [cargando, cargaSegura, datos.paginaInicial]);
   const {
@@ -1218,7 +1219,7 @@ export default function Inicio() {
   // Cada resumen anual conserva su propio año visible.
   const diasMapa = useMemo(() => crearDiasActividadDelAnio(anioMapa, registros, datos.historialRepasosEstudio), [registros, datos.historialRepasosEstudio, anioMapa]);
   const diasTimeline = useMemo(() => crearDiasDelAnio(anioTimeline, registros), [registros, anioTimeline]);
-  const racha = useMemo(() => calcularRacha(registros), [registros]);
+  const racha = useMemo(() => calcularRacha(registros, datos.historialRepasosEstudio), [registros, datos.historialRepasosEstudio]);
   const c = colorProyecto;
   // Paneles visibles de la pantalla principal.
   const stats = <PanelEstadisticas registros={registros} rangos={rangosEstudio} temporizador={temporizador} racha={racha} T={T} C={C} compacto={compacto} preferenciasMetricas={datos.preferenciasMetricas} iconos={ICONOS_METRICAS} />;
@@ -1254,6 +1255,7 @@ export default function Inicio() {
   }].slice(0, asignaturasOrdenadas.length > 1 ? 2 : 1)} />;
   const mapaCalorInicio = <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={anio => { direccionAnioMapa.current = Math.sign(anio - anioMapa) || 1; setAnioMapa(anio); }} compacto />;
   const graficaSemanal = <GraficaSemana T={T} dia={dia} segundosPorFecha={segundosPorFecha} metaMinutos={datos.metaSemanalMinutos} />;
+  const conProyectos = !compacto && anchoAdaptable - anchoNavegacion >= 720;
   const timelineAnual = <View style={[C.panel, {
     backgroundColor: 'transparent',
     borderRadius: 0,
@@ -1284,7 +1286,7 @@ export default function Inicio() {
         }}><ChevronLeft size={16} color={T.text} /></BotonNavegacion><BotonNavegacion sentido={1} T={T} accessibilityLabel={tr('Año siguiente')} onPress={() => {
           direccionAnioTimeline.current = 1;
           setAnioTimeline(a => a + 1);
-        }}><ChevronRight size={16} color={T.text} /></BotonNavegacion><BotonCabecera T={T} principal Icono={Plus} texto={tr('Bloque')} onPress={() => agregarBloque()} /><BotonCabecera T={T} Icono={Plus} texto={tr('Proyecto')} onPress={agregarProyecto} /></View></View>
+        }}><ChevronRight size={16} color={T.text} /></BotonNavegacion><BotonCabecera T={T} principal Icono={Plus} texto={tr('Bloque')} onPress={() => agregarBloque()} />{!conProyectos && <BotonCabecera T={T} Icono={Plus} texto={tr('Proyecto')} onPress={agregarProyecto} />}</View></View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
       {[
         ['activos', tr('En curso'), proyectos.filter(proyecto => proyecto.archivado !== true && proyecto.completado !== true).length],
@@ -1413,7 +1415,7 @@ export default function Inicio() {
         fontSize: 12,
         color: T.muted,
         flex: 1
-      }}>{tr('Toca un día vacío para crear un bloque. Los números muestran cada día.')}</Text></View></View>;
+      }}>{tr('Pulsa un día vacío para crear un bloque. Los números muestran cada día.')}</Text></View></View>;
   const crearNotaEnAsignatura = idAsignatura => {
     if (!idAsignatura) {
       setAviso(tr('Agrega una asignatura para crear apuntes.'));
@@ -1644,7 +1646,7 @@ export default function Inicio() {
           }}><View style={{ width: anchoGutterSemana, flexShrink: 0 }} />{diasSemana.map((d, i) => {
               const key = fechaKey(d);
               const festivo = festivosSemana.get(key);
-              return <Pressable key={key} dataSet={{ studyCalendarCell: true }} onPress={() => setFechaSemanaSeleccionada(key)} title={festivo} accessibilityLabel={festivo ? `${pad(d.getDate())} · ${festivo}` : undefined} style={{
+              return <Pressable accessibilityRole="button" key={key} dataSet={{ studyCalendarCell: true }} onPress={() => setFechaSemanaSeleccionada(key)} title={festivo} accessibilityLabel={festivo ? `${pad(d.getDate())} · ${festivo}` : undefined} style={{
                 flex: 1,
                 minWidth: 0,
                 alignItems: 'center',
@@ -1710,6 +1712,7 @@ export default function Inicio() {
                 }}>{pad(h)}:00</Text></View>)}</View>{diasSemana.map(d => {
               const key = fechaKey(d);
               const eventos = (datos.eventosSemana || []).filter(e => e.fecha === key && e.horaInicio);
+              const carriles = repartirEventosSolapados(eventos, 24 * 60 / alturaHora);
               return <View key={key} style={{
                 flex: 1,
                 minWidth: 0,
@@ -1727,7 +1730,7 @@ export default function Inicio() {
                   const top = (sh + sm / 60 - horaInicial) * alturaHora;
                   const height = Math.max(24, (eh + em / 60 - (sh + sm / 60)) * alturaHora);
                   if (top < 0 || top >= horasDia.length * alturaHora) return null;
-                  return <EventoSemanalArrastrable key={e.id} acciones={<BotonAccion T={T} etiqueta={tr('Editar {0}', e.titulo || tr('Evento'))} Icono={Pencil} onPress={() => { setEdicion({ ...e }); setModal('eventoSemana'); }} />} evento={e} T={T} anchoDia={anchoColumnaSemana} pixelesPorHora={alturaHora} fechaInicioSemana={fechaKey(semanaInicio)} top={top} height={Math.min(height, horasDia.length * alturaHora - top)} onSelect={() => {
+                  return <EventoSemanalArrastrable key={e.id} {...carriles.get(e.id)} acciones={<BotonAccion T={T} etiqueta={tr('Editar {0}', e.titulo || tr('Evento'))} Icono={Pencil} onPress={() => { setEdicion({ ...e }); setModal('eventoSemana'); }} />} evento={e} T={T} anchoDia={anchoColumnaSemana} pixelesPorHora={alturaHora} fechaInicioSemana={fechaKey(semanaInicio)} top={top} height={Math.min(height, horasDia.length * alturaHora - top)} onSelect={() => {
                     setEdicion({
                       ...e
                     });
@@ -1760,14 +1763,15 @@ export default function Inicio() {
         </View>
         <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, overflow: 'hidden' }}>{eventosDia.slice(0, 2).map(evento => <Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} key={evento.id} onPress={() => { setEdicion({ ...evento }); setModal('eventoSemana'); }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, borderLeftWidth: 2, borderLeftColor: evento.color || T.accent }}>
           <Text numberOfLines={1} style={{ color: evento.color || T.accentText, fontSize: 12, fontWeight: '700' }}>{evento.horaInicio || tr('Todo el día')}</Text><Text numberOfLines={1} style={{ flex: 1, color: T.text, fontSize: 12 }}>{evento.titulo}</Text>
-        </Pressable>)}{eventosDia.length > 2 && <Text style={{ alignSelf: 'center', color: T.muted, fontSize: 12 }}>+{eventosDia.length - 2}</Text>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin eventos')}</Text>}</View>
+        </Pressable>)}{eventosDia.length > 2 && <Pressable accessibilityRole="button" accessibilityLabel={tr('Ver los {0} eventos en la cuadrícula', eventosDia.length)} dataSet={{ studyPlainButton: true }} onPress={() => setVistaSemanaCompacta('cuadricula')} style={{ alignSelf: 'center', paddingHorizontal: 6 }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>+{eventosDia.length - 2}</Text></Pressable>}{!eventosDia.length && !festivo && <Text style={{ color: T.muted, fontSize: 12 }}>{tr('Sin eventos')}</Text>}</View>
         <View dataSet={{ studyMas: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Agregar evento el {0}', claveDia)} Icono={Plus} onPress={() => agregarEventoSemanal(claveDia, 9)} /></View>
       </View>;
     })}</View>
   </View>;
   const vistaSemanal = <View style={{ gap: 6 }}>
-    <View style={{ flexDirection: 'row', gap: 5 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       {[['cuadricula', tr('Cuadrícula')], ['agenda', tr('Agenda')]].map(([modo, titulo]) => <Pressable key={modo} onPress={() => setVistaSemanaCompacta(modo)} accessibilityRole="button" accessibilityState={{ selected: vistaSemanaCompacta === modo }} aria-pressed={vistaSemanaCompacta === modo} style={{ paddingHorizontal: 9, paddingVertical: 7, borderBottomWidth: 2, borderColor: vistaSemanaCompacta === modo ? T.accent : 'transparent' }}><Text style={{ color: vistaSemanaCompacta === modo ? T.accentText : T.muted, fontSize: 12, fontWeight: '700' }}>{titulo}</Text></Pressable>)}
+      <BotonCabecera T={T} principal Icono={Plus} texto={tr('Evento')} etiqueta={tr('Nuevo evento')} onPress={() => agregarEventoSemanal(fechaSemanaSeleccionada, 9)} style={{ marginLeft: 'auto' }} />
     </View>
     <ContenidoDeslizable clave={vistaSemanaCompacta} style={{ width: '100%' }}>{vistaSemanaCompacta === 'agenda' ? vistaSemanalAgenda : vistaSemanalCuadricula}</ContenidoDeslizable>
   </View>;
@@ -1784,18 +1788,18 @@ export default function Inicio() {
       ultimaSincronizacion: estadoGithub?.ultimaSincronizacion || null
     };
     void window.electronAPI.openSettingsWindow({
-      datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, paisFestivos: datos.paisFestivos, regionFestivos: datos.regionFestivos, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub },
+      datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tamanoHoja: datos.tamanoHoja, paisFestivos: datos.paisFestivos, regionFestivos: datos.regionFestivos, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub },
       github: { estado: estadoSeguroGithub, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub }
     }).catch(error => { console.error('No se pudo abrir Configuración.', error?.name || 'Error'); setAviso(tr('No se pudo abrir Configuración. Vuelve a intentarlo.')); });
   };
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.updateSettingsContext) return undefined;
     const estado = { disponible: estadoGithub?.disponible === true, conectado: estadoGithub?.conectado === true, almacenamientoSeguro: estadoGithub?.almacenamientoSeguro === true, branch: estadoGithub?.branch || 'main', ultimaSincronizacion: estadoGithub?.ultimaSincronizacion || null };
-    void window.electronAPI.updateSettingsContext({ resumen: resumirTodo(datos), datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, paisFestivos: datos.paisFestivos, regionFestivos: datos.regionFestivos, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(error => {
+    void window.electronAPI.updateSettingsContext({ resumen: resumirTodo(datos), datos: { tema: datos.tema, tipografia: datos.tipografia, estiloControles: datos.estiloControles, escalaTexto: datos.escalaTexto, paginaInicial: datos.paginaInicial, tamanoHoja: datos.tamanoHoja, paisFestivos: datos.paisFestivos, regionFestivos: datos.regionFestivos, tonoTemporizador: datos.tonoTemporizador, volumenTemporizador: datos.volumenTemporizador, playlistMusicaInicial: datos.playlistMusicaInicial, volumenMusicaInicial: datos.volumenMusicaInicial, repetirMusica: datos.repetirMusica, aleatorioMusica: datos.aleatorioMusica, pausarMusicaAlTerminarTemporizador: datos.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: datos.mostrarAppAlVencerTemporizador, reducirMovimiento: datos.reducirMovimiento, arrastrarHabilitado: datos.arrastrarHabilitado, metaSemanalMinutos: datos.metaSemanalMinutos, preferenciasMetricas: datos.preferenciasMetricas, sincronizacionGithub: datos.sincronizacionGithub }, github: { estado, mensaje: mensajeGithub, sincronizando: sincronizandoGithub, conflicto: conflictoGithub } }).catch(error => {
       console.error('No se pudo actualizar el contexto de Configuración.', error?.name || 'Error');
       setAviso(tr('No se pudieron actualizar las preferencias en su ventana. Ciérrala y vuelve a abrir Configuración.'));
     });
-  }, [datos.tema, datos.tipografia, datos.estiloControles, datos.escalaTexto, datos.paginaInicial, datos.paisFestivos, datos.regionFestivos, datos.tonoTemporizador, datos.volumenTemporizador, datos.playlistMusicaInicial, datos.volumenMusicaInicial, datos.repetirMusica, datos.aleatorioMusica, datos.pausarMusicaAlTerminarTemporizador, datos.mostrarAppAlVencerTemporizador, datos.reducirMovimiento, datos.arrastrarHabilitado, datos.metaSemanalMinutos, datos.preferenciasMetricas, datos.sincronizacionGithub, estadoGithub, mensajeGithub, sincronizandoGithub, conflictoGithub]);
+  }, [datos.tema, datos.tipografia, datos.estiloControles, datos.escalaTexto, datos.paginaInicial, datos.tamanoHoja, datos.paisFestivos, datos.regionFestivos, datos.tonoTemporizador, datos.volumenTemporizador, datos.playlistMusicaInicial, datos.volumenMusicaInicial, datos.repetirMusica, datos.aleatorioMusica, datos.pausarMusicaAlTerminarTemporizador, datos.mostrarAppAlVencerTemporizador, datos.reducirMovimiento, datos.arrastrarHabilitado, datos.metaSemanalMinutos, datos.preferenciasMetricas, datos.sincronizacionGithub, estadoGithub, mensajeGithub, sincronizandoGithub, conflictoGithub]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.electronAPI?.onSettingsAction) return undefined;
     return window.electronAPI.onSettingsAction(async accion => {
@@ -1817,7 +1821,7 @@ export default function Inicio() {
           }
         }
         else if (accion.tipo === 'importarConfirmado') await aplicarDatosRespaldo(importarRespaldo(accion.contenido));
-        else if (accion.tipo === 'restablecerConfirmado') await persistirCambioConfirmado(actual => ({ ...actual, tema: inicial.tema, tipografia: inicial.tipografia, estiloControles: inicial.estiloControles, escalaTexto: inicial.escalaTexto, paginaInicial: inicial.paginaInicial, paisFestivos: inicial.paisFestivos, regionFestivos: inicial.regionFestivos, tonoTemporizador: inicial.tonoTemporizador, volumenTemporizador: inicial.volumenTemporizador, playlistMusicaInicial: inicial.playlistMusicaInicial, volumenMusicaInicial: inicial.volumenMusicaInicial, repetirMusica: inicial.repetirMusica, aleatorioMusica: inicial.aleatorioMusica, pausarMusicaAlTerminarTemporizador: inicial.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: inicial.mostrarAppAlVencerTemporizador, reducirMovimiento: inicial.reducirMovimiento, arrastrarHabilitado: inicial.arrastrarHabilitado, metaSemanalMinutos: inicial.metaSemanalMinutos, preferenciasMetricas: inicial.preferenciasMetricas, sincronizacionGithub: inicial.sincronizacionGithub }));
+        else if (accion.tipo === 'restablecerConfirmado') await persistirCambioConfirmado(actual => ({ ...actual, tema: inicial.tema, tipografia: inicial.tipografia, estiloControles: inicial.estiloControles, escalaTexto: inicial.escalaTexto, paginaInicial: inicial.paginaInicial, tamanoHoja: inicial.tamanoHoja, paisFestivos: inicial.paisFestivos, regionFestivos: inicial.regionFestivos, tonoTemporizador: inicial.tonoTemporizador, volumenTemporizador: inicial.volumenTemporizador, playlistMusicaInicial: inicial.playlistMusicaInicial, volumenMusicaInicial: inicial.volumenMusicaInicial, repetirMusica: inicial.repetirMusica, aleatorioMusica: inicial.aleatorioMusica, pausarMusicaAlTerminarTemporizador: inicial.pausarMusicaAlTerminarTemporizador, mostrarAppAlVencerTemporizador: inicial.mostrarAppAlVencerTemporizador, reducirMovimiento: inicial.reducirMovimiento, arrastrarHabilitado: inicial.arrastrarHabilitado, metaSemanalMinutos: inicial.metaSemanalMinutos, preferenciasMetricas: inicial.preferenciasMetricas, sincronizacionGithub: inicial.sincronizacionGithub }));
       } catch (error) {
         console.error('Falló una acción solicitada desde Configuración.', error?.name || 'Error');
         respuestaConfiguracion.ok = false;
@@ -1847,6 +1851,10 @@ export default function Inicio() {
   };
   // Solo se recuerda la última calificación, mientras la app siga abierta.
   const ultimaCalificacionRef = useRef(null);
+  const posponerPreguntaRepaso = preguntaId => persistirCambioConfirmado(prev => {
+    if (!(prev.preguntasEstudio || []).some(pregunta => pregunta.id === preguntaId)) throw new Error(tr('La tarjeta ya no está disponible; actualiza el mazo antes de continuar.'));
+    return { ...prev, preguntasEstudio: prev.preguntasEstudio.map(pregunta => pregunta.id === preguntaId ? posponerPregunta(pregunta) : pregunta) };
+  });
   const calificarPreguntaRepaso = async (preguntaId, resultado) => {
     let ultima = null;
     await persistirCambioConfirmado(prev => {
@@ -1918,6 +1926,7 @@ export default function Inicio() {
           if (accion.tipo === 'crear') await guardarPreguntaRepaso(valores);
           else await editarPreguntaRepaso(accion.preguntaId, valores);
         } else if (accion.tipo === 'calificar') await calificarPreguntaRepaso(accion.preguntaId, accion.resultado);
+        else if (accion.tipo === 'posponer') await posponerPreguntaRepaso(accion.preguntaId);
         else if (accion.tipo === 'deshacer') await deshacerCalificacionRepaso(accion.preguntaId);
         else if (accion.tipo === 'eliminar') await eliminarPreguntaRepaso(accion.preguntaId);
         else if (accion.tipo === 'importar') {
@@ -1958,7 +1967,7 @@ export default function Inicio() {
   }, [asignaturasEstudio, asignaturasTodas, guardarPreguntaRepaso, editarPreguntaRepaso, calificarPreguntaRepaso, eliminarPreguntaRepaso, persistirCambioConfirmado]);
   const tarjetasPorRepasar = obtenerPreguntasVencidas(datos.preguntasEstudio || []).length
     + obtenerPreguntasAprender(datos.preguntasEstudio || []).filter(item => item.aprendizajeHasta <= Date.now()).length;
-  const tarjetasNuevas = (datos.preguntasEstudio || []).filter(item => item.intentos === 0).length;
+  const tarjetasNuevas = obtenerPreguntasNuevas(datos.preguntasEstudio || []).length;
   const proximaEvaluacion = (datos.evaluaciones || [])
     .filter(item => !item.hecha && item.fecha >= fechaKey(new Date()))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
@@ -2101,7 +2110,7 @@ export default function Inicio() {
     T={T} C={C} compacto={compacto} preferenciasFestivos={{ pais: datos.paisFestivos, region: datos.regionFestivos }} semestres={semestres} materiasTotal={datos.metaMateriasTotal || 0} materiasCompletadas={materiasCompletadas}
     tareas={tareasUniversidad} eventos={eventosUniversidad}
     evaluaciones={evaluacionesUniversidad} proyectos={proyectosUniversidad} asignaturas={asignaturasTodas}
-    seleccionada={materiaUniversidad} selectorMaterias={conMaterias || materiaElegida ? null : <View style={{ maxHeight: 230, flexDirection: 'row', borderBottomWidth: 1, borderColor: T.line }}>{columnaMaterias('100%')}</View>}
+    conColumna={conMaterias} seleccionada={materiaUniversidad} selectorMaterias={conMaterias || materiaElegida ? null : <View style={{ maxHeight: 230, flexDirection: 'row', borderBottomWidth: 1, borderColor: T.line }}>{columnaMaterias('100%')}</View>}
     mazosEstudio={datos.mazosEstudio || []} preguntas={datos.preguntasEstudio || []} onAbrirMazos={() => verEnMateria('mazos')}
     onAbrirApuntes={() => setVistaMateria({ tipo: 'nota', notaId: materiaElegida?.notas?.[0]?.id || null, crear: materiaElegida?.notas?.length ? undefined : {} })}
     onRenombrarAsignatura={renombrarAsignatura} onEliminarAsignatura={eliminarAsignatura} onAlternarAsignatura={alternarAsignaturaCompletada}
@@ -2127,7 +2136,6 @@ export default function Inicio() {
   const vistaDelElegido = vistaProyecto.id === proyectoSeleccionadoId ? vistaProyecto : { id: proyectoSeleccionadoId, tipo: 'general', notaId: null, crear: undefined };
   const verEnProyecto = cambios => setVistaProyecto({ ...vistaDelElegido, crear: undefined, ...cambios });
   const cerrarProyecto = () => { setProyectoSeleccionadoId(null); setBloqueNotasSeleccionadoId(null); };
-  const conProyectos = !compacto && anchoAdaptable - anchoNavegacion >= 720;
   const elegirProyecto = proyectoId => { setProyectoSeleccionadoId(proyectoId); setBloqueNotasSeleccionadoId(null); setVistaProyecto({ id: proyectoId, tipo: 'general', notaId: null, crear: undefined }); };
   const columnaProyectos = ancho => <ColumnaProyectos T={T} ancho={ancho} proyectos={datos.proyectos || []} colorDe={color => c(color, T)} seleccionado={proyectoSeleccionadoId}
     onResumen={cerrarProyecto} onElegir={elegirProyecto} onCrear={agregarProyecto} onEliminar={eliminarProyecto}
@@ -2406,7 +2414,8 @@ export default function Inicio() {
         buscarEnApuntes();
         return;
       }
-      if (escribiendo) return;
+      // En el buscador de apuntes no hay nada que perder y el foco cae ahí al entrar.
+      if (escribiendo && !destino?.hasAttribute?.('data-study-notes-search')) return;
       if (evento.key === 'Escape') {
         if (modal) { evento.preventDefault(); setModal(''); }
         else if (confirmacion) { evento.preventDefault(); setConfirmacion(null); }
@@ -2414,21 +2423,26 @@ export default function Inicio() {
         return;
       }
       if (!(evento.ctrlKey || evento.metaKey) || evento.altKey) return;
-      const paginas = ['inicio', 'calendario', 'proyectos', 'universidad', 'apuntes', 'mazos'];
-      if (evento.key === 'Tab') {
+      const pagina = paginaTrasAtajo(paginaActiva, evento);
+      if (pagina) {
         evento.preventDefault();
-        const indiceActual = Math.max(0, paginas.indexOf(paginaActiva));
-        const desplazamiento = evento.shiftKey ? -1 : 1;
-        const indiceSiguiente = (indiceActual + desplazamiento + paginas.length) % paginas.length;
-        seleccionarPagina(paginas[indiceSiguiente]);
+        seleccionarPagina(pagina);
       } else if (evento.key === ',') {
         evento.preventDefault();
         setPaginaActiva('inicio');
         abrirVentanaConfiguracion();
       }
     };
+    // Los campos de React Native Web no dejan subir las teclas: el buscador se atiende al bajar.
+    const desdeBuscador = evento => {
+      if ((evento.ctrlKey || evento.metaKey) && evento.target?.hasAttribute?.('data-study-notes-search')) alPresionarTecla(evento);
+    };
     window.addEventListener('keydown', alPresionarTecla);
-    return () => window.removeEventListener('keydown', alPresionarTecla);
+    window.addEventListener('keydown', desdeBuscador, true);
+    return () => {
+      window.removeEventListener('keydown', alPresionarTecla);
+      window.removeEventListener('keydown', desdeBuscador, true);
+    };
   }, [modal, confirmacion, compacto, panelLateralAbierto, paginaActiva]);
   if (cargando) return <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}><BarraTituloVentana T={T} titulo="Study On" /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center', marginBottom: 18, borderRadius: curva(18), backgroundColor: '#765CC0' }}><Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900' }}>S</Text></View><Text style={{ color: T.text, fontSize: 20, fontWeight: '800', letterSpacing: 0.3 }}>Study On</Text><Text accessibilityLiveRegion="polite" style={{ color: T.muted, fontSize: 12, marginTop: 7 }}>{tr('Cargando tu espacio de estudio…')}</Text><View accessibilityRole="progressbar" accessibilityLabel={tr('Cargando Study On')} style={{ marginTop: 20 }}><ActivityIndicator color={T.accent} /></View></View></SafeAreaView>;
   return <SafeAreaView style={C.root} onLayout={e => { setAncho(e.nativeEvent.layout.width); setAltoPantalla(e.nativeEvent.layout.height); }}><StatusBar barStyle={['Lavanda', 'Azul hielo', 'Rosa cuarzo', 'Menta', 'Citrus', 'Arcilla', 'Tinta y papel'].includes(datos.tema) ? 'dark-content' : 'light-content'} backgroundColor={T.bg} />

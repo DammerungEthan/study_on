@@ -28,6 +28,11 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Las fuentes de KaTeX no van en `dist/`: las sirve `electron/main.js` desde `node_modules/katex`.
 - Crear una tarjeta usa siempre el formulario completo de `PanelEstudioActivo` (desde una nota: clic derecho, prop `borrador`). No hacer formularios reducidos aparte.
 - Ventanas: título con ✕ arriba y, al pie, «Cancelar» y luego la acción, a la derecha (`PieDialogo` / `BotonDialogo`).
+- Crear y editar usa siempre `Dialogo` centrado (no paneles laterales ni formularios dentro de la página). Para confirmar una acción simple, `Confirmacion`; nunca `window.confirm`.
+- Cada pantalla muestra su botón principal de crear sin depender del ratón (`BotonCabecera`, o al pie de la columna).
+- Secciones y atajos `Ctrl + 1–6`: el orden sale de `PAGINAS` (`src/datos/navegacion.js`); la barra lateral debe seguirlo.
+- Prueba de humo: `electron/prueba-humo.cjs`.
+- Posponer una tarjeta (`posponerPregunta`) no crea intento ni entra en el historial.
 - Borrados importantes: `pedirConfirmacion(…, { doble: true, sePierde, seConserva })`, con los conteos de `src/datos/resumenBorrado.js`. Un borrado nuevo que pierda contenido debe usarlo.
 - Acciones de una fila: `BotonAccion` dentro de un bloque `studyAcciones`, en una fila marcada `studyZona`; aparecen al pasar el ratón o con el teclado. Los «+» de sección igual (`studyMas` / `studySeccion`). Los botones principales con texto quedan siempre visibles.
 - Imágenes de apuntes: no borrar durante la sesión las que pasaron por el editor (Deshacer y Pegar pueden devolverlas); la limpieza completa se hace al arrancar. Una imagen perdida no debe impedir exportar el resto.
@@ -47,39 +52,18 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Licencia: propietaria, todos los derechos reservados desde la 1.7.0 (`LICENSE`). No añadir dependencias con licencias copyleft (GPL, AGPL) que obliguen a publicar el programa. La ficha «Acerca de» toma la versión de `package.json`.
 - Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento.
 
-## Fallos conocidos (revisión del 30-12-2026, sin arreglar)
-
-- `Ctrl + 1–4` se anuncia en Configuración → Accesibilidad (`PanelConfiguracion.js`), pero no hay código que lo atienda. La prueba de humo (`electron/main.js`) pasa igual porque solo busca el nombre de la sección, que siempre está en el menú lateral: debe comprobar `data-study-active-page`.
-- Calendario, cuadrícula semanal: dos eventos a la misma hora se pintan uno encima del otro y no se leen.
-- `Ctrl + Tab` se detiene en Apuntes: el foco cae en el buscador y el atajo se ignora mientras se escribe.
-- «Pestaña al abrir» no ofrece Apuntes ni Mazos (`normalizacion.js`, `electron/configuracion.cjs`, `PanelConfiguracion.js`).
-- El orden de `Ctrl + Tab` no sigue el del menú lateral.
-- Crear usa tres formatos: panel lateral (tareas, eventos), ventana centrada (mazos, tarjetas) y formulario en la página (evaluaciones).
-- Quitar una canción usa `window.confirm` en vez de `Dialogo` (`ReproductorMusica.js`).
-- Con bordes rectos, los círculos para completar evaluaciones siguen redondos (`PanelUniversidad.js`).
-- Importar tarjetas: «CSV/TXT» y «.apkg Anki» no parecen botones.
-- Proyectos dice «Toca un día vacío»; en el resto de la app se usa «Pulsa».
-
-## Mejoras propuestas
-
-- Atajos `Ctrl + 1–6` en el orden del menú lateral.
-- Mostrar lado a lado los eventos que coinciden.
-- Un mismo tipo de ventana para crear cualquier cosa (cambio grande; dejarlo para después).
-
 ## Pendiente
 
-- Sin repasar en la revisión del 30-12-2026: editor de apuntes, otros idiomas y temas oscuros.
-- Dependencias: `npm audit` avisa de problemas altos y moderados; requiere actualizar Expo y `react-native-svg` de forma coordinada.
-- Repaso: evaluar FSRS, poder posponer y guardar confianza por intento.
+- Dependencias: tras `npm audit fix` quedan 27 avisos (4 altos: `tar`, `image-size`, `domutils`, `css-select`). Solo se quitan actualizando Expo, React Native y `react-native-svg` de versión mayor, de forma coordinada. `date-holidays` está fijado.
+- Repaso: FSRS sigue sin adoptarse. Cambiaría el calendario de tarjetas ya programadas; antes hace falta historial real para comparar. No guardar «confianza» hasta que algo la use.
 - Plan de estudio: validar el reparto de tarjetas nuevas con uso real.
-- Accesibilidad: controles sin rol y prueba con lector de pantalla.
+- Accesibilidad: falta probar con lector de pantalla.
 - Idiomas: falta que hablantes nativos revisen las traducciones.
-- Apuntes: la hoja solo admite tamaño carta y un título puede quedar solo al final de una hoja.
-- Temas: validar en pantallas físicas; hay varios casi iguales.
-- Sincronización con GitHub: experimental y oculta; hacerla configurable o quitarla.
-- Verificación manual: música, importación `.apkg` (el selector se abre ahora desde la ventana principal), temporizador tras suspensión, respaldo con disco lleno o sin permisos, ventana compacta.
-- Mantenimiento: dividir `Inicio.js`, `electron/main.js` y `EditorNotas.js`.
+- Temas: validar en pantallas físicas.
+- Sincronización con GitHub: experimental; se mantiene oculta por decisión del mantenedor.
+- Verificación manual: música, importación `.apkg` real, temporizador tras suspensión, respaldo con disco lleno o sin permisos.
+- Mantenimiento: dividir `Inicio.js` y `EditorNotas.js`.
 
 ## Racha
 
-Hoy solo cuenta días con tiempo registrado. Falta decidir si un día con repasos también cuenta.
+Cuenta los días con tiempo registrado o con repasos de tarjetas.

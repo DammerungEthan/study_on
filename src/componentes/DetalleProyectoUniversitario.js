@@ -42,7 +42,7 @@ export function DetalleProyectoUniversitario({
 
     <View style={{ flexDirection: compacto ? 'column' : 'row', alignItems: 'stretch', gap: 12 }}>
       <View style={{ flex: 1, minWidth: compacto ? '100%' : 340, paddingVertical: 5, gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Plan de trabajo')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{bloques.length === 1 ? tr('1 bloque') : tr('{0} bloques', bloques.length)} · {sesiones.length === 1 ? tr('1 sesión') : tr('{0} sesiones', sesiones.length)}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Plan de trabajo')}</Text><Text style={{ color: T.muted, fontSize: 12 }}>{sesiones.length === 1 ? tr('1 sesión') : tr('{0} sesiones', sesiones.length)}</Text></View>
         <ScrollView style={{ maxHeight: compacto ? 340 : 520 }} contentContainerStyle={{ gap: 7 }} nestedScrollEnabled>
           {bloques.map(bloque => {
             const tareas = bloque.subtareas || [];

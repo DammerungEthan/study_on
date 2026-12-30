@@ -22,7 +22,7 @@ const DEFINICION_METRICA = {
   mes: tr('Suma las sesiones registradas desde el primer día del mes actual. Incluye el tramo activo del temporizador; las pausas no suman.'),
   semana: tr('Suma las sesiones registradas de lunes a domingo de esta semana. Incluye el tramo activo del temporizador; las pausas no suman.'),
   dia: tr('Suma las sesiones registradas hoy. Incluye el tramo activo del temporizador; las pausas no suman.'),
-  racha: tr('Días consecutivos con al menos una sesión registrada; la racha empieza hoy o ayer.')
+  racha: tr('Días consecutivos con una sesión registrada o tarjetas repasadas; la racha empieza hoy o ayer.')
 };
 
 export const PanelEstadisticas = memo(function PanelEstadisticas({ registros, rangos, temporizador, racha, T, C, compacto, iconos, preferenciasMetricas }) {

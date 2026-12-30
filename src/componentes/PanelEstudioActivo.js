@@ -16,13 +16,13 @@ import { renderizarContenidoTarjeta } from '../datos/formulasTarjetas';
 import { MAX_BYTES_IMAGEN_TARJETA, MAX_IMAGENES_POR_LADO_TARJETA, validarImagenesTarjeta } from '../datos/mediosTarjetas';
 import { ModalRepasoTarjetas } from './ModalRepasoTarjetas';
 import { curva } from '../datos/curva';
-import { BotonDialogo, Dialogo, PieDialogo } from './Dialogo';
+import { BotonDialogo, Confirmacion, Dialogo, PieDialogo } from './Dialogo';
 
 const etiquetas = { otra_vez: tr('No la recordé'), dificil: tr('Difícil'), bien: tr('Bien'), facil: tr('Fácil') };
 const tiposEjercicio = { recordar: tr('Recordar'), explicar: tr('Explicar'), comparar: tr('Comparar'), resolver: tr('Resolver'), aplicar: tr('Aplicar') };
 const tipoPendiente = tarjeta => tarjeta.aprendizajeHasta ? 'aprender' : Number(tarjeta.intentos) > 0 ? 'repaso' : 'nueva';
 
-export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], historialRepasos = [], alCrear, alEditar, alEliminar, alCalificar, alDeshacer, alImportar, vista = 'completo', solicitudCrearTarjeta = 0, modoMigracion = false, ocultarAsignatura = false, onCambiarVista, alAbrirNota, borrador = null, alCerrarBorrador }) {
+export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], historialRepasos = [], alCrear, alEditar, alEliminar, alCalificar, alPosponer, alDeshacer, alImportar, vista = 'completo', solicitudCrearTarjeta = 0, modoMigracion = false, ocultarAsignatura = false, onCambiarVista, alAbrirNota, borrador = null, alCerrarBorrador }) {
   // Con `borrador` solo se muestra el formulario de tarjeta: es el mismo que en Mazos.
   const imagenesDelLado = lado => borrador?.lado === lado ? borrador.imagenes || [] : [];
   const textoDelLado = (lado, limite) => borrador?.lado === lado ? String(borrador.texto || '').slice(0, limite) : '';
@@ -36,6 +36,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
   const resumenMazo = useMemo(() => resumirMazoEstudio(preguntasValidas, asignaturas[0]?.id), [preguntasValidas, asignaturas]);
   const vencidas = [...resumenMazo.vencidas, ...obtenerPreguntasAprenderDisponibles(preguntasValidas)];
   const idMazoActual = asignaturas[0]?.id || '';
+  const [imagenPorQuitar, setImagenPorQuitar] = useState(null);
   const [sesionRepaso, setSesionRepaso] = useState(() => {
     const guardada = typeof window !== 'undefined' ? leerSesionRepaso(idMazoActual, window.localStorage) : null;
     if (!guardada) return { cola: [], total: 0, completadas: 0, intentosPorId: {} };
@@ -302,7 +303,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
       </View>
     </View>
     <div onPaste={pegarImagen(lado)} style={{ display: 'flex', flexDirection: 'column' }}>{campo(valor, lado === 'pregunta' ? setPregunta : setRespuesta, lado === 'pregunta' ? tr('Pregunta o concepto que debes recordar') : tr('Respuesta o explicación'), true, lado === 'pregunta' ? 10000 : 20000, true, Boolean(borrador) && (lado === 'pregunta' ? borrador.lado !== 'pregunta' : borrador.lado === 'pregunta'), evento => { cursorRef.current[lado] = evento.nativeEvent.selection.start; })}</div>
-    {(lado === 'pregunta' ? imagenesPregunta : imagenesRespuesta).map((src, i) => <View dataSet={{ studyZona: true }} key={`${lado}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, borderBottomWidth: 1, borderColor: T.line }}><Image source={{ uri: src }} style={{ width: 56, height: 44, resizeMode: 'contain' }} /><Text style={{ flex: 1, color: T.muted, fontSize: 12 }}>{tr('Imagen') + ' '}{i + 1}</Text><View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Quitar imagen')} Icono={X} onPress={() => { if (!window.confirm(tr('¿Quitar esta imagen de la tarjeta? Se aplicará al guardar los cambios.'))) return; (lado === 'pregunta' ? setImagenesPregunta : setImagenesRespuesta)(lista => lista.filter((_, indice) => indice !== i)); }} peligro /></View></View>)}
+    {(lado === 'pregunta' ? imagenesPregunta : imagenesRespuesta).map((src, i) => <View dataSet={{ studyZona: true }} key={`${lado}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, borderBottomWidth: 1, borderColor: T.line }}><Image source={{ uri: src }} style={{ width: 56, height: 44, resizeMode: 'contain' }} /><Text style={{ flex: 1, color: T.muted, fontSize: 12 }}>{tr('Imagen') + ' '}{i + 1}</Text><View dataSet={{ studyAcciones: true }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><BotonAccion T={T} etiqueta={tr('Quitar imagen')} Icono={X} onPress={() => setImagenPorQuitar({ lado, indice: i })} peligro /></View></View>)}
     {valor.includes('$') || valor.includes('\\(') ? <div style={{ color: T.text, fontSize: 12, overflowX: 'auto', paddingTop: 4 }} dangerouslySetInnerHTML={{ __html: renderizarContenidoTarjeta(valor) }} /> : null}
   </View>;
   const vaciarFormulario = () => { setTema(''); setPista(''); setTipoEjercicio('recordar'); setPregunta(''); setRespuesta(''); setImagenesPregunta([]); setImagenesRespuesta([]); setOclusionesPregunta([]); setNotaId(''); setEditandoId(null); setError(''); };
@@ -370,6 +371,24 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     } catch { setError(tr('No se guardó la calificación. Mantuvimos la tarjeta en la sesión para que puedas volver a intentarlo.')); }
     finally { calificacionEnCursoRef.current = false; setCalificando(false); }
   };
+  const posponer = async () => {
+    if (!actual || calificacionEnCursoRef.current) return;
+    calificacionEnCursoRef.current = true;
+    setCalificando(true);
+    try {
+      await alPosponer(actual.id);
+      setDeshacible(null);
+      const cola = sesionRepaso.cola.filter(item => item !== actual.id);
+      if (cola.length) actualizarSesionRepaso({ ...sesionRepaso, cola, total: Math.max(cola.length, sesionRepaso.total - 1) });
+      else {
+        actualizarSesionRepaso(null);
+        if (sesionRepaso.completadas) { setTotalSesionCompletada(sesionRepaso.completadas); setSesionCompletada(true); }
+        else setModalEstudioVisible(false);
+      }
+      setVuelta(valor => valor + 1);
+    } catch { setError(tr('No se pudo posponer la tarjeta. Sigue en la sesión.')); }
+    finally { calificacionEnCursoRef.current = false; setCalificando(false); }
+  };
   const iniciarRepaso = (lista, modo = 'repaso') => {
     const preguntas = [...new Map(lista.filter(item => preguntasValidas.some(valida => valida.id === item.id)).map(item => [item.id, item])).values()];
     const ordenadas = ordenSesion === 'aleatorio' ? [...preguntas].sort(() => Math.random() - 0.5) : preguntas;
@@ -435,8 +454,8 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
     {opcionesColumnas.map(opcion => <option key={opcion.id} value={opcion.id}>{opcion.nombre}</option>)}
   </select>;
   const modalTarjeta = <Modal transparent animationType="fade" visible={modalTarjetaVisible} onRequestClose={salirDelFormulario}>
-      <Pressable onPress={salirDelFormulario} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: '#0009' }}>
-        <Pressable onPress={evento => evento.stopPropagation()} accessibilityViewIsModal dataSet={{ studyDialog: true }} style={{ width: '100%', maxWidth: 940, maxHeight: '92%', borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, overflow: 'hidden' }}>
+      <Pressable accessible={false} tabIndex={-1} onPress={salirDelFormulario} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: '#0009' }}>
+        <Pressable accessible={false} tabIndex={-1} onPress={evento => evento.stopPropagation()} accessibilityViewIsModal dataSet={{ studyDialog: true }} style={{ width: '100%', maxWidth: 940, maxHeight: '92%', borderRadius: curva(14), backgroundColor: T.panel, borderWidth: 1, borderColor: T.line, overflow: 'hidden' }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 0 }}>{formularioTarjeta}</ScrollView>
         </Pressable>
       </Pressable>
@@ -468,14 +487,14 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
         </View>
         {!paraEstudiar.length && !repasando && <Text style={{ width: '100%', color: T.muted, fontSize: 12 }}>{resumenMazo.total === 0 ? tr('Este mazo todavía no tiene tarjetas. Crea o importa algunas para empezar.') : resumenMazo.nuevas > 0 ? tr('Límite diario de nuevas alcanzado. Puedes practicar todo el mazo o continuar mañana.') : tr('Todo al día. Las siguientes tarjetas aparecerán aquí cuando llegue su momento.')}</Text>}
       </View>
-      <ModalRepasoTarjetas alAbrirNota={alAbrirNota} restantes={colaRepasoIds.reduce((suma, id) => { const tarjeta = preguntasValidas.find(item => item.id === id); if (tarjeta) suma[tipoPendiente(tarjeta)] += 1; return suma; }, { nueva: 0, aprender: 0, repaso: 0 })} tipoActual={actual ? tipoPendiente(actual) : null} vuelta={vuelta} visible={modalEstudioVisible} tarjeta={actual} mazoNombre={asignaturas[0]?.nombre} posicion={sesionCompletada ? totalSesionCompletada : Math.min(sesionRepaso.completadas + 1, sesionRepaso.total)} total={sesionCompletada ? totalSesionCompletada : sesionRepaso.total} completadas={sesionRepaso.completadas} calificando={calificando} error={error} T={T} alCalificar={calificar} alDeshacer={deshacible && alDeshacer ? deshacer : null} alCerrar={cerrarModalRepaso} completado={sesionCompletada} />
+      <ModalRepasoTarjetas alAbrirNota={alAbrirNota} restantes={colaRepasoIds.reduce((suma, id) => { const tarjeta = preguntasValidas.find(item => item.id === id); if (tarjeta) suma[tipoPendiente(tarjeta)] += 1; return suma; }, { nueva: 0, aprender: 0, repaso: 0 })} tipoActual={actual ? tipoPendiente(actual) : null} vuelta={vuelta} visible={modalEstudioVisible} tarjeta={actual} mazoNombre={asignaturas[0]?.nombre} posicion={sesionCompletada ? totalSesionCompletada : Math.min(sesionRepaso.completadas + 1, sesionRepaso.total)} total={sesionCompletada ? totalSesionCompletada : sesionRepaso.total} completadas={sesionRepaso.completadas} calificando={calificando} error={error} T={T} alCalificar={calificar} alPosponer={alPosponer ? posponer : null} alDeshacer={deshacible && alDeshacer ? deshacer : null} alCerrar={cerrarModalRepaso} completado={sesionCompletada} />
     </>}
     {modalTarjeta}
     {['completo', 'explorar', 'importar'].includes(vista) && <>
     {vista === 'completo' && <Pressable onPress={() => { setBibliotecaAbierta(abierta => !abierta); if (bibliotecaAbierta) setSoloPendientesMigracion(false); }} accessibilityRole="button" accessibilityState={{ expanded: bibliotecaAbierta }} aria-expanded={bibliotecaAbierta} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, borderRadius: curva(8), backgroundColor: T.panel2 }}><ListChecks size={13} color={T.accent} /><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{bibliotecaAbierta ? tr('Ocultar banco de preguntas') : tr('Gestionar preguntas ({0})', preguntasValidas.length)}</Text></Pressable>}
     {(bibliotecaAbierta || vista === 'explorar' || vista === 'importar') && <View style={{ gap: 9 }}>
       {vista === 'importar' && !modoMigracion && asignaturas.length === 1 && <View style={{ paddingVertical: 4, gap: 10, borderBottomWidth: 1, borderColor: T.line }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Importar tarjetas')}</Text><Pressable onPress={() => inputImportacionRef.current?.click()} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10, borderBottomWidth: 2, borderColor: T.accent }}><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '800' }}>{tr('CSV/TXT')}</Text></Pressable><Pressable onPress={importarApkg} disabled={importandoApkg} accessibilityRole="button" style={{ minHeight: 34, justifyContent: 'center', paddingHorizontal: 10, borderBottomWidth: 2, borderColor: T.accent2 || T.accent, opacity: importandoApkg ? .5 : 1 }}><Text style={{ color: T.accent2Text || T.accentText, fontSize: 12, fontWeight: '800' }}>{importandoApkg ? tr('Leyendo…') : '.apkg Anki'}</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBottom: 8, borderBottomWidth: 1, borderColor: T.line }}><Text style={{ flex: 1, color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Importar tarjetas')}</Text><BotonDialogo T={T} texto={tr('CSV/TXT')} onPress={() => inputImportacionRef.current?.click()} /><BotonDialogo T={T} desactivado={importandoApkg} texto={importandoApkg ? tr('Leyendo…') : '.apkg Anki'} onPress={importarApkg} /></View>
         <Text style={{ color: T.muted, fontSize: 12 }}>{tr('UTF-8 · hasta 2 MB y 5.000 filas · pregunta y respuesta obligatorias · el archivo no cambia el resto de tus datos.')}</Text>
         <input ref={inputImportacionRef} type="file" accept=".csv,.txt,text/csv,text/plain" style={{ display: 'none' }} onChange={evento => elegirArchivoImportacion(evento.target.files?.[0])} />
         {errorImportacion ? <Text accessibilityRole="alert" style={{ color: T.dangerText, fontSize: 12 }}>{errorImportacion}</Text> : null}
@@ -518,5 +537,7 @@ export function PanelEstudioActivo({ T, C, preguntas = [], asignaturas = [], his
         <BotonDialogo T={T} texto={tr('Eliminar')} peligro onPress={() => { const { id } = porBorrar; setPorBorrar(null); alEliminar(id); }} />
       </PieDialogo>
     </Dialogo> : null}
+    {imagenPorQuitar && <Confirmacion T={T} titulo={tr('Quitar imagen')} accion={tr('Quitar')} onCerrar={() => setImagenPorQuitar(null)} mensaje={tr('¿Quitar esta imagen de la tarjeta? Se aplicará al guardar los cambios.')}
+      onAceptar={() => (imagenPorQuitar.lado === 'pregunta' ? setImagenesPregunta : setImagenesRespuesta)(lista => lista.filter((_, indice) => indice !== imagenPorQuitar.indice))} />}
   </View>;
 }

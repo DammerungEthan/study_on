@@ -268,3 +268,14 @@ test('«Difícil» repetido avanza al menos un día cada vez', () => {
   }
   assert.deepEqual(intervalos, [1, 2, 3, 4, 5, 6]);
 });
+
+test('posponer aparta la tarjeta hasta mañana sin contar un intento', () => {
+  const { posponerPregunta, obtenerPreguntasNuevas } = require('./cargarModulo.cjs').cargarModulo('src/datos/repasoEstudio.js');
+  const nueva = { id: 'a', pregunta: '¿A?', respuesta: 'a', intentos: 0, proximaRevision: '2026-12-31', aprendizajeHasta: 5 };
+  const pospuesta = posponerPregunta(nueva, '2026-12-31');
+  assert.equal(pospuesta.proximaRevision, '2027-01-01');
+  assert.equal(pospuesta.intentos, 0);
+  assert.equal('aprendizajeHasta' in pospuesta, false);
+  assert.equal(obtenerPreguntasNuevas([pospuesta], '2026-12-31').length, 0);
+  assert.equal(obtenerPreguntasNuevas([pospuesta], '2027-01-01').length, 1);
+});

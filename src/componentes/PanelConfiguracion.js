@@ -226,6 +226,7 @@ function PanelGitHub({
     {estado?.disponible && !estado.almacenamientoSeguro && <Text style={{ color: T.dangerText, fontSize: 12 }}>{tr('Activa GNOME Keyring, KWallet o Secret Service para guardar el token de forma segura.')}</Text>}
 
     <TextInput
+      accessibilityLabel={tr('Token de GitHub')}
       value={token}
       onChangeText={alCambiarToken}
       secureTextEntry
@@ -381,7 +382,7 @@ const GRUPOS = [
 ];
 
 export function PanelConfiguracion({
-  T, C, paletas, tema, tipografia, estiloControles, escalaTexto = 100, paginaInicial = 'inicio', paisFestivos = 'auto', regionFestivos = '', alCambiarPaisFestivos, alCambiarRegionFestivos, tonoTemporizador = 'suave', volumenTemporizador = 45,
+  T, C, paletas, tema, tipografia, estiloControles, escalaTexto = 100, paginaInicial = 'inicio', tamanoHoja = 'carta', alCambiarTamanoHoja, paisFestivos = 'auto', regionFestivos = '', alCambiarPaisFestivos, alCambiarRegionFestivos, tonoTemporizador = 'suave', volumenTemporizador = 45,
   playlistMusicaInicial = 'general', volumenMusicaInicial = 45, repetirMusica = false, aleatorioMusica = false, pausarMusicaAlTerminarTemporizador = false, mostrarAppAlVencerTemporizador = false, reducirMovimiento = false, arrastrarHabilitado = false,
   metaSemanalMinutos = 0, preferenciasMetricas, respaldoRef, alCambiarTema, alCambiarTipografia,
   alCambiarEstiloControles, alCambiarEscalaTexto, alCambiarPaginaInicial, alCambiarTonoTemporizador, alCambiarVolumenTemporizador, alPrevisualizarTono,
@@ -451,7 +452,7 @@ export function PanelConfiguracion({
             <Seccion T={T} titulo={tr('Idioma y arranque')}>
               <SelectorIdioma T={T} />
               <Fila T={T} titulo={tr('Pestaña al abrir Study On')} detalle={tr('Esta preferencia se aplica al abrir la app. Cambiar de sección durante una sesión no la modifica.')}>
-                <Segmentado T={T} etiqueta={tr('Pestaña al abrir Study On')} opciones={[['inicio', tr('Inicio')], ['calendario', tr('Calendario')], ['universidad', tr('Universidad')], ['proyectos', tr('Proyectos')]]} valor={paginaInicial} alCambiar={alCambiarPaginaInicial} />
+                <Segmentado T={T} etiqueta={tr('Pestaña al abrir Study On')} opciones={[['inicio', tr('Inicio')], ['calendario', tr('Calendario')], ['apuntes', tr('Apuntes')], ['mazos', tr('Mazos')], ['universidad', tr('Universidad')], ['proyectos', tr('Proyectos')]]} valor={paginaInicial} alCambiar={alCambiarPaginaInicial} />
               </Fila>
             </Seccion>
             <Seccion T={T} titulo={tr('Región y festivos')}>
@@ -467,7 +468,7 @@ export function PanelConfiguracion({
               <FilaInterruptor T={T} titulo={tr('Reducir animaciones')} detalle={tr('Desactiva transiciones visuales de la interfaz. También se respeta la preferencia de movimiento del sistema.')} valor={reducirMovimiento} alCambiar={alCambiarReducirMovimiento} />
             </Seccion>
             <Seccion T={T} titulo={tr('Atajos disponibles')} detalle={tr('Usa Tab y Mayús+Tab para recorrer los controles, y Espacio o Intro para activarlos. La escala y tipografía se ajustan en «Apariencia y legibilidad».')}>
-              {[[tr('Ctrl + 1–4'), tr('Cambiar entre Inicio, Calendario, Universidad y Proyectos')], [tr('Ctrl + ,'), tr('Abrir Configuración')], [tr('Esc'), tr('Cerrar el cuadro o panel activo')]].map(([atajo, descripcion]) => <View key={atajo} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 11, borderBottomWidth: 1, borderColor: T.line }}>
+              {[[tr('Ctrl + 1–6'), tr('Abrir cada sección, en el orden del menú lateral')], [tr('Ctrl + Tab'), tr('Pasar a la sección siguiente (con Mayús, a la anterior)')], [tr('Ctrl + ,'), tr('Abrir Configuración')], [tr('Esc'), tr('Cerrar el cuadro o panel activo')]].map(([atajo, descripcion]) => <View key={atajo} style={{ flexDirection: 'row', gap: 16, alignItems: 'center', paddingVertical: 11, borderBottomWidth: 1, borderColor: T.line }}>
                 <Text style={{ flex: 1, color: T.text, fontSize: 13 }}>{descripcion}</Text>
                 <Text style={{ color: T.text, fontSize: 12, fontWeight: '800', backgroundColor: T.panel2, borderRadius: curva(6), paddingHorizontal: 9, paddingVertical: 4 }}>{atajo}</Text>
               </View>)}
@@ -499,7 +500,14 @@ export function PanelConfiguracion({
           {categoria === 'metas' && <><PreferenciasMetricas T={T} preferencias={preferenciasMetricas} alCambiar={alCambiarPreferenciasMetricas} /><MetaSemanal T={T} metaMinutos={metaSemanalMinutos} alCambiar={alCambiarMetaSemanal} /></>}
           {categoria === 'datos' && <><RespaldoLocal T={T} C={C} alExportar={alExportarRespaldo} alElegirArchivo={() => respaldoRef.current?.click()} protegido={respaldoProtegido} alAbrir={alAbrirProtegido} alCancelar={alCancelarProtegido} /><input ref={respaldoRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={evento => { alImportarRespaldo(evento.target.files?.[0]); evento.target.value = ''; }} /></>}
           {categoria === 'sincronizacion' && <PanelGitHub T={T} C={C} {...github} />}
-          {categoria === 'editor' && <AyudaEditor T={T} />}
+          {categoria === 'editor' && <>
+            <Seccion T={T} titulo={tr('Hoja')}>
+              <Fila T={T} titulo={tr('Tamaño de la hoja')} detalle={tr('Se usa en el editor de apuntes y al exportar a PDF.')}>
+                <Segmentado T={T} etiqueta={tr('Tamaño de la hoja')} opciones={[['carta', tr('Carta')], ['a4', 'A4']]} valor={tamanoHoja} alCambiar={alCambiarTamanoHoja} />
+              </Fila>
+            </Seccion>
+            <AyudaEditor T={T} />
+          </>}
           {categoria === 'acerca' && <AcercaDe T={T} />}
         </View>
       </ScrollView>
