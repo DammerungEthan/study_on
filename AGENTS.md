@@ -47,8 +47,28 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Licencia: propietaria, todos los derechos reservados desde la 1.7.0 (`LICENSE`). No añadir dependencias con licencias copyleft (GPL, AGPL) que obliguen a publicar el programa. La ficha «Acerca de» toma la versión de `package.json`.
 - Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento.
 
+## Fallos conocidos (revisión del 30-12-2026, sin arreglar)
+
+- `Ctrl + 1–4` se anuncia en Configuración → Accesibilidad (`PanelConfiguracion.js`), pero no hay código que lo atienda. La prueba de humo (`electron/main.js`) pasa igual porque solo busca el nombre de la sección, que siempre está en el menú lateral: debe comprobar `data-study-active-page`.
+- Calendario, cuadrícula semanal: dos eventos a la misma hora se pintan uno encima del otro y no se leen.
+- `Ctrl + Tab` se detiene en Apuntes: el foco cae en el buscador y el atajo se ignora mientras se escribe.
+- «Pestaña al abrir» no ofrece Apuntes ni Mazos (`normalizacion.js`, `electron/configuracion.cjs`, `PanelConfiguracion.js`).
+- El orden de `Ctrl + Tab` no sigue el del menú lateral.
+- Crear usa tres formatos: panel lateral (tareas, eventos), ventana centrada (mazos, tarjetas) y formulario en la página (evaluaciones).
+- Quitar una canción usa `window.confirm` en vez de `Dialogo` (`ReproductorMusica.js`).
+- Con bordes rectos, los círculos para completar evaluaciones siguen redondos (`PanelUniversidad.js`).
+- Importar tarjetas: «CSV/TXT» y «.apkg Anki» no parecen botones.
+- Proyectos dice «Toca un día vacío»; en el resto de la app se usa «Pulsa».
+
+## Mejoras propuestas
+
+- Atajos `Ctrl + 1–6` en el orden del menú lateral.
+- Mostrar lado a lado los eventos que coinciden.
+- Un mismo tipo de ventana para crear cualquier cosa (cambio grande; dejarlo para después).
+
 ## Pendiente
 
+- Sin repasar en la revisión del 30-12-2026: editor de apuntes, otros idiomas y temas oscuros.
 - Dependencias: `npm audit` avisa de problemas altos y moderados; requiere actualizar Expo y `react-native-svg` de forma coordinada.
 - Repaso: evaluar FSRS, poder posponer y guardar confianza por intento.
 - Plan de estudio: validar el reparto de tarjetas nuevas con uso real.
