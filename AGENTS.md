@@ -54,7 +54,9 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 
 ## Pendiente
 
-- Dependencias: tras `npm audit fix` quedan 27 avisos (4 altos: `tar`, `image-size`, `domutils`, `css-select`). Solo se quitan actualizando Expo, React Native y `react-native-svg` de versión mayor, de forma coordinada. `date-holidays` está fijado.
+- Dependencias: Expo SDK 58 (requiere Node 22.13+, 24.3+ o 26+). `npm audit` avisa de 15 problemas (3 altos: `tar`, `domutils`, `css-select`). `npx expo install --check` dice qué versiones admite el SDK.
+- Móvil (Expo Go): sin probar desde el paso a Expo 58.
+- `SafeAreaView` de React Native está obsoleto (`Inicio.js`, `VentanaConfiguracion.js`); sustituirlo antes de la próxima subida de Expo.
 - Repaso: FSRS sigue sin adoptarse. Cambiaría el calendario de tarjetas ya programadas; antes hace falta historial real para comparar. No guardar «confianza» hasta que algo la use.
 - Plan de estudio: validar el reparto de tarjetas nuevas con uso real.
 - Accesibilidad: falta probar con lector de pantalla.

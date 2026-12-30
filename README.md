@@ -1,6 +1,6 @@
 # Study On
 
-Aplicación de estudio hecha con React Native, Expo y React Native Web. La versión de escritorio para Linux es la plataforma completa y recomendada. La versión móvil puede abrir el tablero y usar sus controles nativos, pero el editor enriquecido de apuntes (contentEditable/DOM) y el reordenamiento manual del árbol de notas son funciones exclusivas de web/escritorio.
+Aplicación de estudio hecha con React Native, Expo (SDK 58) y React Native Web. Para desarrollarla hace falta Node 22.13+, 24.3+ o 26+. La versión de escritorio para Linux es la plataforma completa y recomendada. La versión móvil puede abrir el tablero y usar sus controles nativos, pero el editor enriquecido de apuntes (contentEditable/DOM) y el reordenamiento manual del árbol de notas son funciones exclusivas de web/escritorio.
 
 ## Iniciar
 
