@@ -18,7 +18,7 @@ const ordenar = (lista, orden) => orden === 'manual' ? lista : [...lista].sort((
   : orden === 'antiguas' ? creada(a) - creada(b)
     : String(a.titulo || a.nombre || '').localeCompare(String(b.titulo || b.nombre || ''), locale));
 
-const Opcion = ({ T, activa, texto, onPress }) => <Pressable accessibilityRole="button" aria-selected={activa} dataSet={{ studyPlainButton: true, studyChoice: true }} onPress={onPress}
+export const Opcion = ({ T, activa, texto, onPress }) => <Pressable accessibilityRole="button" aria-selected={activa} dataSet={{ studyPlainButton: true, studyChoice: true }} onPress={onPress}
   style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: curva(8), borderWidth: 1, borderColor: activa ? T.accent : T.line, backgroundColor: activa ? T.accent + '25' : 'transparent' }}>
   <Text numberOfLines={1} style={{ color: activa ? T.accentText : T.text, fontSize: 12, fontWeight: '700' }}>{texto}</Text>
 </Pressable>;

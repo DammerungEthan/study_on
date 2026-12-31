@@ -17,7 +17,7 @@ export function CampoFecha({ value, onChange, T, style, compact = false }) {
   const moverMes = delta => setMes(actual => new Date(actual.getFullYear(), actual.getMonth() + delta, 1));
   return <View style={{ gap: 6 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <TextInput accessibilityLabel={tr('Fecha (AAAA-MM-DD)')} value={value || ''} onChangeText={onChange} placeholder="AAAA-MM-DD" placeholderTextColor={T.muted} style={[style, { flex: 1 }]} />
+      <TextInput accessibilityLabel={tr('Fecha (AAAA-MM-DD)')} value={value || ''} onChangeText={onChange} placeholder="AAAA-MM-DD" placeholderTextColor={T.muted} style={[style, { flex: 1, minWidth: 0 }]} />
       <Pressable onPress={() => setAbierto(actual => !actual)} accessibilityRole="button" accessibilityLabel={abierto ? tr('Cerrar calendario') : tr('Elegir fecha en calendario')} style={{ padding: 9, borderRadius: curva(8), backgroundColor: T.panel2 }}><CalendarDays size={16} color={T.accent} /></Pressable>
     </View>
     {abierto && <View style={{ padding: 8, borderRadius: curva(9), backgroundColor: T.panel2, width: compact ? '100%' : 250 }}>

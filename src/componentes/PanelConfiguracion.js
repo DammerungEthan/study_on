@@ -459,7 +459,7 @@ export function PanelConfiguracion({
               <SelectorFestivos T={T} pais={paisFestivos} region={regionFestivos} alCambiarPais={alCambiarPaisFestivos} alCambiarRegion={alCambiarRegionFestivos} />
             </Seccion>
             <Seccion T={T} titulo={tr('Espacio de trabajo')}>
-              <FilaInterruptor T={T} titulo={tr('Permitir arrastrar elementos')} detalle={tr('Activa el movimiento de bloques en calendarios y proyectos.')} valor={arrastrarHabilitado} alCambiar={alCambiarArrastre} />
+              <FilaInterruptor T={T} titulo={tr('Permitir arrastrar elementos')} detalle={tr('Permite mover y alargar los bloques del timeline de proyectos. Los eventos del calendario siempre se pueden arrastrar.')} valor={arrastrarHabilitado} alCambiar={alCambiarArrastre} />
             </Seccion>
           </>}
 

@@ -19,7 +19,7 @@ export function ColumnaProyectos({ T, proyectos, colorDe, seleccionado, ancho, o
     setEditado(null);
   };
   const fila = (clave, nombre, icono, elegida, alPulsar, pendientes) => <Pressable key={clave} dataSet={{ studyListRow: true, studySelected: elegida ? 'true' : 'false' }} onPress={alPulsar} accessibilityRole="button" aria-current={elegida ? 'true' : undefined}
-    accessibilityLabel={pendientes ? `${nombre}, ${tr('{0} pendientes', pendientes)}` : nombre} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: curva(8) }}>
+    accessibilityLabel={pendientes ? `${nombre}, ${pendientes === 1 ? tr('1 pendiente') : tr('{0} pendientes', pendientes)}` : nombre} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: curva(8) }}>
     {icono}
     <View dataSet={clave === 'resumen' ? undefined : { studyTitulo: '2' }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Text numberOfLines={1} style={{ flex: 1, color: elegida ? T.text : T.muted, fontSize: 12, fontWeight: elegida ? '800' : '600' }}>{nombre}</Text>

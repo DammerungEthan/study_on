@@ -14,7 +14,8 @@ export function opcionesDeFila(origen) {
   if (!propios.length) return [];
   const acciones = propios.map(boton => {
     const { etiqueta, Icono, peligro } = ACCIONES_DE_FILA.get(boton);
-    return { texto: etiqueta, Icono, peligro, onPress: () => boton.click() };
+    // Se ejecuta con el menú ya cerrado: al cerrarse devuelve el foco y se lo quitaría al campo que abra la acción.
+    return { texto: etiqueta, Icono, peligro, onPress: () => setTimeout(() => boton.click(), 0) };
   });
   const primera = acciones.findIndex(accion => accion.peligro);
   if (primera > 0) acciones[primera] = { ...acciones[primera], separada: true };

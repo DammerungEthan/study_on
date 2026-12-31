@@ -48,7 +48,7 @@ export function ColumnaMaterias({ T, C, semestres, pendientes, seleccionada, anc
     onAgregarAsignatura(semestre.id, nombre);
     setNuevaAsignatura('');
   };
-  const fila = (clave, nombre, Icono, elegida, alPulsar, cantidad, completada) => <Pressable key={clave} dataSet={{ studyListRow: true, studySelected: elegida ? 'true' : 'false' }} onPress={alPulsar} accessibilityRole="button" aria-current={elegida ? 'true' : undefined} accessibilityLabel={cantidad ? `${nombre}, ${tr('{0} pendientes', cantidad)}` : nombre} title={nombre} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: curva(8) }}>
+  const fila = (clave, nombre, Icono, elegida, alPulsar, cantidad, completada) => <Pressable key={clave} dataSet={{ studyListRow: true, studySelected: elegida ? 'true' : 'false' }} onPress={alPulsar} accessibilityRole="button" aria-current={elegida ? 'true' : undefined} accessibilityLabel={cantidad ? `${nombre}, ${cantidad === 1 ? tr('1 pendiente') : tr('{0} pendientes', cantidad)}` : nombre} title={nombre} style={{ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 9, borderRadius: curva(8) }}>
     <Icono size={14} color={completada ? T.accent2 : elegida ? T.accent : T.muted} />
     <View dataSet={clave === 'resumen' ? undefined : { studyTitulo: '2' }} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: elegida ? T.text : T.muted, fontSize: 12, fontWeight: elegida ? '800' : '600', textDecorationLine: completada ? 'line-through' : 'none' }}>{nombre}</Text>
     {cantidad ? <Text style={{ color: T.muted, fontSize: 11 }}>{cantidad}</Text> : null}</View>

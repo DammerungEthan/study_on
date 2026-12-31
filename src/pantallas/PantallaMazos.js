@@ -288,7 +288,7 @@ export function PantallaMazos({ T, compacto, anchos, fuente, estiloControles, ma
                 return <View key={grupo.id} style={{ gap: 3 }}>
                   {encabezadoGrupo(`semestre:${grupo.id}`, grupo.nombre, `${items.length}${consultaMazos ? `/${grupo.items.length}` : ''}`, abierto, () => cambiarGrupoMazo(`semestre:${grupo.id}`, !abierto), 1)}
                   {abierto && items.map(renderMazo)}
-                  {abierto && consultaMazos && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>{tr('Sin coincidencias.')}</Text>}
+                  {abierto && Boolean(consultaMazos) && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>{tr('Sin coincidencias.')}</Text>}
                 </View>;
               })}
               {encabezadoGrupo('proyectos', tr('PROYECTOS'), `${activos.length + archivados.length}`, proyectosAbiertos, () => cambiarGrupoMazo('proyectos', !proyectosAbiertos))}
@@ -301,7 +301,7 @@ export function PantallaMazos({ T, compacto, anchos, fuente, estiloControles, ma
                 return <View key={grupo.id} style={{ gap: 3 }}>
                   {encabezadoGrupo(grupo.id, grupo.titulo, `${items.length}${consultaMazos ? `/${grupo.lista.length}` : ''}`, abierto, () => cambiarGrupoMazo(grupo.id, !abierto), 1)}
                   {abierto && items.map(renderMazo)}
-                  {abierto && consultaMazos && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>{tr('Sin coincidencias.')}</Text>}
+                  {abierto && Boolean(consultaMazos) && !items.length && <Text style={{ color: T.muted, fontSize: 12, paddingHorizontal: 20, paddingVertical: 4 }}>{tr('Sin coincidencias.')}</Text>}
                 </View>;
               })}
               {mazosSinVinculo.length > 0 && <>

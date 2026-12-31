@@ -1,23 +1,33 @@
 import { tr, INICIALES_DIAS, locale } from '../i18n';
 // Tiempo registrado de lunes a domingo. La escala parte de una hora para no exagerar días cortos.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { fechaKey } from '../datos/constantes';
 import { formatearAcumulado } from '../datos/normalizacion';
 import { lunesDeSemana } from '../datos/estadisticas';
 import { curva } from '../datos/curva';
+import { milisegundosTranscurridos } from '../datos/estadisticas';
 
 const ALTO = 96;
 
-export function GraficaSemana({ T, dia, segundosPorFecha, metaMinutos = 0 }) {
+export function GraficaSemana({ T, dia, segundosPorFecha, temporizador, metaMinutos = 0 }) {
   const [senalado, setSenalado] = useState(null);
+  // La sesión en marcha cuenta igual que en las cifras de al lado.
+  const [ahora, setAhora] = useState(Date.now());
+  useEffect(() => {
+    setAhora(Date.now());
+    if (!temporizador?.running) return undefined;
+    const intervalo = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(intervalo);
+  }, [temporizador?.running, temporizador?.inicioTramo]);
+  const enCurso = temporizador ? Math.floor(milisegundosTranscurridos(temporizador, ahora) / 1000) : 0;
   const hoy = fechaKey(new Date());
   const lunes = lunesDeSemana(dia);
   const dias = Array.from({ length: 7 }, (_, indice) => {
     const fecha = new Date(lunes);
     fecha.setDate(fecha.getDate() + indice);
     const clave = fechaKey(fecha);
-    return { clave, inicial: INICIALES_DIAS[indice], nombre: new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric' }).format(fecha), segundos: segundosPorFecha[clave] || 0 };
+    return { clave, inicial: INICIALES_DIAS[indice], nombre: new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric' }).format(fecha), segundos: (segundosPorFecha[clave] || 0) + (temporizador?.target?.fecha === clave ? enCurso : 0) };
   });
   const total = dias.reduce((suma, item) => suma + item.segundos, 0);
   const mayor = Math.max(...dias.map(item => item.segundos));

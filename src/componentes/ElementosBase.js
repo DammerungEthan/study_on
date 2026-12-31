@@ -1,12 +1,15 @@
 import { tr } from '../i18n';
 // Piezas visuales pequeñas y reutilizables.
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, Text, View, Platform } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { curva } from '../datos/curva';
 
 const prefiereMovimientoReducido = () => (typeof document !== 'undefined' && document.documentElement.dataset.studyReduceMotion === 'true')
   || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+
+// En la web no hay animador nativo y React Native avisa si se le pide.
+const nativo = Platform.OS !== 'web';
 
 export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
   const desplazamiento = useRef(new Animated.Value(0)).current;
@@ -27,13 +30,13 @@ export function ContenidoDeslizable({ children, clave, sentido = 1, style }) {
         toValue: 0,
         duration: 360,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true
+        useNativeDriver: nativo
       }),
       Animated.timing(opacidad, {
         toValue: 1,
         duration: 330,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true
+        useNativeDriver: nativo
       })
     ]);
     transicion.start();
@@ -79,13 +82,13 @@ export function BotonNavegacion({
       toValue: pulsado ? 0.95 : 1,
       speed: 16,
       bounciness: 2,
-      useNativeDriver: true
+      useNativeDriver: nativo
     }),
     Animated.spring(desplazamiento, {
       toValue: pulsado ? sentido * 2 : 0,
       speed: 16,
       bounciness: 2,
-      useNativeDriver: true
+      useNativeDriver: nativo
     })
     ]).start();
   };

@@ -134,6 +134,7 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
       setError('');
       const pista = await window.electronAPI.importMusic();
       if (pista?.cancelada) return;
+      if (pista?.repetida) { setInfoImportacion(tr('“{0}” ya estaba en la biblioteca.', pista.nombre)); return; }
       if (pista?.id) {
         setBiblioteca(actual => [...actual, pista]);
         setPlaylists(actual => ({ ...actual, general: [...actual.general, pista.id] }));
@@ -153,6 +154,8 @@ export function ReproductorMusica({ T, C, playlistInicial = 'general', volumenIn
       }
       const omitidas = Number(resultado?.omitidas) || 0;
       const limite = resultado?.limiteAlcanzado ? tr(' Se alcanzó el límite de exploración de la carpeta.') : '';
+      const repetidas = Number(resultado?.repetidas) || 0;
+      if (!nuevas.length && repetidas && !omitidas) { setInfoImportacion(tr('Esas pistas ya estaban en la biblioteca.') + limite); return; }
       setInfoImportacion(nuevas.length
         ? tr('Se importaron {0} pistas{1}.{2}', nuevas.length, omitidas ? tr('; se omitieron {0} por formato, tamaño o lectura', omitidas) : '', limite)
         : tr('No se encontraron pistas compatibles.{0}{1}', omitidas ? tr(' Se omitieron {0}.', omitidas) : '', limite));

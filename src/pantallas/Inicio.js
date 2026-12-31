@@ -759,8 +759,7 @@ export default function Inicio() {
   const guardarTiempoEstudio = useCallback(() => {
     if (!temporizador) return;
     const tiempoMs = milisegundosTranscurridos(temporizador);
-    const tiempoRegistrableMs = temporizador.mode === 'countdown' ? Math.min(tiempoMs, temporizador.durationSec * 1000) : tiempoMs;
-    const secs = Math.floor(tiempoRegistrableMs / 1000);
+    const secs = Math.floor(tiempoMs / 1000);
     if (secs > 0) {
       const rec = {
         id: id(),
@@ -1254,7 +1253,7 @@ export default function Inicio() {
     Icono: Activity
   }].slice(0, asignaturasOrdenadas.length > 1 ? 2 : 1)} />;
   const mapaCalorInicio = <MapaCalorEstudio T={T} C={C} dias={diasMapa} anio={anioMapa} onCambiarAnio={anio => { direccionAnioMapa.current = Math.sign(anio - anioMapa) || 1; setAnioMapa(anio); }} compacto />;
-  const graficaSemanal = <GraficaSemana T={T} dia={dia} segundosPorFecha={segundosPorFecha} metaMinutos={datos.metaSemanalMinutos} />;
+  const graficaSemanal = <GraficaSemana T={T} dia={dia} segundosPorFecha={segundosPorFecha} temporizador={temporizador} metaMinutos={datos.metaSemanalMinutos} />;
   const conProyectos = !compacto && anchoAdaptable - anchoNavegacion >= 720;
   const timelineAnual = <View style={[C.panel, {
     backgroundColor: 'transparent',
@@ -1411,7 +1410,7 @@ export default function Inicio() {
       alignItems: 'center',
       gap: 8,
       marginTop: 7
-    }}><Text style={{ fontSize: 12, color: T.muted }}>{tr('Configura el arrastre desde Configuración.')}</Text><Text style={{
+    }}><Text style={{ fontSize: 12, color: T.muted }}>{datos.arrastrarHabilitado ? tr('Arrastra un bloque para moverlo; tira de su borde derecho para cambiar la duración.') : tr('Para arrastrar bloques, actívalo en Configuración.')}</Text><Text style={{
         fontSize: 12,
         color: T.muted,
         flex: 1
@@ -1480,8 +1479,8 @@ export default function Inicio() {
         }}>{tr('Sesiones registradas')}</Text><Text style={{
           color: T.muted,
           fontSize: 12
-        }}>{registros.length}{' ' + tr('sesiones · agrupadas por semana; doble clic en duración o fecha para editar')}</Text></View><History size={15} color={T.accent} /></View><ScrollView style={{
-      height: 220,
+        }}>{registros.length === 1 ? tr('1 sesión · agrupadas por semana; doble clic en duración o fecha para editar') : tr('{0} sesiones · agrupadas por semana; doble clic en duración o fecha para editar', registros.length)}</Text></View><History size={15} color={T.accent} /></View><ScrollView style={{
+      maxHeight: 220,
       marginTop: 7
     }} nestedScrollEnabled>{sesionesPorSemana.map(grupo => <View key={grupo.inicio} style={{ marginBottom: 7 }}><View style={{
         flexDirection: 'row',
@@ -1490,7 +1489,7 @@ export default function Inicio() {
         paddingVertical: 5,
         borderTopWidth: 1,
         borderColor: T.line
-      }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Semana del') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length}{' ' + tr('sesiones')}</Text><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} dataSet={{ studyZona: true }} style={{
+      }}><Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>{tr('Semana del') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(grupo.lunes)} · {grupo.registros.length === 1 ? tr('1 sesión') : tr('{0} sesiones', grupo.registros.length)}</Text><Text style={{ color: T.accentText, fontSize: 12, fontWeight: '700' }}>{formatearAcumulado(grupo.segundos)}</Text></View>{grupo.registros.map(registro => <View key={registro.id} dataSet={{ studyZona: true }} style={{
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -1517,7 +1516,7 @@ export default function Inicio() {
   const panelTareas = <View dataSet={{ studySeccion: true }} style={{ flex: 1, minHeight: 0 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingBottom: 9, borderBottomWidth: 1, borderColor: T.line }}>
       <View><Text style={{ fontSize: 14, fontWeight: '700', color: T.text }}>{tr('Tareas ·') + ' '}{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(dia)}</Text><Text style={{ fontSize: 12, color: T.muted, marginTop: 3 }}>{tareasDia.filter(t => t.hecha).length}/{tareasDia.length}{' ' + tr('completadas')}</Text></View>
-      <View dataSet={{ studyMas: true, studyVacio: !tareasDia.length ? 'true' : undefined }}><Pressable accessibilityRole="button" dataSet={{ studyPlainButton: true }} onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Plus size={15} color={T.accent} /><Text style={{ fontSize: 12, color: T.accentText, fontWeight: '700' }}>{tr('Nueva')}</Text></Pressable></View>
+      <BotonCabecera T={T} principal Icono={Plus} texto={tr('Nueva')} etiqueta={tr('Nueva tarea')} onPress={() => { setEdicion({ texto: '', minutos: 25, asignaturaId: null, fecha: fechaKey(dia) }); setModal('tarea'); }} />
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} nestedScrollEnabled showsVerticalScrollIndicator>
       {tareasDia.map((tarea, indice) => <View dataSet={{ studyZona: true }} key={tarea.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, borderTopWidth: indice ? 1 : 0, borderColor: T.line }}>
@@ -2163,9 +2162,16 @@ export default function Inicio() {
     }
     setAsignaturaAbierta({ asignaturaId: nota.asignaturaId, carpetaId: nota.carpetaId, notaId: nota.id });
   };
+  // Las mismas acciones que dentro de cada materia o proyecto, para la lista general de notas.
+  const accionesDeNota = nota => useApuntes({
+    abierta: nota.tipo === 'proyecto' ? { proyectoId: nota.proyectoId } : { asignaturaId: nota.asignaturaId },
+    setAbierta: () => {},
+    datos, setDatos, contenidosNotas, setContenidosNotas, versionContenidos, contenidosPendientesRef, temporizadoresNotasRef, actualizarContenidoNotaPorId, persistirCambioConfirmado,
+    pedirConfirmacion, setAviso, setEstadoGuardado
+  });
   const contenidoPagina = paginaActiva === 'universidad'
     ? contenidoUniversidad
-    : paginaActiva === 'apuntes' ? <PanelApuntes T={T} semestres={semestres} proyectos={proyectos} contenidos={contenidosNotas} onAbrir={abrirApunte} onCrear={crearNotaEnAsignatura} />
+    : paginaActiva === 'apuntes' ? <PanelApuntes T={T} semestres={semestres} proyectos={proyectos} contenidos={contenidosNotas} onAbrir={abrirApunte} onCrear={crearNotaEnAsignatura} accionesDeNota={accionesDeNota} />
     : paginaActiva === 'proyectos' ? contenidoProyectos
       : paginaActiva === 'calendario' ? contenidoCalendario : contenidoInicio;
 

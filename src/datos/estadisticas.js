@@ -6,7 +6,9 @@ export const milisegundosTranscurridos = (temporizador, ahora = Date.now()) => {
   const tramoActivo = temporizador.running && temporizador.inicioTramo
     ? Math.max(0, ahora - temporizador.inicioTramo)
     : 0;
-  return Math.max(0, (temporizador.tiempoAcumuladoMs || 0) + tramoActivo);
+  const total = Math.max(0, (temporizador.tiempoAcumuladoMs || 0) + tramoActivo);
+  // Una cuenta atrás no suma más de lo que dura, aunque se cierre tarde.
+  return temporizador.mode === 'countdown' && temporizador.durationSec > 0 ? Math.min(total, temporizador.durationSec * 1000) : total;
 };
 
 export const lunesDeSemana = fecha => {

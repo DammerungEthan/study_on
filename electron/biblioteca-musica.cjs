@@ -1,5 +1,20 @@
 const { tr } = require('./i18n.cjs');
+const fs = require('node:fs');
 const PLAYLISTS = ['general', 'concentracion'];
+
+// La misma pista es la que tiene el mismo contenido, se llame como se llame. Solo
+// se leen las que coinciden en formato y tamaño; una que no se pueda leer no cuenta.
+async function buscarPistaIgual(pistas, origen, extension, bytes, rutaDe) {
+  let contenido = null;
+  for (const pista of pistas) {
+    if (pista.extension !== extension || pista.bytes !== bytes) continue;
+    try {
+      contenido ||= await fs.promises.readFile(origen);
+      if (contenido.equals(await fs.promises.readFile(rutaDe(pista)))) return pista;
+    } catch { /* se importa */ }
+  }
+  return null;
+}
 
 function normalizarBibliotecaMusica(contenido, extensiones, limiteBytes) {
   const pistas = Array.isArray(contenido) ? contenido : contenido?.pistas;
@@ -29,4 +44,4 @@ function alternarPistaEnPlaylist(playlists, id, playlist) {
   };
 }
 
-module.exports = { normalizarBibliotecaMusica, alternarPistaEnPlaylist };
+module.exports = { normalizarBibliotecaMusica, alternarPistaEnPlaylist, buscarPistaIgual };

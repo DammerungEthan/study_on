@@ -17,7 +17,7 @@ const { solicitarTextoConTiempo } = require('./http-seguro.cjs');
 const { normalizarAccionEstudio, combinarContextoEstudio } = require('./estudio-activo.cjs');
 const { normalizarAccionConfiguracion, normalizarContextoConfiguracion } = require('./configuracion.cjs');
 const { crearRegistroSolicitudes } = require('./solicitudes-pendientes.cjs');
-const { normalizarBibliotecaMusica, alternarPistaEnPlaylist } = require('./biblioteca-musica.cjs');
+const { normalizarBibliotecaMusica, alternarPistaEnPlaylist, buscarPistaIgual } = require('./biblioteca-musica.cjs');
 const { listarArchivosAudio } = require('./recorrer-musica.cjs');
 const { ejecutarPruebaDeHumo } = require('./prueba-humo.cjs');
 const carpetaAplicacion = path.resolve(__dirname, '..');
@@ -420,8 +420,12 @@ ipcMain.handle('temporizador:actualizar', (evento, entrada) => {
   const transcurrido = Math.min(entrada.durationSec * 1000, entrada.tiempoAcumuladoMs + Math.max(0, Date.now() - entrada.inicioTramo));
   const demora = Math.max(0, entrada.durationSec * 1000 - transcurrido);
   temporizadorSistemaId = sesionId;
-  temporizadorSistema = setTimeout(() => {
+  // Los temporizadores de Node no avanzan con el equipo suspendido: se mira la hora
+  // real cada segundo para que el aviso no llegue tarde al despertar.
+  const limite = Date.now() + demora;
+  const vigilar = () => {
     if (temporizadorSistemaId !== sesionId || temporizadoresNotificados.has(sesionId)) return;
+    if (Date.now() < limite) { temporizadorSistema = setTimeout(vigilar, Math.min(1000, limite - Date.now())); return; }
     temporizadorSistema = null;
     temporizadorSistemaId = null;
     temporizadoresNotificados.add(sesionId);
@@ -439,7 +443,8 @@ ipcMain.handle('temporizador:actualizar', (evento, entrada) => {
       }
       ventanaPrincipal.webContents.send('temporizador:vencido', { sessionId: sesionId, notificacionNativa, recuperado: demora === 0 });
     }
-  }, demora);
+  };
+  temporizadorSistema = setTimeout(vigilar, Math.min(1000, demora));
   return { programado: true, demora };
 });
 
@@ -478,6 +483,9 @@ ipcMain.handle('musica:importar', async evento => {
   try { await archivo.read(cabecera, 0, cabecera.length, 0); }
   finally { await archivo.close(); }
   if (!detectarTipoAudio(extension, cabecera)) throw new Error(tr('La extensión no coincide con el contenido de audio admitido.'));
+  const rutaDePista = pista => path.join(CARPETA_MUSICA_LOCAL(), `${pista.id}${pista.extension}`);
+  const repetida = await buscarPistaIgual((await leerBibliotecaMusica()).pistas, origen, extension, informacion.size, rutaDePista);
+  if (repetida) return { repetida: true, nombre: repetida.nombre };
   const idPista = crypto.randomUUID();
   const destino = path.join(CARPETA_MUSICA_LOCAL(), `${idPista}${extension}`);
   await crearDirectorioPrivadoLinux(CARPETA_MUSICA_LOCAL());
@@ -504,7 +512,9 @@ ipcMain.handle('musica:importar-carpeta', async evento => {
   const nuevas = [];
   const archivosCopiados = [];
   const razones = {};
+  let repetidas = 0;
   let bytesImportados = 0;
+  const rutaDePista = pista => path.join(CARPETA_MUSICA_LOCAL(), `${pista.id}${pista.extension}`);
   const omitir = razon => { razones[razon] = (razones[razon] || 0) + 1; };
   await crearDirectorioPrivadoLinux(CARPETA_MUSICA_LOCAL());
   try {
@@ -521,6 +531,7 @@ ipcMain.handle('musica:importar-carpeta', async evento => {
         try { await archivo.read(cabecera, 0, cabecera.length, 0); }
         finally { await archivo.close(); }
         if (!detectarTipoAudio(extension, cabecera)) { omitir('formato'); continue; }
+        if (await buscarPistaIgual([...biblioteca.pistas, ...nuevas], origen, extension, informacion.size, rutaDePista)) { repetidas += 1; continue; }
         const idPista = crypto.randomUUID();
         const destino = path.join(CARPETA_MUSICA_LOCAL(), `${idPista}${extension}`);
         await fs.promises.copyFile(origen, destino, fs.constants.COPYFILE_EXCL);
@@ -542,7 +553,7 @@ ipcMain.handle('musica:importar-carpeta', async evento => {
     await Promise.all(archivosCopiados.map(archivo => fs.promises.unlink(archivo).catch(() => {})));
     throw new Error(tr('No se pudo guardar la biblioteca musical. Revisa el espacio disponible y los permisos.'));
   }
-  return { pistas: nuevas, omitidas: Object.values(razones).reduce((total, cantidad) => total + cantidad, 0), razones, limiteAlcanzado: exploracion.limiteAlcanzado };
+  return { pistas: nuevas, repetidas, omitidas: Object.values(razones).reduce((total, cantidad) => total + cantidad, 0), razones, limiteAlcanzado: exploracion.limiteAlcanzado };
 });
 
 ipcMain.handle('musica:eliminar', async (evento, idPista) => {

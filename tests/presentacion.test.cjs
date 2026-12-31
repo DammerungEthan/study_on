@@ -267,3 +267,11 @@ test('las esquinas escritas en los componentes siguen el estilo de bordes elegid
   revisar('src');
   assert.deepEqual(sueltas, []);
 });
+
+test('la zona de clic ampliada va por debajo del contenido y no tapa las opciones de un menú', () => {
+  assert.match(leerFuente('src/datos/estilosWeb.js'), /\[role="button"\]::after[^}]*z-index: -1/);
+});
+
+test('las librerías que solo se usan al compilar no entran en el paquete', () => {
+  assert.deepEqual(Object.keys(require('../package.json').dependencies), ['date-holidays', 'katex']);
+});

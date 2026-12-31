@@ -106,8 +106,9 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     [data-study-dialog] { border-radius: ${controles.radioDialogo}px !important; }
     select { border-radius: ${controles.radioControl}px !important; }
     ${controles.radioControl ? '' : '#root [role="button"], #root button, [data-study-dialog] [role="button"] { border-radius: 0 !important; }'}
-    /* Zona de clic de al menos 24 px aunque el icono sea menor, sin mover nada. */
-    [role="button"]::after, [role="checkbox"]::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%); }
+    /* Zona de clic de al menos 24 px aunque el icono sea menor, sin mover nada.
+       Va por debajo del contenido: encima, el fondo de un menú tapaba sus propias opciones. */
+    [role="button"]::after, [role="checkbox"]::after { content: ''; z-index: -1; position: absolute; left: 50%; top: 50%; width: max(100%, 24px); height: max(100%, 24px); transform: translate(-50%, -50%); }
     [data-study-dialog] [data-study-choice] { border-radius: ${Math.min(10, controles.radioControl)}px !important; }
     .divisor { position: absolute; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none !important; }
     .divisor::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: ${tema.accent}; opacity: 0; transition: opacity 120ms ease; }
@@ -360,7 +361,7 @@ export function crearEstilosGlobales(tema, tipografiaId = 'lato', estiloControle
     .editor-boton[aria-disabled="true"], .editor-texto:disabled { opacity: .4; cursor: default; background: transparent; }
     .editor-estilo { width: 76px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
     .editor-desplegable { position: relative; }
-    .editor-menu { position: absolute; top: 34px; z-index: 40; box-sizing: border-box; max-height: min(520px, 65vh); overflow-y: auto; padding: 5px; border: 1px solid ${tema.line}; border-radius: ${Math.min(12, controles.radioDialogo)}px; background: ${tema.panel}; box-shadow: ${controles.sombra ? '0 6px 20px #0003' : 'none'}; }
+    .editor-menu { position: absolute; top: 34px; z-index: 40; box-sizing: border-box; max-height: min(640px, calc(100vh - 130px)); overflow-y: auto; padding: 5px; border: 1px solid ${tema.line}; border-radius: ${Math.min(12, controles.radioDialogo)}px; background: ${tema.panel}; box-shadow: ${controles.sombra ? '0 6px 20px #0003' : 'none'}; }
     .editor-opcion { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 32px; padding: 3px 9px; border-radius: ${Math.min(9, controles.radioControl)}px; text-align: left; }
     .editor-opcion kbd { color: ${tema.muted}; font: inherit; font-weight: 400; }
     .editor-ejemplo-h1 { font-size: 18px; font-weight: 800; } .editor-ejemplo-h2 { font-size: 16px; font-weight: 800; } .editor-ejemplo-h3 { font-size: 14px; font-weight: 800; }

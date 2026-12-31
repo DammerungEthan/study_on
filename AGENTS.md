@@ -20,6 +20,8 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Mazos es una sección de la ventana principal; sus acciones pasan por la validación de `electron/estudio-activo.cjs`.
 - Universidad y Proyectos comparten esquema: columna de elementos (`ColumnaMaterias` / `ColumnaProyectos`), tercera columna con General, Mazos y notas (`PantallaApuntes` con `accesos`), y todo se abre sin salir de la pantalla. Un cambio en una va también en la otra.
 - Barra de apuntes: una sola línea; qué botones caben lo decide `datos/barraEditor.js` y el resto va a «Más opciones». Un botón nuevo se declara ahí.
+- `dependencies` solo lleva lo que Electron carga al ejecutarse (`date-holidays`, `katex`); el resto va en `devDependencies`, o el paquete engorda.
+- Música: una pista repetida (mismo contenido) no se vuelve a copiar (`buscarPistaIgual`).
 - Fórmulas y formas salen de `datos/catalogoFormulas.js` y `datos/formas.js`; las formas se insertan como PNG para que viajen en los respaldos.
 - Figuras editables (`datos/figura.js`, `DialogoFigura`): la imagen lleva su descripción en `data-figura`; las ya guardadas deben seguir abriéndose. Las funciones se leen con `datos/expresion.js`, nunca con `eval`.
 - Bloques de código: `pre[data-lenguaje]`; los colores son resaltados CSS (`datos/codigoNota.js`), no etiquetas dentro de la nota.
@@ -33,6 +35,8 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Secciones y atajos `Ctrl + 1–6`: el orden sale de `PAGINAS` (`src/datos/navegacion.js`); la barra lateral debe seguirlo.
 - Prueba de humo: `electron/prueba-humo.cjs`.
 - Posponer una tarjeta (`posponerPregunta`) no crea intento ni entra en el historial.
+- Avisos de React: solo salen en una exportación de desarrollo (`npx expo export --platform web --dev`); la de producción los oculta. En `&&` dentro de un `View`, la condición no puede ser texto (`''` se cuela como hijo): usar `Boolean(...)`.
+- Textos con cantidad: tratar el singular (`n === 1 ? tr('1 …') : tr('{0} …', n)`).
 - Borrados importantes: `pedirConfirmacion(…, { doble: true, sePierde, seConserva })`, con los conteos de `src/datos/resumenBorrado.js`. Un borrado nuevo que pierda contenido debe usarlo.
 - Acciones de una fila: `BotonAccion` dentro de un bloque `studyAcciones`, en una fila marcada `studyZona`; aparecen al pasar el ratón o con el teclado. Los «+» de sección igual (`studyMas` / `studySeccion`). Los botones principales con texto quedan siempre visibles.
 - Imágenes de apuntes: no borrar durante la sesión las que pasaron por el editor (Deshacer y Pegar pueden devolverlas); la limpieza completa se hace al arrancar. Una imagen perdida no debe impedir exportar el resto.
@@ -45,17 +49,17 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Antes de subir: revisar el diff, buscar secretos y no incluir datos personales ni correos.
 
 - Esquinas: usar `curva(n)` de `src/datos/curva.js`, nunca un `borderRadius` fijo; también en círculos e interruptores (con bordes rectos son cuadrados).
-- Clic derecho: `MenuFilas` construye el menú con los `BotonAccion` de la fila (`data-study-zona` o `data-study-seccion`). Toda fila nueva con acciones los usa; las que no caben van en un contenedor oculto.
+- Clic derecho: `MenuFilas` construye el menú con los `BotonAccion` de la fila (`data-study-zona` o `data-study-seccion`). Toda fila nueva con acciones los usa (incluida «Todas las notas», que las toma de `useApuntes`); las que no caben van en un contenedor oculto.
 - Botones de cabecera: `BotonCabecera`; no crear botones rellenos sueltos.
 - Festivos: `electron/festivos.cjs` (`date-holidays`, datos CC BY-SA 4.0 atribuidos en «Acerca de» y README). La interfaz usa `useFestivos`.
 - Apuntes: materias y proyectos tienen carpetas (`carpetas` / `carpetasNotas`); los proyectos además agrupan por bloque.
 - Licencia: propietaria, todos los derechos reservados desde la 1.7.0 (`LICENSE`). No añadir dependencias con licencias copyleft (GPL, AGPL) que obliguen a publicar el programa. La ficha «Acerca de» toma la versión de `package.json`.
-- Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento.
+- Zona de clic: `estilosWeb.js` amplía a 24 px los botones pequeños; no duplicarlo con `hitSlop` ni ocultar su desbordamiento. Va con `z-index: -1`: encima, el fondo de un menú tapaba sus opciones.
 
 ## Pendiente
 
 - Dependencias: Expo SDK 58 (requiere Node 22.13+, 24.3+ o 26+). `npm audit` avisa de 15 problemas (3 altos: `tar`, `domutils`, `css-select`). `npx expo install --check` dice qué versiones admite el SDK.
-- Móvil (Expo Go): sin probar desde el paso a Expo 58.
+- Móvil: el paquete de Android se genera con Expo 58, pero no se ha ejecutado en un dispositivo.
 - `SafeAreaView` de React Native está obsoleto (`Inicio.js`, `VentanaConfiguracion.js`); sustituirlo antes de la próxima subida de Expo.
 - Repaso: FSRS sigue sin adoptarse. Cambiaría el calendario de tarjetas ya programadas; antes hace falta historial real para comparar. No guardar «confianza» hasta que algo la use.
 - Plan de estudio: validar el reparto de tarjetas nuevas con uso real.
@@ -63,7 +67,7 @@ Escritorio de estudio para Linux (Expo + Electron). Los datos son locales y port
 - Idiomas: falta que hablantes nativos revisen las traducciones.
 - Temas: validar en pantallas físicas.
 - Sincronización con GitHub: experimental; se mantiene oculta por decisión del mantenedor.
-- Verificación manual: música, importación `.apkg` real, temporizador tras suspensión, respaldo con disco lleno o sin permisos.
+- Verificación manual: temporizador tras suspensión, `.apkg` grande salido de Anki, escuchar la música en un equipo real y móvil (Expo Go).
 - Mantenimiento: dividir `Inicio.js` y `EditorNotas.js`.
 
 ## Racha
